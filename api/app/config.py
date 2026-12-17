@@ -20,6 +20,7 @@ class Settings:
     intuit_redirect_uri: str = field(default_factory=lambda: _env("INTUIT_REDIRECT_URI"))
     token_enc_key: str = field(default_factory=lambda: _env("TOKEN_ENC_KEY"))
     state_signing_key: str = field(default_factory=lambda: _env("STATE_SIGNING_KEY"))
+    web_origin: str = field(default_factory=lambda: _env("WEB_ORIGIN", "").rstrip("/"))
     job_mode: str = field(default_factory=lambda: _env("JOB_MODE", "rq"))  # rq or inline
 
     @property

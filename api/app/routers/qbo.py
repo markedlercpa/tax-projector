@@ -12,6 +12,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from app import audit, crypto
+from app.config import get_settings
 from app.db import DbScope, scoped_session
 from app.jobs.queue import enqueue
 from app.models import Entity, OAuthState, QboConnection, QboRealmRegistry
@@ -72,9 +73,14 @@ def connect(entity_id: str, ctx: TenantContext = Depends(tenant_context)) -> dic
 
 
 def _back(tenant_id: str | None, entity_id: str | None, result: str) -> RedirectResponse:
+    # Absolute to the web app when WEB_ORIGIN is set, so the callback also works when Intuit
+    # is pointed at the API host directly.
+    origin = get_settings().web_origin
     if tenant_id and entity_id:
-        return RedirectResponse(f"/t/{tenant_id}/entities/{entity_id}?qbo={quote(result)}", 303)
-    return RedirectResponse(f"/?qbo={quote(result)}", 303)
+        path = f"/t/{tenant_id}/entities/{entity_id}?qbo={quote(result)}"
+    else:
+        path = f"/?qbo={quote(result)}"
+    return RedirectResponse(origin + path, 303)
 
 
 @router.get("/qbo/callback")

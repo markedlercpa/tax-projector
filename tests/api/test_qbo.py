@@ -175,3 +175,18 @@ def test_disconnect_revokes_and_deletes(
     assert "qbo.disconnect" in actions and "qbo.connect" in actions
     # The realm can now be connected again.
     assert "connected" in connect_qbo(partner, workspace, realm="9130000000006").headers["location"]
+
+
+def test_callback_returns_to_web_origin(partner: Any) -> None:
+    import dataclasses
+
+    from app import config
+
+    before = config.get_settings()
+    config.set_settings(dataclasses.replace(before, web_origin="https://web.example.test"))
+    try:
+        r = partner.get("/qbo/callback", params={"state": "bad"}, follow_redirects=False)
+    finally:
+        config.set_settings(before)
+    assert r.status_code == 303
+    assert r.headers["location"].startswith("https://web.example.test/?qbo=")

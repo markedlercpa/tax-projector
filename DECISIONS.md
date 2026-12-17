@@ -89,29 +89,34 @@ picks the simplest option that keeps the rules in CLAUDE.md.
     repo. Templates fall back to system sans and neutral colors, marked TODO.
 29. **File name** of the PDF download follows SPEC: "[Client] [Year] Tax Plan [YYYY-MM-DD].pdf".
     The Draft status shows as a watermark on every page, not in the file name.
+30. **Production QuickBooks (12/17/26):** the app runs against the production Intuit app
+    "EZ Tax Planning" (private app) with `INTUIT_ENV=production` and live client QBO data.
+    Live data stays in the production database only; repo seeds and tests remain synthetic.
 
 ## UI rebuild
 
-30. **Web UI styling:** the app uses Tailwind CSS, Radix dialog and tooltip primitives, Inter
+31. **Web UI styling:** the app uses Tailwind CSS, Radix dialog and tooltip primitives, Inter
     and a slate and indigo palette, per Mark's direction to use a typical SaaS look. This
     replaces item 28 for the web app only; the PDF templates still fall back as described.
-31. **Guided plan workflow:** a plan has six steps (Setup, Books, Mapping, Projections, Tax
+32. **Guided plan workflow:** a plan has six steps (Setup, Books, Mapping, Projections, Tax
     results, Deliverable). `GET /t/{id}/plans/{plan}/status` computes each step's state from
     the database, and every step after the first incomplete one is locked (SPEC gate rule).
     The web app reads only this endpoint for progress, so the rules live in one place.
-32. **Projections never block:** the step is complete once mapping is committed. Overrides
+33. **Projections never block:** the step is complete once mapping is committed. Overrides
     are optional, so requiring one would block every plan without them.
-33. **Stale results:** Tax results turn to "Inputs changed" when the current snapshot hash
+34. **Stale results:** Tax results turn to "Inputs changed" when the current snapshot hash
     differs from the last run. The Deliverable step locks until the calculation is run again.
-34. **Removing an ownership row** is a new `DELETE /ownership/{id}` (Create workspace
+35. **Removing an ownership row** is a new `DELETE /ownership/{id}` (Create workspace
     permission, audited as `ownership.remove`) so a wrong share can be fixed without a
     database edit.
-35. **Mapping after commit** is read-only in the UI. To change a mapping, pull the books again,
+36. **Mapping after commit** is read-only in the UI. To change a mapping, pull the books again,
     which creates a new batch to map and commit.
-36. **RLS guard:** `python -m app.seed` (the Render pre-deploy step) first checks that the
+37. **RLS guard:** `python -m app.seed` (the Render pre-deploy step) first checks that the
     database role is not a superuser and lacks BYPASSRLS. Such a role ignores every policy,
     even forced ones, so the deploy fails rather than ship an API without tenant isolation.
-37. **npm audit:** one moderate finding remains in the copy of postcss bundled inside Next 15.
+38. **npm audit:** one moderate finding remains in the copy of postcss bundled inside Next 15.
     The fix needs Next 16; it affects build-time CSS parsing of our own files only.
-38. **QuickBooks redirect URI** is the web origin, `https://<web host>/api/qbo/callback`, which
-    the web app proxies to the API. Register that exact URI in the Intuit app.
+39. **QuickBooks redirect URI:** the callback sends the user back to `WEB_ORIGIN` (set in
+    render.yaml), so either the web URI (`https://<web host>/api/qbo/callback`, proxied to
+    the API) or the API URI works. Register exactly the value in `INTUIT_REDIRECT_URI` in the
+    Intuit app.

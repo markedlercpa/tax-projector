@@ -58,9 +58,11 @@ services:
       - key: INTUIT_CLIENT_SECRET
         sync: false
       - key: INTUIT_ENV
-        value: sandbox
+        value: production
       - key: INTUIT_REDIRECT_URI
         sync: false
+      - key: WEB_ORIGIN
+        value: https://ez-taxplan-web-4ea9.onrender.com
       - key: TOKEN_ENC_KEY
         generateValue: true
       - key: STATE_SIGNING_KEY
@@ -95,7 +97,7 @@ services:
       - key: INTUIT_CLIENT_SECRET
         sync: false
       - key: INTUIT_ENV
-        value: sandbox
+        value: production
       - key: TOKEN_ENC_KEY
         fromService:
           type: web

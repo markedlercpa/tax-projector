@@ -52,6 +52,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               >
                 {initials(name)}
               </span>
+              <a
+                href="mailto:mark@edlerzain.com?subject=Tax%20Planning%20support"
+                className="text-sm font-medium text-slate-600 hover:text-slate-900"
+              >
+                Support
+              </a>
               <Button variant="ghost" size="sm" icon={<LogOut className="h-4 w-4" />} onClick={() => instance.logoutRedirect()}>
                 Sign out
               </Button>
