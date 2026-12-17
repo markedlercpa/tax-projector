@@ -5,12 +5,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { usePlan } from "@/components/plan/PlanContext";
 import StepPage from "@/components/plan/StepPage";
-import { Alert, Badge, Button, Card, EmptyState, GatedButton } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  GatedButton,
+} from "@/components/ui";
 import { download, get, post } from "@/lib/api";
 import { dateTime, friendly } from "@/lib/format";
 import type { Deliverable } from "@/lib/types";
 
-const STATUS: Record<string, { label: string; tone: "good" | "bad" | "brand" | "neutral" }> = {
+const STATUS: Record<
+  string,
+  { label: string; tone: "good" | "bad" | "brand" | "neutral" }
+> = {
   queued: { label: "Generating", tone: "brand" },
   ready: { label: "Ready", tone: "good" },
   failed: { label: "Failed", tone: "bad" },
@@ -25,8 +35,10 @@ export default function DeliverablePage() {
   const load = useCallback(async () => {
     const d = await get<Deliverable[]>(`${planBase}/deliverables`);
     for (const x of d) {
-      if (prev.current[x.id] === "queued" && x.status === "ready") toast.success(`Draft v${x.version} is ready to download.`);
-      if (prev.current[x.id] === "queued" && x.status === "failed") toast.error(`Draft v${x.version} failed.`);
+      if (prev.current[x.id] === "queued" && x.status === "ready")
+        toast.success(`Draft v${x.version} is ready to download.`);
+      if (prev.current[x.id] === "queued" && x.status === "failed")
+        toast.error(`Draft v${x.version} failed.`);
     }
     prev.current = Object.fromEntries(d.map((x) => [x.id, x.status]));
     setRows(d);
@@ -56,7 +68,10 @@ export default function DeliverablePage() {
   async function get_(d: Deliverable) {
     setBusy(d.id);
     try {
-      await download(`${base}/deliverables/${d.id}/download`, `${ws.name} ${plan.tax_year} Tax Plan.pdf`);
+      await download(
+        `${base}/deliverables/${d.id}/download`,
+        `${ws.name} ${plan.tax_year} Tax Plan.pdf`,
+      );
     } catch (e) {
       toast.error(friendly(e));
     } finally {
@@ -78,13 +93,19 @@ export default function DeliverablePage() {
     <StepPage
       step="deliverable"
       actions={
-        <GatedButton reason={reason} loading={busy === "gen"} icon={<FileText className="h-4 w-4" />} onClick={() => void generate()}>
+        <GatedButton
+          reason={reason}
+          loading={busy === "gen"}
+          icon={<FileText className="h-4 w-4" />}
+          onClick={() => void generate()}
+        >
           Generate Draft PDF
         </GatedButton>
       }
     >
       <Alert tone="info" title="Draft only">
-        Every page carries a DRAFT watermark. Manager and Partner sign-off, which removes it, comes in a later release.
+        Every page carries a DRAFT watermark. Manager and Partner sign-off,
+        which removes it, comes in a later release.
       </Alert>
 
       {latest?.status === "ready" && (
@@ -99,11 +120,16 @@ export default function DeliverablePage() {
                   {ws.name} {plan.tax_year} Tax Plan
                 </p>
                 <p className="text-xs text-slate-500">
-                  Draft v{latest.version}, generated {dateTime(latest.created_at)}
+                  Draft v{latest.version}, generated{" "}
+                  {dateTime(latest.created_at)}
                 </p>
               </div>
             </div>
-            <Button loading={busy === latest.id} icon={<Download className="h-4 w-4" />} onClick={() => void get_(latest)}>
+            <Button
+              loading={busy === latest.id}
+              icon={<Download className="h-4 w-4" />}
+              onClick={() => void get_(latest)}
+            >
               Download PDF
             </Button>
           </div>
@@ -131,21 +157,37 @@ export default function DeliverablePage() {
             </thead>
             <tbody>
               {rows.map((d) => {
-                const s = STATUS[d.status] ?? { label: d.status, tone: "neutral" as const };
+                const s = STATUS[d.status] ?? {
+                  label: d.status,
+                  tone: "neutral" as const,
+                };
                 return (
                   <tr key={d.id}>
                     <td className="font-medium">Draft v{d.version}</td>
                     <td>{dateTime(d.created_at)}</td>
                     <td>
                       <Badge tone={s.tone}>
-                        {d.status === "queued" && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}
+                        {d.status === "queued" && (
+                          <Loader2
+                            className="h-3 w-3 animate-spin"
+                            aria-hidden
+                          />
+                        )}
                         {s.label}
                       </Badge>
-                      {d.error && <p className="mt-1 text-xs text-rose-700">{d.error}</p>}
+                      {d.error && (
+                        <p className="mt-1 text-xs text-rose-700">{d.error}</p>
+                      )}
                     </td>
                     <td>
                       {d.status === "ready" && (
-                        <Button variant="ghost" size="sm" loading={busy === d.id} icon={<Download className="h-4 w-4" />} onClick={() => void get_(d)}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          loading={busy === d.id}
+                          icon={<Download className="h-4 w-4" />}
+                          onClick={() => void get_(d)}
+                        >
                           Download
                         </Button>
                       )}

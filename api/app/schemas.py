@@ -33,6 +33,7 @@ class TenantCreate(Strict):
 class TenantUpdate(Strict):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     ignition_link: str | None = Field(default=None, max_length=500)
+    status: Literal["active", "archived"] | None = None
 
 
 class MemberCreate(Strict):
@@ -56,8 +57,40 @@ BooksSource = Literal["qbo", "import", "manual"]
 
 
 class EntityUpdate(Strict):
+    legal_name: str | None = Field(default=None, min_length=1, max_length=200)
     return_form: ReturnForm | None = None
+    fye_month: int | None = Field(default=None, ge=1, le=12)
     books_source: BooksSource | None = None
+    # "" clears the EIN on file; omit to leave it unchanged.
+    ein: str | None = Field(default=None, pattern=r"^(\d{2}-?\d{7})?$")
+
+
+class MemberUpdate(Strict):
+    display_name: str | None = Field(default=None, max_length=200)
+    plan_role: Literal["partner", "manager", "preparer", "viewer"] | None = None
+
+
+class TaxpayerUpdate(Strict):
+    display_name: str | None = Field(default=None, min_length=1, max_length=200)
+    type: Literal["individual", "couple"] | None = None
+    filing_status: Literal["mfj", "single"] | None = None
+
+
+class OwnershipUpdate(Strict):
+    profit_pct: str
+
+    @field_validator("profit_pct")
+    @classmethod
+    def _pct(cls, v: str) -> str:
+        d = Decimal(v)
+        if not Decimal("0") < d <= Decimal("100"):
+            raise ValueError("percent must be over 0 and at most 100")
+        return v
+
+
+class PlanUpdate(Strict):
+    ytd_period_end: date | None = None
+    basis: Literal["Accrual", "Cash"] | None = None
 
 
 class EntityCreate(Strict):
@@ -112,6 +145,27 @@ class ProjectionUpdate(Strict):
         if v is not None:
             _money(v)
         return v
+
+
+class AdjustmentUpdate(Strict):
+    amount: str | None = None
+    reason: str | None = Field(default=None, min_length=1, max_length=1000)
+    category: Literal["Assumption", "Estimate", "Known event"] | None = None
+    source_note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("amount")
+    @classmethod
+    def _amount(cls, v: str | None) -> str | None:
+        if v is not None:
+            _money(v)
+        return v
+
+    @field_validator("reason")
+    @classmethod
+    def _reason(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
+            raise ValueError("a reason is required")
+        return v.strip() if v is not None else v
 
 
 class AdjustmentCreate(Strict):

@@ -84,7 +84,24 @@ def plan_status(db: Session, plan: Plan) -> dict[str, Any]:
         pct = sum((o.profit_pct for o in owners if o.owned_entity_id == e.id), Decimal("0"))
         conn = conns.get(e.id)
         qbo = conn.status if conn else "not_connected"
+        try:
+            per = plan_periods(plan.tax_year, e.fye_month, plan.ytd_period_end)
+            periods: dict[str, str] | None = {
+                "py_fye": per.py_end.isoformat(),
+                "py_ytd": per.py_ytd_end.isoformat(),
+                "cy_ytd": per.cy_ytd_end.isoformat(),
+            }
+        except ValueError:
+            periods = None
         mine = [b for b in batches if b.entity_id == e.id]
+        if periods is not None:
+            in_period = [
+                b for b in mine if b.as_of_py_fye == per.py_end and b.as_of_cy_ytd == per.cy_ytd_end
+            ]
+            outdated = len(mine) - len(in_period)
+            mine = in_period
+        else:
+            outdated = 0
         latest = mine[0] if mine else None
         committed = next((b for b in mine if b.status == "committed"), None)
         checks = balance_checks(db, latest) if latest and latest.status != "queued" else []
@@ -99,15 +116,6 @@ def plan_status(db: Session, plan: Plan) -> dict[str, Any]:
             setup.blockers.append(f"{e.legal_name}: ownership totals {shown}%, not 100%.")
         if e.books_source == "qbo" and qbo != "connected" and committed is None:
             setup.blockers.append(f"{e.legal_name}: connect QuickBooks.")
-        try:
-            per = plan_periods(plan.tax_year, e.fye_month, plan.ytd_period_end)
-            periods: dict[str, str] | None = {
-                "py_fye": per.py_end.isoformat(),
-                "py_ytd": per.py_ytd_end.isoformat(),
-                "cy_ytd": per.cy_ytd_end.isoformat(),
-            }
-        except ValueError:
-            periods = None
         ent_rows.append(
             {
                 "id": str(e.id),
@@ -132,6 +140,7 @@ def plan_status(db: Session, plan: Plan) -> dict[str, Any]:
                     else None
                 ),
                 "committed_batch_id": str(committed.id) if committed else None,
+                "outdated_batches": outdated,
             }
         )
 
@@ -149,7 +158,11 @@ def plan_status(db: Session, plan: Plan) -> dict[str, Any]:
         lb = r["latest_batch"]
         if r["committed_batch_id"] and (lb is None or lb["status"] == "committed"):
             continue
-        if lb is None:
+        if lb is None and r["outdated_batches"]:
+            books.blockers.append(
+                f"{r['name']}: books on file are for an earlier date. Load them again."
+            )
+        elif lb is None:
             how = {
                 "qbo": "pull books from QuickBooks",
                 "import": "import the trial balance",

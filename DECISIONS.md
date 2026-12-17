@@ -166,3 +166,9 @@ picks the simplest option that keeps the rules in CLAUDE.md.
     server-side spreadsheet parser added); the screen says to save as CSV or paste. Loaded rows
     open in the manual grid for review, with live debit and credit totals, before saving.
     An unbalanced trial balance can be saved but cannot be committed.
+51. Edit and delete are available for clients, team roles, entities, owners, ownership shares, plans, overrides and W-2 wages. Each change is audited with the before and after values or the counts removed.
+52. Deleting an entity or plan removes everything under it (books, mappings, overrides, runs, deliverables). Entity and plan deletes require typing the name or tax year to confirm.
+53. An entity connected to QuickBooks must be disconnected before it can be deleted, so a live token is never orphaned.
+54. Committed books cannot be discarded; load new books instead. Uncommitted (pulled or failed) books can be discarded.
+55. Changing plan dates or an entity year end does not rewrite existing books. Books whose dates no longer match the plan are ignored and the Books step asks for a fresh load.
+56. Clients are archived, not deleted, to keep the audit trail. Archived clients are hidden by default on the home page.

@@ -20,7 +20,7 @@ from app.models import (
     TaxCategory,
     TbLine,
 )
-from app.services.periods import plan_periods
+from app.services.periods import PlanPeriods, plan_periods
 from ez_engine import ProjectionInput, compute_projection
 from ez_engine.money import ZERO
 from ez_engine.projections import METHOD_LABELS
@@ -37,13 +37,19 @@ class Grid:
     totals: dict[str, str]
 
 
-def adopted_batch(db: Session, plan_id: uuid.UUID, entity_id: uuid.UUID) -> ImportBatch | None:
+def adopted_batch(
+    db: Session, plan_id: uuid.UUID, entity_id: uuid.UUID, periods: PlanPeriods
+) -> ImportBatch | None:
+    """Latest committed batch for the plan's current periods. Books loaded for an earlier YTD
+    date or fiscal year end are ignored, so they must be loaded again after a date change."""
     return db.scalars(
         select(ImportBatch)
         .where(
             ImportBatch.plan_id == plan_id,
             ImportBatch.entity_id == entity_id,
             ImportBatch.status == "committed",
+            ImportBatch.as_of_py_fye == periods.py_end,
+            ImportBatch.as_of_cy_ytd == periods.cy_ytd_end,
         )
         .order_by(ImportBatch.committed_at.desc())
     ).first()
@@ -78,7 +84,7 @@ def category_amounts(
 def build_grid(db: Session, plan: Plan, entity: Entity) -> Grid:
     periods = plan_periods(plan.tax_year, entity.fye_month, plan.ytd_period_end)
     cats = {c.code: c for c in db.scalars(select(TaxCategory)).all()}
-    batch = adopted_batch(db, plan.id, entity.id)
+    batch = adopted_batch(db, plan.id, entity.id, periods)
     amounts = category_amounts(db, batch, cats) if batch else {}
     lines = {
         pl.tax_category_code: pl

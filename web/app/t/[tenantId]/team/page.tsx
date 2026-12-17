@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import ClientHeader from "@/components/client/ClientHeader";
 import { Alert, Badge, Button, Card, Field, GatedButton, Input, Modal, Select, Spinner } from "@/components/ui";
-import { del, get, post } from "@/lib/api";
+import { del, get, patch, post } from "@/lib/api";
 import { friendly } from "@/lib/format";
 import type { Member, Workspace } from "@/lib/types";
 
@@ -50,6 +50,16 @@ export default function TeamPage() {
       setFormError(friendly(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function changeRole(m: Member, role: string) {
+    try {
+      await patch(`${base}/members/${m.id}`, { plan_role: role });
+      toast.success(`${m.display_name || m.email} is now a ${ROLES[role] ?? role}.`);
+      await load();
+    } catch (e) {
+      toast.error(friendly(e));
     }
   }
 
@@ -105,7 +115,24 @@ export default function TeamPage() {
                       <p className="font-medium">{m.display_name || m.email}</p>
                       {m.display_name && <p className="text-xs text-slate-500">{m.email}</p>}
                     </td>
-                    <td>{ROLES[m.plan_role] ?? m.plan_role}</td>
+                    <td>
+                      {canManage ? (
+                        <Select
+                          aria-label={`Role for ${m.email}`}
+                          className="w-auto py-1 text-sm"
+                          value={m.plan_role}
+                          onChange={(e) => void changeRole(m, e.target.value)}
+                        >
+                          {Object.entries(ROLES).map(([v, l]) => (
+                            <option key={v} value={v}>
+                              {l}
+                            </option>
+                          ))}
+                        </Select>
+                      ) : (
+                        ROLES[m.plan_role] ?? m.plan_role
+                      )}
+                    </td>
                     <td>{m.linked ? <Badge tone="good">Active</Badge> : <Badge>Invited, not signed in</Badge>}</td>
                     <td>
                       {canManage && (

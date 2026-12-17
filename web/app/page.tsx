@@ -1,11 +1,11 @@
 "use client";
 
-import { Building2, ChevronRight, Plus, Search } from "lucide-react";
+import { Archive, Building2, ChevronRight, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useMe } from "@/components/AppShell";
-import { Alert, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Spinner } from "@/components/ui";
 import { get, post } from "@/lib/api";
 import { dateOnly, friendly } from "@/lib/format";
 import type { Tenant } from "@/lib/types";
@@ -15,6 +15,7 @@ export default function Clients() {
   const router = useRouter();
   const [rows, setRows] = useState<Tenant[] | null>(null);
   const [q, setQ] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", ignition_link: "" });
@@ -26,9 +27,13 @@ export default function Clients() {
   }, []);
   const canCreate = Boolean(me?.permissions.includes("create_workspace"));
   const shown = useMemo(
-    () => (rows ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())),
-    [rows, q],
+    () =>
+      (rows ?? []).filter(
+        (r) => (showArchived || r.status !== "archived") && r.name.toLowerCase().includes(q.trim().toLowerCase()),
+      ),
+    [rows, q, showArchived],
   );
+  const archivedCount = (rows ?? []).filter((r) => r.status === "archived").length;
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -72,8 +77,8 @@ export default function Clients() {
       )}
       {rows && rows.length > 0 && (
         <Card padded={false}>
-          <div className="border-b border-slate-100 p-3">
-            <div className="relative max-w-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-3">
+            <div className="relative w-full max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden />
               <Input
                 aria-label="Search clients"
@@ -83,6 +88,11 @@ export default function Clients() {
                 onChange={(e) => setQ(e.target.value)}
               />
             </div>
+            {archivedCount > 0 && (
+              <Button variant="ghost" size="sm" icon={<Archive className="h-4 w-4" />} onClick={() => setShowArchived(!showArchived)}>
+                {showArchived ? "Hide archived" : `Show archived (${archivedCount})`}
+              </Button>
+            )}
           </div>
           <ul className="divide-y divide-slate-100">
             {shown.map((t) => (
@@ -95,7 +105,10 @@ export default function Clients() {
                     <Building2 className="h-4 w-4" aria-hidden />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-900">{t.name}</p>
+                    <p className="flex items-center gap-2 truncate font-medium text-slate-900">
+                      {t.name}
+                      {t.status === "archived" && <Badge>Archived</Badge>}
+                    </p>
                     <p className="text-xs text-slate-500">Created {dateOnly(t.created_at)}</p>
                   </div>
                   <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden />

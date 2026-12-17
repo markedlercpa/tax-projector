@@ -11,8 +11,8 @@ from app.models import Account, Entity, ImportBatch, Plan, QboConnection, TaxCat
 from app.permissions import Action
 from app.routers.common import get_or_404
 from app.schemas import BulkMapping, MappingUpdate, TbEntry
+from app.services import deletion, tb_entry
 from app.services import qbo as qbo_service
-from app.services import tb_entry
 from app.tenancy import TenantContext, tenant_context
 
 router = APIRouter(prefix="/t/{tenant_id}")
@@ -161,6 +161,19 @@ def commit(batch_id: str, ctx: TenantContext = Depends(tenant_context)) -> dict[
     b.committed_at = datetime.now(UTC)
     ctx.audit("import.commit", "import_batch", b.id, after={"hash": b.hash, "rows": b.row_count})
     return batch_out(b)
+
+
+@router.delete("/batches/{batch_id}", status_code=204)
+def discard_batch(batch_id: str, ctx: TenantContext = Depends(tenant_context)) -> None:
+    ctx.require(Action.EDIT_PLAN_DATA)
+    b = get_or_404(ctx, ImportBatch, batch_id)
+    if b.status == "committed":
+        raise HTTPException(409, "Committed books can't be discarded; load new books instead")
+    if b.status == "queued":
+        raise HTTPException(409, "This pull is still running")
+    before = batch_out(b)
+    lines = deletion.delete_batch(ctx.db, b)
+    ctx.audit("import.discard", "import_batch", batch_id, before=before | {"lines": lines})
 
 
 @router.get("/entities/{entity_id}/accounts")

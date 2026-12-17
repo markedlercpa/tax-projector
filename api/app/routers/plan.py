@@ -21,7 +21,7 @@ from app.models import (
 )
 from app.permissions import Action
 from app.routers.common import get_or_404
-from app.schemas import AdjustmentCreate, ProjectionUpdate
+from app.schemas import AdjustmentCreate, AdjustmentUpdate, ProjectionUpdate
 from app.services import calc
 from app.services.plan_status import plan_status
 from app.services.projections import PL_SECTIONS, build_grid
@@ -164,6 +164,32 @@ def add_adjustment(
     ctx.db.add(a)
     ctx.db.flush()
     ctx.audit("adjustment.create", "manual_adjustment", a.id, after=adj_out(a))
+    return adj_out(a)
+
+
+@router.patch("/plans/{plan_id}/adjustments/{adjustment_id}")
+def update_adjustment(
+    plan_id: str,
+    adjustment_id: str,
+    body: AdjustmentUpdate,
+    ctx: TenantContext = Depends(tenant_context),
+) -> dict[str, Any]:
+    ctx.require(Action.EDIT_PLAN_DATA)
+    plan = get_or_404(ctx, Plan, plan_id)
+    a = get_or_404(ctx, ManualAdjustment, adjustment_id)
+    if a.plan_id != plan.id:
+        raise NOT_FOUND
+    before = adj_out(a)
+    if body.amount is not None:
+        a.amount = Decimal(body.amount)
+    if body.reason is not None:
+        a.reason = body.reason
+    if body.category is not None:
+        a.category = body.category
+    if body.source_note is not None:
+        a.source_note = body.source_note
+    ctx.db.flush()
+    ctx.audit("adjustment.update", "manual_adjustment", a.id, before, adj_out(a))
     return adj_out(a)
 
 

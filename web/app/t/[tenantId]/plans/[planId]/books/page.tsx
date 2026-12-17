@@ -1,14 +1,28 @@
 "use client";
 
-import { CheckCircle2, CloudDownload, FileSpreadsheet, History, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  CloudDownload,
+  FileSpreadsheet,
+  History,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { usePlan } from "@/components/plan/PlanContext";
 import StepPage from "@/components/plan/StepPage";
 import TbEditor from "@/components/plan/TbEditor";
 import { Badge, Button, Card, GatedButton, cx } from "@/components/ui";
-import { get, post } from "@/lib/api";
-import { BOOKS_SOURCES, QBO_STATUS, dateOnly, dateTime, friendly, usd } from "@/lib/format";
+import { del, get, post } from "@/lib/api";
+import {
+  BOOKS_SOURCES,
+  QBO_STATUS,
+  dateOnly,
+  dateTime,
+  friendly,
+  usd,
+} from "@/lib/format";
 import type { Batch } from "@/lib/types";
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -18,7 +32,10 @@ const SOURCE_LABEL: Record<string, string> = {
   manual: "Manual entry",
 };
 
-const BATCH_STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | "neutral" | "brand" }> = {
+const BATCH_STATUS: Record<
+  string,
+  { label: string; tone: "good" | "warn" | "bad" | "neutral" | "brand" }
+> = {
   queued: { label: "Pulling", tone: "brand" },
   pulled: { label: "Loaded, not committed", tone: "warn" },
   committed: { label: "Committed", tone: "good" },
@@ -44,6 +61,26 @@ export default function BooksPage() {
     }
   }
 
+  async function discard(batchId: string, name: string) {
+    if (
+      !confirm(
+        `Discard the uncommitted books for ${name}? Committed books are not affected.`,
+      )
+    )
+      return;
+    setBusy(batchId);
+    try {
+      await del(`${base}/batches/${batchId}`);
+      toast.success("Books discarded.");
+      setHistory({});
+      await refresh();
+    } catch (e) {
+      toast.error(friendly(e));
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function toggleHistory(entityId: string) {
     if (history[entityId]) {
       const h = { ...history };
@@ -53,7 +90,10 @@ export default function BooksPage() {
     }
     try {
       const all = await get<Batch[]>(`${planBase}/batches`);
-      setHistory({ ...history, [entityId]: all.filter((b) => b.entity_id === entityId) });
+      setHistory({
+        ...history,
+        [entityId]: all.filter((b) => b.entity_id === entityId),
+      });
     } catch (e) {
       toast.error(friendly(e));
     }
@@ -64,9 +104,18 @@ export default function BooksPage() {
       {status.entities.map((e) => {
         const lb = e.latest_batch;
         const isQbo = e.books_source === "qbo";
-        const srcShort = BOOKS_SOURCES.find((b) => b.value === e.books_source)?.short ?? e.books_source;
-        const editReason = !canEdit ? "Your role cannot import data." : !e.periods ? "The plan's YTD date doesn't fit this entity's fiscal year." : undefined;
-        const q = QBO_STATUS[e.qbo_status] ?? { label: e.qbo_status, tone: "neutral" as const };
+        const srcShort =
+          BOOKS_SOURCES.find((b) => b.value === e.books_source)?.short ??
+          e.books_source;
+        const editReason = !canEdit
+          ? "Your role cannot import data."
+          : !e.periods
+            ? "The plan's YTD date doesn't fit this entity's fiscal year."
+            : undefined;
+        const q = QBO_STATUS[e.qbo_status] ?? {
+          label: e.qbo_status,
+          tone: "neutral" as const,
+        };
         const pulling = lb?.status === "queued";
         const reason = !canEdit
           ? "Your role cannot import data."
@@ -75,7 +124,12 @@ export default function BooksPage() {
             : pulling
               ? "A pull is already running."
               : undefined;
-        const bs = lb ? BATCH_STATUS[lb.status] ?? { label: lb.status, tone: "neutral" as const } : null;
+        const bs = lb
+          ? (BATCH_STATUS[lb.status] ?? {
+              label: lb.status,
+              tone: "neutral" as const,
+            })
+          : null;
         return (
           <Card
             key={e.id}
@@ -94,7 +148,12 @@ export default function BooksPage() {
             }
             actions={
               <>
-                <Button variant="ghost" size="sm" icon={<History className="h-4 w-4" />} onClick={() => void toggleHistory(e.id)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<History className="h-4 w-4" />}
+                  onClick={() => void toggleHistory(e.id)}
+                >
                   {history[e.id] ? "Hide history" : "History"}
                 </Button>
                 {isQbo ? (
@@ -115,13 +174,23 @@ export default function BooksPage() {
                       variant={lb ? "secondary" : "primary"}
                       onClick={() => setEditing(e.id)}
                     >
-                      {lb ? "Replace trial balance" : e.books_source === "import" ? "Import trial balance" : "Enter trial balance"}
+                      {lb
+                        ? "Replace trial balance"
+                        : e.books_source === "import"
+                          ? "Import trial balance"
+                          : "Enter trial balance"}
                     </GatedButton>
                   )
                 )}
               </>
             }
           >
+            {!lb && e.outdated_batches > 0 && (
+              <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                Books on file are for earlier plan dates. Load them again for
+                the current dates.
+              </p>
+            )}
             {editing === e.id && e.periods && (
               <div className="mb-5">
                 <TbEditor
@@ -130,7 +199,9 @@ export default function BooksPage() {
                   entityId={e.id}
                   entityName={e.name}
                   periods={e.periods}
-                  defaultMode={e.books_source === "manual" ? "manual" : "import"}
+                  defaultMode={
+                    e.books_source === "manual" ? "manual" : "import"
+                  }
                   lastBatchId={lb && lb.status !== "failed" ? lb.id : null}
                   onCancel={() => setEditing("")}
                   onSaved={async () => {
@@ -151,33 +222,73 @@ export default function BooksPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   {bs && <Badge tone={bs.tone}>{bs.label}</Badge>}
-                  {lb.source === "synthetic_seed" && <Badge>Synthetic sample data</Badge>}
-                  {lb.status === "pulled" && <span className="text-slate-500">Map accounts and commit in the next step.</span>}
+                  {lb.source === "synthetic_seed" && (
+                    <Badge>Synthetic sample data</Badge>
+                  )}
+                  {lb.status === "pulled" && (
+                    <span className="text-slate-500">
+                      Map accounts and commit in the next step.
+                    </span>
+                  )}
+                  {canEdit &&
+                    (lb.status === "pulled" || lb.status === "failed") && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="ml-auto"
+                        loading={busy === lb.id}
+                        icon={<Trash2 className="h-4 w-4" />}
+                        onClick={() => void discard(lb.id, e.name)}
+                      >
+                        Discard
+                      </Button>
+                    )}
                 </div>
-                {lb.error && <p className="text-sm text-rose-700">{lb.error}</p>}
+                {lb.error && (
+                  <p className="text-sm text-rose-700">{lb.error}</p>
+                )}
                 {lb.checks.length > 0 && (
                   <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Debits equal credits</p>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Debits equal credits
+                    </p>
                     <div className="grid gap-3 sm:grid-cols-3">
                       {lb.checks.map((c) => (
                         <div
                           key={c.as_of}
                           className={cx(
                             "rounded-lg border px-4 py-3",
-                            c.balanced ? "border-emerald-200 bg-emerald-50/50" : "border-rose-200 bg-rose-50/50",
+                            c.balanced
+                              ? "border-emerald-200 bg-emerald-50/50"
+                              : "border-rose-200 bg-rose-50/50",
                           )}
                         >
                           <div className="flex items-center justify-between">
                             <p className="text-sm font-medium">{c.label}</p>
                             {c.balanced ? (
-                              <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-label="Balanced" />
+                              <CheckCircle2
+                                className="h-4 w-4 text-emerald-600"
+                                aria-label="Balanced"
+                              />
                             ) : (
-                              <XCircle className="h-4 w-4 text-rose-600" aria-label="Out of balance" />
+                              <XCircle
+                                className="h-4 w-4 text-rose-600"
+                                aria-label="Out of balance"
+                              />
                             )}
                           </div>
-                          <p className="text-xs text-slate-500">As of {dateOnly(c.as_of)}, {c.lines} lines</p>
-                          <p className={cx("mt-1 text-sm tabular-nums", c.balanced ? "text-emerald-800" : "text-rose-800")}>
-                            {c.balanced ? `${usd(c.debits)} each side` : `Off by ${usd(c.difference)}`}
+                          <p className="text-xs text-slate-500">
+                            As of {dateOnly(c.as_of)}, {c.lines} lines
+                          </p>
+                          <p
+                            className={cx(
+                              "mt-1 text-sm tabular-nums",
+                              c.balanced ? "text-emerald-800" : "text-rose-800",
+                            )}
+                          >
+                            {c.balanced
+                              ? `${usd(c.debits)} each side`
+                              : `Off by ${usd(c.difference)}`}
                           </p>
                         </div>
                       ))}
@@ -188,7 +299,9 @@ export default function BooksPage() {
             )}
             {history[e.id] && (
               <div className="mt-5 border-t border-slate-100 pt-4">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">History</p>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  History
+                </p>
                 <table className="table-base">
                   <thead>
                     <tr>
@@ -204,7 +317,11 @@ export default function BooksPage() {
                         <td>{dateTime(b.created_at)}</td>
                         <td>{SOURCE_LABEL[b.source] ?? b.source}</td>
                         <td>
-                          <Badge tone={BATCH_STATUS[b.status]?.tone ?? "neutral"}>{BATCH_STATUS[b.status]?.label ?? b.status}</Badge>
+                          <Badge
+                            tone={BATCH_STATUS[b.status]?.tone ?? "neutral"}
+                          >
+                            {BATCH_STATUS[b.status]?.label ?? b.status}
+                          </Badge>
                         </td>
                         <td className="num">{b.row_count}</td>
                       </tr>
@@ -217,7 +334,8 @@ export default function BooksPage() {
         );
       })}
       <p className="text-xs text-slate-500">
-        Each pull, import or entry is saved as a new batch. Committed batches never change; the newest committed batch drives projections.
+        Each pull, import or entry is saved as a new batch. Committed batches
+        never change; the newest committed batch drives projections.
       </p>
     </StepPage>
   );

@@ -15,7 +15,10 @@ function PlanFrame({ children }: { children: React.ReactNode }) {
       <div className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
-            <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1 text-xs text-slate-500">
+            <nav
+              aria-label="Breadcrumb"
+              className="mb-1 flex items-center gap-1 text-xs text-slate-500"
+            >
               <Link href="/" className="hover:text-slate-900">
                 Clients
               </Link>
@@ -25,7 +28,8 @@ function PlanFrame({ children }: { children: React.ReactNode }) {
               </Link>
             </nav>
             <h1 className="text-lg font-semibold">
-              {ws.name} <span className="font-normal text-slate-400">·</span> {plan.tax_year} plan
+              {ws.name} <span className="font-normal text-slate-400">·</span>{" "}
+              {plan.tax_year} plan
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -36,7 +40,8 @@ function PlanFrame({ children }: { children: React.ReactNode }) {
                 <Badge tone="good">Rates verified</Badge>
               ) : (
                 <Badge tone="warn">
-                  <ShieldAlert className="h-3 w-3" aria-hidden /> Rates unverified
+                  <ShieldAlert className="h-3 w-3" aria-hidden /> Rates
+                  unverified
                 </Badge>
               )}
             </Link>
@@ -53,14 +58,23 @@ function PlanFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function PlanLayout({ children }: { children: React.ReactNode }) {
-  const { tenantId, planId } = useParams<{ tenantId: string; planId: string }>();
+export default function PlanLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { tenantId, planId } = useParams<{
+    tenantId: string;
+    planId: string;
+  }>();
   return (
     <PlanProvider
       tenantId={tenantId}
       planId={planId}
       fallback={(error) => (
-        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{error ? <Alert tone="bad">{error}</Alert> : <Spinner />}</div>
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+          {error ? <Alert tone="bad">{error}</Alert> : <Spinner />}
+        </div>
       )}
     >
       <PlanFrame>{children}</PlanFrame>

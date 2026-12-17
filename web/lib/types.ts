@@ -1,7 +1,28 @@
-export type Me = { oid: string; email: string; name: string; roles: string[]; permissions: string[] };
-export type Tenant = { id: string; name: string; ignition_link: string; status: string; created_at: string };
-export type Workspace = Tenant & { plan_role: string | null; can: Record<string, boolean> };
-export type Member = { id: string; email: string; display_name: string; plan_role: string; linked: boolean };
+export type Me = {
+  oid: string;
+  email: string;
+  name: string;
+  roles: string[];
+  permissions: string[];
+};
+export type Tenant = {
+  id: string;
+  name: string;
+  ignition_link: string;
+  status: string;
+  created_at: string;
+};
+export type Workspace = Tenant & {
+  plan_role: string | null;
+  can: Record<string, boolean>;
+};
+export type Member = {
+  id: string;
+  email: string;
+  display_name: string;
+  plan_role: string;
+  linked: boolean;
+};
 export type Entity = {
   id: string;
   legal_name: string;
@@ -11,8 +32,19 @@ export type Entity = {
   ein_on_file: boolean;
   qbo_status: string;
 };
-export type Taxpayer = { id: string; display_name: string; type: string; filing_status: string };
-export type Plan = { id: string; tax_year: number; status: string; ytd_period_end: string; basis: string };
+export type Taxpayer = {
+  id: string;
+  display_name: string;
+  type: string;
+  filing_status: string;
+};
+export type Plan = {
+  id: string;
+  tax_year: number;
+  status: string;
+  ytd_period_end: string;
+  basis: string;
+};
 export type Connection = {
   id: string;
   entity_id: string;
@@ -59,7 +91,12 @@ export type Account = {
   tax_category_code: string | null;
   suggested_category_code: string | null;
 };
-export type Category = { code: string; name: string; pl_section: string; m1_rule: string };
+export type Category = {
+  code: string;
+  name: string;
+  pl_section: string;
+  m1_rule: string;
+};
 export type TraceLine = {
   key: string;
   label: string;
@@ -169,16 +206,39 @@ export type Deliverable = {
   error: string;
   created_at: string;
 };
-export type Ownership = { id: string; owner_taxpayer_id: string; owned_entity_id: string; profit_pct: string };
-export type StepKey = "setup" | "books" | "mapping" | "projections" | "results" | "deliverable";
-export type StepState = "not_started" | "in_progress" | "attention" | "complete" | "locked";
-export type Step = { key: StepKey; label: string; state: StepState; summary: string; blockers: string[] };
+export type Ownership = {
+  id: string;
+  owner_taxpayer_id: string;
+  owned_entity_id: string;
+  profit_pct: string;
+};
+export type StepKey =
+  | "setup"
+  | "books"
+  | "mapping"
+  | "projections"
+  | "results"
+  | "deliverable";
+export type StepState =
+  | "not_started"
+  | "in_progress"
+  | "attention"
+  | "complete"
+  | "locked";
+export type Step = {
+  key: StepKey;
+  label: string;
+  state: StepState;
+  summary: string;
+  blockers: string[];
+};
 export type StatusEntity = {
   id: string;
   name: string;
   return_form: string;
   books_source: string;
   periods: { py_fye: string; py_ytd: string; cy_ytd: string } | null;
+  outdated_batches: number;
   ownership_pct: string;
   qbo_status: string;
   latest_batch: {
