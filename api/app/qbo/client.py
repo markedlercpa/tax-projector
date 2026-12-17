@@ -3,6 +3,7 @@
 Read only: this module calls no QBO write endpoint. Access tokens live in memory only.
 """
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
@@ -13,6 +14,8 @@ import httpx
 
 from app.config import get_settings
 
+log = logging.getLogger(__name__)
+
 AUTHORIZE_URL = "https://appcenter.intuit.com/connect/oauth2"
 TOKEN_URL = "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer"
 REVOKE_URL = "https://developer.api.intuit.com/v2/oauth2/tokens/revoke"
@@ -21,7 +24,9 @@ MINOR_VERSION = "75"
 
 
 class QboError(RuntimeError):
-    pass
+    def __init__(self, message: str, intuit_tid: str | None = None):
+        super().__init__(f"{message} (intuit_tid {intuit_tid})" if intuit_tid else message)
+        self.intuit_tid = intuit_tid
 
 
 class QboAuthError(QboError):
@@ -38,6 +43,14 @@ class Tokens:
 
 HttpFactory = Callable[[], httpx.Client]
 _http_factory: HttpFactory = lambda: httpx.Client(timeout=30.0)  # noqa: E731
+
+
+def _tid(r: httpx.Response, what: str) -> str | None:
+    """Capture Intuit's intuit_tid response header so support can trace the call."""
+    tid: str | None = r.headers.get("intuit_tid")
+    if tid:
+        log.info("intuit call %s status %s intuit_tid %s", what, r.status_code, tid)
+    return tid
 
 
 def set_http_factory(f: HttpFactory) -> None:
@@ -67,10 +80,11 @@ def _token_request(data: dict[str, str]) -> Tokens:
             auth=(s.intuit_client_id, s.intuit_client_secret),
             headers={"Accept": "application/json"},
         )
+    tid = _tid(r, "token")
     if r.status_code in (400, 401):
-        raise QboAuthError(f"token endpoint rejected the request ({r.status_code})")
+        raise QboAuthError(f"token endpoint rejected the request ({r.status_code})", tid)
     if r.status_code != 200:
-        raise QboError(f"token endpoint returned {r.status_code}")
+        raise QboError(f"token endpoint returned {r.status_code}", tid)
     j = r.json()
     return Tokens(
         access_token=j["access_token"],
@@ -103,8 +117,9 @@ def revoke(refresh_token: str) -> None:
             auth=(s.intuit_client_id, s.intuit_client_secret),
             headers={"Accept": "application/json"},
         )
+    tid = _tid(r, "revoke")
     if r.status_code not in (200, 400):  # 400: already revoked or invalid
-        raise QboError(f"revoke returned {r.status_code}")
+        raise QboError(f"revoke returned {r.status_code}", tid)
 
 
 class QboApi:
@@ -126,10 +141,11 @@ class QboApi:
                     "Accept": "application/json",
                 },
             )
+        tid = _tid(r, path)
         if r.status_code == 401:
-            raise QboAuthError("QBO rejected the access token")
+            raise QboAuthError("QBO rejected the access token", tid)
         if r.status_code != 200:
-            raise QboError(f"QBO {path} returned {r.status_code}")
+            raise QboError(f"QBO {path} returned {r.status_code}", tid)
         data: dict[str, Any] = r.json()
         return data
 

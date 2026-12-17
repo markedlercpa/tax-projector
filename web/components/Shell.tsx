@@ -26,6 +26,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <span className="muted">
             {me?.name || accounts[0]?.name} {me ? `(${me.roles.join(", ") || "no app role"})` : ""}
           </span>
+          <a href="mailto:mark@edlerzain.com?subject=Tax%20Planning%20support">Support</a>
           <button className="secondary" onClick={() => instance.logoutRedirect()}>
             Sign out
           </button>
