@@ -111,6 +111,11 @@ class Entity(Base):
     return_form: Mapped[str] = mapped_column(Text)
     fye_month: Mapped[int]
     books_source: Mapped[str] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text, default="")
+    sstb: Mapped[bool] = mapped_column(default=False)
+    ptet_elected: Mapped[bool] = mapped_column(default=False)
+    diagram_x: Mapped[float | None]
+    diagram_y: Mapped[float | None]
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
@@ -122,6 +127,9 @@ class Taxpayer(Base):
     type: Mapped[str] = mapped_column(Text)
     filing_status: Mapped[str] = mapped_column(Text)
     ssn_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    state: Mapped[str] = mapped_column(Text, default="")
+    diagram_x: Mapped[float | None]
+    diagram_y: Mapped[float | None]
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
@@ -129,9 +137,12 @@ class Ownership(Base):
     __tablename__ = "ownership"
     id: Mapped[uuid.UUID] = _uuid_pk()
     tenant_id: Mapped[uuid.UUID] = _tenant_fk()
-    owner_taxpayer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("taxpayer.id"))
+    owner_taxpayer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("taxpayer.id"))
+    owner_entity_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("entity.id"))
     owned_entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id"))
     profit_pct: Mapped[Decimal] = mapped_column(Numeric(9, 4))
+    material_participation: Mapped[bool] = mapped_column(default=True)
+    limited_partner: Mapped[bool] = mapped_column(default=False)
 
 
 class QboConnection(Base):
@@ -287,3 +298,18 @@ class AuditEvent(Base):
     after: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     ip: Mapped[str] = mapped_column(Text, default="")
     at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class PlanInput(Base):
+    __tablename__ = "plan_input"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    scope: Mapped[str] = mapped_column(Text)
+    taxpayer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("taxpayer.id"))
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("entity.id"))
+    key: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(Money)
+    note: Mapped[str] = mapped_column(Text, default="")
+    updated_by: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(default=_now)

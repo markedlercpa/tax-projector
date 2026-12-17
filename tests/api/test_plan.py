@@ -93,7 +93,7 @@ def test_calculation_with_trace(partner: Any, sample: dict[str, Any]) -> None:
     tp = res["taxpayers"][0]
     assert tp["agi"] == "410700.00"
     keys = [t["key"] for t in tp["trace"]]
-    assert keys[-1] == "1040.total_federal_tax"
+    assert "1040.total_federal_tax" in keys
     assert all(t["authority"] for t in tp["trace"])
     assert Decimal(res["projected_federal_tax"]) == Decimal(tp["total_federal_tax"]) > 0
     assert res["rates_verified"] is False

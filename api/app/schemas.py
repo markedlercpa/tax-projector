@@ -50,7 +50,9 @@ class MemberCreate(Strict):
         return v
 
 
-ReturnForm = Literal["1120-S", "1065", "1120"]
+ReturnForm = Literal["1120-S", "1065", "1120", "Schedule C", "Disregarded"]
+State = Literal["", "MD", "VA", "DC", "other"]
+FilingStatus = Literal["mfj", "single", "mfs", "hoh"]
 
 
 BooksSource = Literal["qbo", "import", "manual"]
@@ -63,6 +65,9 @@ class EntityUpdate(Strict):
     books_source: BooksSource | None = None
     # "" clears the EIN on file; omit to leave it unchanged.
     ein: str | None = Field(default=None, pattern=r"^(\d{2}-?\d{7})?$")
+    state: State | None = None
+    sstb: bool | None = None
+    ptet_elected: bool | None = None
 
 
 class MemberUpdate(Strict):
@@ -73,15 +78,20 @@ class MemberUpdate(Strict):
 class TaxpayerUpdate(Strict):
     display_name: str | None = Field(default=None, min_length=1, max_length=200)
     type: Literal["individual", "couple"] | None = None
-    filing_status: Literal["mfj", "single"] | None = None
+    filing_status: FilingStatus | None = None
+    state: State | None = None
 
 
 class OwnershipUpdate(Strict):
-    profit_pct: str
+    profit_pct: str | None = None
+    material_participation: bool | None = None
+    limited_partner: bool | None = None
 
     @field_validator("profit_pct")
     @classmethod
-    def _pct(cls, v: str) -> str:
+    def _pct(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
         d = Decimal(v)
         if not Decimal("0") < d <= Decimal("100"):
             raise ValueError("percent must be over 0 and at most 100")
@@ -99,18 +109,29 @@ class EntityCreate(Strict):
     fye_month: int = Field(ge=1, le=12)
     books_source: BooksSource = "qbo"
     ein: str | None = Field(default=None, pattern=r"^\d{2}-?\d{7}$")
+    state: State = ""
+    sstb: bool = False
+    ptet_elected: bool = False
+    diagram_x: float | None = None
+    diagram_y: float | None = None
 
 
 class TaxpayerCreate(Strict):
     display_name: str = Field(min_length=1, max_length=200)
     type: Literal["individual", "couple"] = "couple"
-    filing_status: Literal["mfj", "single"] = "mfj"
+    filing_status: FilingStatus = "mfj"
+    state: State = ""
+    diagram_x: float | None = None
+    diagram_y: float | None = None
 
 
 class OwnershipCreate(Strict):
-    owner_taxpayer_id: str
+    owner_taxpayer_id: str | None = None
+    owner_entity_id: str | None = None
     owned_entity_id: str
     profit_pct: str
+    material_participation: bool = True
+    limited_partner: bool = False
 
     @field_validator("profit_pct")
     @classmethod
@@ -219,3 +240,61 @@ class TbEntry(Strict):
     source: Literal["import", "manual"]
     file_name: str = Field(default="", max_length=200)
     rows: list[TbEntryRow] = Field(min_length=1, max_length=2000)
+
+
+class NodePosition(Strict):
+    kind: Literal["entity", "taxpayer"]
+    id: str
+    x: float
+    y: float
+
+
+class PositionsUpdate(Strict):
+    nodes: list[NodePosition] = Field(max_length=500)
+
+
+class PlanInputValue(Strict):
+    scope: Literal["taxpayer", "entity", "owner"]
+    taxpayer_id: str | None = None
+    entity_id: str | None = None
+    key: str = Field(min_length=1, max_length=60)
+    # null removes the value
+    amount: str | None = None
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("amount")
+    @classmethod
+    def _amount(cls, v: str | None) -> str | None:
+        if v is not None:
+            _money(v)
+        return v
+
+
+class PlanInputsUpdate(Strict):
+    values: list[PlanInputValue] = Field(min_length=1, max_length=500)
+
+
+class CompScenario(Strict):
+    entity_id: str
+    amounts: list[str] = Field(min_length=1, max_length=8)
+
+    @field_validator("amounts")
+    @classmethod
+    def _amounts(cls, v: list[str]) -> list[str]:
+        for a in v:
+            if _money(a) < 0:
+                raise ValueError("amounts cannot be negative")
+        return v
+
+
+class EntityScenario(Strict):
+    entity_id: str
+    officer_comp: str | None = None
+    dividends: str | None = None
+
+    @field_validator("officer_comp", "dividends")
+    @classmethod
+    def _amt(cls, v: str | None) -> str | None:
+        if v is not None and _money(v) < 0:
+            raise ValueError("amounts cannot be negative")
+        return v

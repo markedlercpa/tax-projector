@@ -17,6 +17,7 @@ from app.models import (
     ManualAdjustment,
     Ownership,
     Plan,
+    PlanInput,
     ProjectionLine,
     QboConnection,
     Taxpayer,
@@ -42,6 +43,7 @@ def delete_plan(db: Session, plan: Plan) -> dict[str, int]:
     db.execute(delete(ProjectionLine).where(ProjectionLine.plan_id == plan.id))
     db.execute(delete(ManualAdjustment).where(ManualAdjustment.plan_id == plan.id))
     db.execute(delete(BookTaxItem).where(BookTaxItem.plan_id == plan.id))
+    db.execute(delete(PlanInput).where(PlanInput.plan_id == plan.id))
     db.delete(plan)
     db.flush()
     return counts
@@ -60,7 +62,12 @@ def delete_entity(db: Session, entity: Entity) -> dict[str, int]:
     counts = {
         "batches": _count(db, select(ImportBatch.id).where(ImportBatch.entity_id == eid)),
         "accounts": _count(db, select(Account.id).where(Account.entity_id == eid)),
-        "ownership": _count(db, select(Ownership.id).where(Ownership.owned_entity_id == eid)),
+        "ownership": _count(
+            db,
+            select(Ownership.id).where(
+                (Ownership.owned_entity_id == eid) | (Ownership.owner_entity_id == eid)
+            ),
+        ),
     }
     db.execute(delete(TbLine).where(TbLine.entity_id == eid))
     db.execute(delete(ImportBatch).where(ImportBatch.entity_id == eid))
@@ -69,6 +76,8 @@ def delete_entity(db: Session, entity: Entity) -> dict[str, int]:
     db.execute(delete(BookTaxItem).where(BookTaxItem.entity_id == eid))
     db.execute(delete(Account).where(Account.entity_id == eid))
     db.execute(delete(Ownership).where(Ownership.owned_entity_id == eid))
+    db.execute(delete(Ownership).where(Ownership.owner_entity_id == eid))
+    db.execute(delete(PlanInput).where(PlanInput.entity_id == eid))
     db.execute(delete(QboConnection).where(QboConnection.entity_id == eid))
     db.delete(entity)
     db.flush()
@@ -85,6 +94,7 @@ def delete_taxpayer(db: Session, taxpayer: Taxpayer) -> dict[str, int]:
     }
     db.execute(delete(ManualAdjustment).where(ManualAdjustment.taxpayer_id == tid))
     db.execute(delete(Ownership).where(Ownership.owner_taxpayer_id == tid))
+    db.execute(delete(PlanInput).where(PlanInput.taxpayer_id == tid))
     db.delete(taxpayer)
     db.flush()
     return counts

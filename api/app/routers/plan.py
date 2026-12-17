@@ -14,19 +14,30 @@ from app.models import (
     Deliverable,
     Entity,
     ManualAdjustment,
+    Ownership,
     Plan,
+    PlanInput,
     ProjectionLine,
     TaxCategory,
     Taxpayer,
 )
 from app.permissions import Action
 from app.routers.common import get_or_404
-from app.schemas import AdjustmentCreate, AdjustmentUpdate, ProjectionUpdate
+from app.schemas import (
+    AdjustmentCreate,
+    AdjustmentUpdate,
+    CompScenario,
+    EntityScenario,
+    PlanInputsUpdate,
+    ProjectionUpdate,
+)
 from app.services import calc
 from app.services.plan_status import plan_status
 from app.services.projections import PL_SECTIONS, build_grid
 from app.services.rates import rates_verified
 from app.tenancy import NOT_FOUND, TenantContext, tenant_context
+from ez_engine import StructureError
+from ez_engine.catalog import BY_KEY, ENTITY_INPUTS, OWNER_INPUTS, TAXPAYER_INPUTS, InputDef
 
 router = APIRouter(prefix="/t/{tenant_id}")
 
@@ -224,6 +235,8 @@ def calculate(plan_id: str, ctx: TenantContext = Depends(tenant_context)) -> dic
         r = calc.run(ctx.db, plan, ctx.principal.oid, ctx.tenant_id)
     except LookupError as e:
         raise HTTPException(422, f"Rate table incomplete: {e}") from e
+    except StructureError as e:
+        raise HTTPException(422, f"Ownership structure: {e}") from e
     ctx.audit(
         "calc.run",
         "calc_run",
@@ -327,3 +340,154 @@ def download(deliverable_id: str, ctx: TenantContext = Depends(tenant_context)) 
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{safe}"'},
     )
+
+
+def _def_out(d: InputDef) -> dict[str, Any]:
+    return {
+        "key": d.key,
+        "scope": d.scope,
+        "group": d.group,
+        "label": d.label,
+        "kind": d.kind,
+        "help": d.help,
+        "forms": list(d.forms),
+    }
+
+
+def _input_out(r: PlanInput) -> dict[str, Any]:
+    return {
+        "id": str(r.id),
+        "scope": r.scope,
+        "taxpayer_id": str(r.taxpayer_id) if r.taxpayer_id else None,
+        "entity_id": str(r.entity_id) if r.entity_id else None,
+        "key": r.key,
+        "amount": str(r.amount),
+        "note": r.note,
+        "updated_at": r.updated_at.isoformat(),
+    }
+
+
+@router.get("/plans/{plan_id}/inputs")
+def plan_inputs(plan_id: str, ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    plan = get_or_404(ctx, Plan, plan_id)
+    rows = ctx.db.scalars(select(PlanInput).where(PlanInput.plan_id == plan.id))
+    return {
+        "catalog": {
+            "taxpayer": [_def_out(d) for d in TAXPAYER_INPUTS],
+            "entity": [_def_out(d) for d in ENTITY_INPUTS],
+            "owner": [_def_out(d) for d in OWNER_INPUTS],
+        },
+        "values": [_input_out(r) for r in rows],
+    }
+
+
+@router.put("/plans/{plan_id}/inputs")
+def set_plan_inputs(
+    plan_id: str, body: PlanInputsUpdate, ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    ctx.require(Action.EDIT_PLAN_DATA)
+    plan = get_or_404(ctx, Plan, plan_id)
+    changed = []
+    for v in body.values:
+        d = BY_KEY.get((v.scope, v.key))
+        if d is None:
+            raise HTTPException(422, f"Unknown input {v.scope}.{v.key}")
+        tp: Taxpayer | None = None
+        ent: Entity | None = None
+        if v.scope in ("taxpayer", "owner"):
+            if v.taxpayer_id is None:
+                raise HTTPException(422, "taxpayer_id is required")
+            tp = get_or_404(ctx, Taxpayer, v.taxpayer_id)
+        if v.scope in ("entity", "owner"):
+            if v.entity_id is None:
+                raise HTTPException(422, "entity_id is required")
+            ent = get_or_404(ctx, Entity, v.entity_id)
+        if v.scope == "owner" and tp is not None and ent is not None:
+            owns = ctx.db.scalar(
+                select(func.count())
+                .select_from(Ownership)
+                .where(Ownership.owner_taxpayer_id == tp.id, Ownership.owned_entity_id == ent.id)
+            )
+            if not owns:
+                raise HTTPException(422, f"{tp.display_name} does not own {ent.legal_name}")
+        if v.amount is not None:
+            amt = Decimal(v.amount)
+            if d.kind == "flag" and amt not in (0, 1):
+                raise HTTPException(422, f"{d.label}: use 0 or 1")
+            if d.kind == "count" and (amt < 0 or amt != amt.to_integral_value()):
+                raise HTTPException(422, f"{d.label}: enter a whole number")
+            if d.kind == "percent" and not 0 <= amt <= 100:
+                raise HTTPException(422, f"{d.label}: enter a percent from 0 to 100")
+            if d.forms and ent is not None and ent.return_form not in d.forms:
+                raise HTTPException(422, f"{d.label} applies to {', '.join(d.forms)} only")
+        q = select(PlanInput).where(
+            PlanInput.plan_id == plan.id,
+            PlanInput.scope == v.scope,
+            PlanInput.key == v.key,
+            PlanInput.taxpayer_id == tp.id if tp else PlanInput.taxpayer_id.is_(None),
+            PlanInput.entity_id == ent.id if ent else PlanInput.entity_id.is_(None),
+        )
+        row = ctx.db.scalars(q).first()
+        before = _input_out(row) if row else None
+        if v.amount is None:
+            if row is not None:
+                ctx.db.delete(row)
+                ctx.audit("plan_input.remove", "plan_input", row.id, before=before)
+            continue
+        if row is None:
+            row = PlanInput(
+                tenant_id=ctx.tenant_id,
+                plan_id=plan.id,
+                scope=v.scope,
+                taxpayer_id=tp.id if tp else None,
+                entity_id=ent.id if ent else None,
+                key=v.key,
+                amount=Decimal(v.amount),
+                note=v.note,
+                updated_by=ctx.principal.oid,
+            )
+            ctx.db.add(row)
+        else:
+            row.amount = Decimal(v.amount)
+            row.note = v.note
+            row.updated_by = ctx.principal.oid
+            row.updated_at = func.now()
+        ctx.db.flush()
+        ctx.db.refresh(row)
+        changed.append(_input_out(row))
+        ctx.audit("plan_input.set", "plan_input", row.id, before=before, after=changed[-1])
+    return {"changed": changed}
+
+
+@router.post("/plans/{plan_id}/scenarios/compensation")
+def comp_scenario(
+    plan_id: str, body: CompScenario, ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    plan = get_or_404(ctx, Plan, plan_id)
+    e = get_or_404(ctx, Entity, body.entity_id)
+    try:
+        return calc.comp_scenarios(ctx.db, plan, str(e.id), [Decimal(a) for a in body.amounts])
+    except LookupError as ex:
+        raise HTTPException(422, f"Rate table incomplete: {ex}") from ex
+    except ValueError as ex:
+        raise HTTPException(422, str(ex)) from ex
+
+
+@router.post("/plans/{plan_id}/scenarios/entity-choice")
+def entity_choice(
+    plan_id: str, body: EntityScenario, ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    plan = get_or_404(ctx, Plan, plan_id)
+    e = get_or_404(ctx, Entity, body.entity_id)
+    try:
+        return calc.entity_scenarios(
+            ctx.db,
+            plan,
+            str(e.id),
+            Decimal(body.officer_comp) if body.officer_comp is not None else None,
+            Decimal(body.dividends) if body.dividends is not None else None,
+        )
+    except LookupError as ex:
+        raise HTTPException(422, f"Rate table incomplete: {ex}") from ex
+    except ValueError as ex:
+        raise HTTPException(422, str(ex)) from ex

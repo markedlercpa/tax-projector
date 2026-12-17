@@ -25,3 +25,8 @@ BS_ASSET,Balance sheet: assets,balance_sheet,none,900
 BS_LIABILITY,Balance sheet: liabilities,balance_sheet,none,910
 BS_EQUITY,Balance sheet: equity,balance_sheet,none,920
 BS_DISTRIBUTIONS,Balance sheet: distributions,balance_sheet,none,930
+INC_INTEREST,Interest income,other_income,sep_interest,410
+INC_DIVIDENDS,Dividend income,other_income,sep_dividends,420
+INC_CAPITAL_GAIN,Capital gains (losses),other_income,sep_capital_gain,430
+INC_RENTAL,Net rental real estate income,other_income,sep_rental,440
+EXP_CHARITABLE,Charitable contributions,other_expense,sep_charitable,310

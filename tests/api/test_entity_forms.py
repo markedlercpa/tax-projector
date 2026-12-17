@@ -29,8 +29,8 @@ def test_c_corp_tax_adds_to_total(switch: Any) -> None:
     res = switch("1120")
     ent = res["entities"][0]
     assert ent["return_form"] == "1120"
-    assert ent["taxable_income"] == "260700.00"
-    assert ent["income_tax"] == "54747.00"  # 260,700 x 21%
+    assert ent["ordinary_business_income"] == "260700.00"
+    assert ent["federal_tax"] == "54747.00"  # 260,700 x 21%
     assert ent["k1s"] == []
     tp = res["taxpayers"][0]
     assert tp["agi"] == "150000.00"  # W-2 wages only; nothing flows from a 1120
@@ -46,10 +46,11 @@ def test_partnership_drives_se_tax(switch: Any) -> None:
     assert ent["ordinary_business_income"] == "260700.00"
     assert ent["k1s"][0]["se_earnings"] == "260700.00"
     tp = res["taxpayers"][0]
-    # net 240,756.45; SS 184,500 x 12.4% = 22,878.00; Medicare 6,981.94; total 29,859.94
-    assert tp["se_tax"] == "29859.94"
-    assert tp["se_tax_deduction"] == "14929.97"
-    assert tp["agi"] == "395770.03"
+    # net 240,756.45. SS base 184,500 less 150,000 of W-2 wages = 34,500 x 12.4% = 4,278.00
+    # (Sec. 1402(b)(1)); Medicare 240,756.45 x 2.9% = 6,981.94; total 11,259.94
+    assert tp["se_tax"] == "11259.94"
+    assert tp["se_tax_deduction"] == "5629.97"
+    assert tp["agi"] == "405070.03"
     keys = [t["key"] for t in tp["trace"]]
     assert "1040.se_tax" in keys
     assert res["corporate_federal_tax"] == "0.00"

@@ -17,8 +17,10 @@ _env = Environment(
 )
 
 
-def _money(v: str | Decimal) -> str:
-    d = Decimal(v)
+def _money(v: str | Decimal | float | None) -> str:
+    if v is None or str(v) == "":
+        return "0"
+    d = Decimal(str(v))
     s = f"{abs(d):,.0f}"
     return f"({s})" if d < 0 else s
 

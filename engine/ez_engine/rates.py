@@ -63,6 +63,15 @@ class RateTable:
             )
         return sorted(rows, key=lambda r: r.seq)
 
+    def has(
+        self, tax_year: int, rate_key: str, filing_status: str = "", jurisdiction: str = "federal"
+    ) -> bool:
+        try:
+            self._find(tax_year, jurisdiction, rate_key, filing_status)
+        except RateTableError:
+            return False
+        return True
+
     def rate(
         self, tax_year: int, rate_key: str, filing_status: str = "", jurisdiction: str = "federal"
     ) -> tuple[Decimal, str]:

@@ -21,6 +21,7 @@ from app.schemas import (
     OwnershipUpdate,
     PlanCreate,
     PlanUpdate,
+    PositionsUpdate,
     TaxpayerCreate,
     TaxpayerUpdate,
     TenantUpdate,
@@ -51,6 +52,11 @@ def entity_out(e: Entity, conn: QboConnection | None = None) -> dict[str, Any]:
         "books_source": e.books_source,
         "ein_on_file": e.ein_enc is not None,
         "qbo_status": conn.status if conn else "not_connected",
+        "state": e.state,
+        "sstb": e.sstb,
+        "ptet_elected": e.ptet_elected,
+        "diagram_x": e.diagram_x,
+        "diagram_y": e.diagram_y,
     }
 
 
@@ -157,6 +163,11 @@ def add_entity(body: EntityCreate, ctx: TenantContext = Depends(tenant_context))
         return_form=body.return_form,
         fye_month=body.fye_month,
         books_source=body.books_source,
+        state=body.state,
+        sstb=body.sstb,
+        ptet_elected=body.ptet_elected,
+        diagram_x=body.diagram_x,
+        diagram_y=body.diagram_y,
     )
     if body.ein:
         e.ein_enc = crypto.encrypt(str(ctx.tenant_id), "ein", body.ein.replace("-", ""))
@@ -194,6 +205,12 @@ def update_entity(
         e.return_form = body.return_form
     if body.books_source is not None:
         e.books_source = body.books_source
+    if body.state is not None:
+        e.state = body.state
+    if body.sstb is not None:
+        e.sstb = body.sstb
+    if body.ptet_elected is not None:
+        e.ptet_elected = body.ptet_elected
     ctx.db.flush()
     ctx.audit("entity.update", "entity", e.id, before=before, after=entity_out(e))
     return entity_out(e)
@@ -221,13 +238,7 @@ def entity(entity_id: str, ctx: TenantContext = Depends(tenant_context)) -> dict
 @router.get("/taxpayers")
 def taxpayers(ctx: TenantContext = Depends(tenant_context)) -> list[dict[str, Any]]:
     return [
-        {
-            "id": str(t.id),
-            "display_name": t.display_name,
-            "type": t.type,
-            "filing_status": t.filing_status,
-        }
-        for t in ctx.db.scalars(select(Taxpayer).order_by(Taxpayer.display_name))
+        taxpayer_out(t) for t in ctx.db.scalars(select(Taxpayer).order_by(Taxpayer.display_name))
     ]
 
 
@@ -241,6 +252,9 @@ def add_taxpayer(
         display_name=body.display_name.strip(),
         type=body.type,
         filing_status=body.filing_status,
+        state=body.state,
+        diagram_x=body.diagram_x,
+        diagram_y=body.diagram_y,
     )
     ctx.db.add(t)
     ctx.db.flush()
@@ -255,6 +269,9 @@ def taxpayer_out(t: Taxpayer) -> dict[str, Any]:
         "display_name": t.display_name,
         "type": t.type,
         "filing_status": t.filing_status,
+        "state": t.state,
+        "diagram_x": t.diagram_x,
+        "diagram_y": t.diagram_y,
     }
 
 
@@ -271,6 +288,8 @@ def update_taxpayer(
         t.type = body.type
     if body.filing_status is not None:
         t.filing_status = body.filing_status
+    if body.state is not None:
+        t.state = body.state
     ctx.audit("taxpayer.update", "taxpayer", t.id, before, taxpayer_out(t))
     return taxpayer_out(t)
 
@@ -284,17 +303,50 @@ def delete_taxpayer(taxpayer_id: str, ctx: TenantContext = Depends(tenant_contex
     ctx.audit("taxpayer.delete", "taxpayer", taxpayer_id, before=before | {"removed": counts})
 
 
+def ownership_out(o: Ownership) -> dict[str, Any]:
+    return {
+        "id": str(o.id),
+        "owner_kind": "taxpayer" if o.owner_taxpayer_id else "entity",
+        "owner_id": str(o.owner_taxpayer_id or o.owner_entity_id),
+        "owner_taxpayer_id": str(o.owner_taxpayer_id) if o.owner_taxpayer_id else None,
+        "owner_entity_id": str(o.owner_entity_id) if o.owner_entity_id else None,
+        "owned_entity_id": str(o.owned_entity_id),
+        "profit_pct": str(o.profit_pct),
+        "material_participation": o.material_participation,
+        "limited_partner": o.limited_partner,
+    }
+
+
 @router.get("/ownership")
 def ownership(ctx: TenantContext = Depends(tenant_context)) -> list[dict[str, Any]]:
-    return [
-        {
-            "id": str(o.id),
-            "owner_taxpayer_id": str(o.owner_taxpayer_id),
-            "owned_entity_id": str(o.owned_entity_id),
-            "profit_pct": str(o.profit_pct),
-        }
-        for o in ctx.db.scalars(select(Ownership))
-    ]
+    return [ownership_out(o) for o in ctx.db.scalars(select(Ownership))]
+
+
+def _owned_total(ctx: TenantContext, entity_id: Any, exclude: Any = None) -> Decimal:
+    q = select(func.coalesce(func.sum(Ownership.profit_pct), 0)).where(
+        Ownership.owned_entity_id == entity_id
+    )
+    if exclude is not None:
+        q = q.where(Ownership.id != exclude)
+    return Decimal(ctx.db.scalar(q) or 0)
+
+
+def _would_cycle(ctx: TenantContext, owner_entity: Any, owned: Any) -> bool:
+    """True when ``owned`` already owns ``owner_entity`` directly or through other entities."""
+    edges: dict[Any, set[Any]] = {}
+    for o in ctx.db.scalars(select(Ownership).where(Ownership.owner_entity_id.is_not(None))):
+        edges.setdefault(o.owned_entity_id, set()).add(o.owner_entity_id)
+    # Walk upward from owner_entity through its owners; reaching ``owned`` closes a loop.
+    stack, seen = [owner_entity], set()
+    while stack:
+        n = stack.pop()
+        if n == owned:
+            return True
+        if n in seen:
+            continue
+        seen.add(n)
+        stack.extend(edges.get(n, ()))
+    return False
 
 
 @router.post("/ownership", status_code=201)
@@ -302,32 +354,33 @@ def add_ownership(
     body: OwnershipCreate, ctx: TenantContext = Depends(tenant_context)
 ) -> dict[str, Any]:
     ctx.require(Action.CREATE_WORKSPACE)
-    t = get_or_404(ctx, Taxpayer, body.owner_taxpayer_id)
+    if (body.owner_taxpayer_id is None) == (body.owner_entity_id is None):
+        raise HTTPException(422, "Choose one owner: a person or an entity")
     e = get_or_404(ctx, Entity, body.owned_entity_id)
-    existing = ctx.db.scalar(
-        select(func.coalesce(func.sum(Ownership.profit_pct), 0)).where(
-            Ownership.owned_entity_id == e.id
-        )
-    )
-    if Decimal(existing or 0) + Decimal(body.profit_pct) > 100:
+    t = get_or_404(ctx, Taxpayer, body.owner_taxpayer_id) if body.owner_taxpayer_id else None
+    oe = get_or_404(ctx, Entity, body.owner_entity_id) if body.owner_entity_id else None
+    if oe is not None:
+        if oe.id == e.id:
+            raise HTTPException(422, "An entity cannot own itself")
+        if _would_cycle(ctx, oe.id, e.id):
+            raise HTTPException(422, f"{e.legal_name} already owns {oe.legal_name}: that is a loop")
+    if _owned_total(ctx, e.id) + Decimal(body.profit_pct) > 100:
         raise HTTPException(422, "Ownership of this entity would exceed 100%")
     o = Ownership(
         tenant_id=ctx.tenant_id,
-        owner_taxpayer_id=t.id,
+        owner_taxpayer_id=t.id if t else None,
+        owner_entity_id=oe.id if oe else None,
         owned_entity_id=e.id,
         profit_pct=Decimal(body.profit_pct),
+        material_participation=body.material_participation,
+        limited_partner=body.limited_partner,
     )
     ctx.db.add(o)
     try:
         ctx.db.flush()
     except IntegrityError as ex:
         raise HTTPException(409, "This owner already has a share of this entity") from ex
-    out = {
-        "id": str(o.id),
-        "owner_taxpayer_id": str(t.id),
-        "owned_entity_id": str(e.id),
-        "profit_pct": str(o.profit_pct),
-    }
+    out = ownership_out(o)
     ctx.audit("ownership.create", "ownership", o.id, after=out)
     return out
 
@@ -338,22 +391,17 @@ def update_ownership(
 ) -> dict[str, Any]:
     ctx.require(Action.CREATE_WORKSPACE)
     o = get_or_404(ctx, Ownership, ownership_id)
-    others = ctx.db.scalar(
-        select(func.coalesce(func.sum(Ownership.profit_pct), 0)).where(
-            Ownership.owned_entity_id == o.owned_entity_id, Ownership.id != o.id
-        )
-    )
-    if Decimal(others or 0) + Decimal(body.profit_pct) > 100:
-        raise HTTPException(422, "Ownership of this entity would exceed 100%")
-    before = {"profit_pct": str(o.profit_pct)}
-    o.profit_pct = Decimal(body.profit_pct)
+    before = ownership_out(o)
+    if body.profit_pct is not None:
+        if _owned_total(ctx, o.owned_entity_id, o.id) + Decimal(body.profit_pct) > 100:
+            raise HTTPException(422, "Ownership of this entity would exceed 100%")
+        o.profit_pct = Decimal(body.profit_pct)
+    if body.material_participation is not None:
+        o.material_participation = body.material_participation
+    if body.limited_partner is not None:
+        o.limited_partner = body.limited_partner
     ctx.db.flush()
-    out = {
-        "id": str(o.id),
-        "owner_taxpayer_id": str(o.owner_taxpayer_id),
-        "owned_entity_id": str(o.owned_entity_id),
-        "profit_pct": str(o.profit_pct),
-    }
+    out = ownership_out(o)
     ctx.audit("ownership.update", "ownership", o.id, before, out)
     return out
 
@@ -362,17 +410,121 @@ def update_ownership(
 def remove_ownership(ownership_id: str, ctx: TenantContext = Depends(tenant_context)) -> None:
     ctx.require(Action.CREATE_WORKSPACE)
     o = get_or_404(ctx, Ownership, ownership_id)
-    ctx.audit(
-        "ownership.remove",
-        "ownership",
-        o.id,
-        before={
-            "owner_taxpayer_id": str(o.owner_taxpayer_id),
-            "owned_entity_id": str(o.owned_entity_id),
-            "profit_pct": str(o.profit_pct),
-        },
-    )
+    ctx.audit("ownership.remove", "ownership", o.id, before=ownership_out(o))
     ctx.db.delete(o)
+
+
+@router.get("/structure")
+def structure(ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    """Entities, people and ownership edges for the structure designer, with checks."""
+    ents = list(ctx.db.scalars(select(Entity).order_by(Entity.legal_name)))
+    tps = list(ctx.db.scalars(select(Taxpayer).order_by(Taxpayer.display_name)))
+    edges = list(ctx.db.scalars(select(Ownership)))
+    conns = {c.entity_id: c for c in ctx.db.scalars(select(QboConnection))}
+    return {
+        "entities": [entity_out(e, conns.get(e.id)) for e in ents],
+        "taxpayers": [taxpayer_out(t) for t in tps],
+        "ownership": [ownership_out(o) for o in edges],
+        "issues": structure_issues(ents, edges),
+    }
+
+
+def structure_issues(ents: list[Entity], edges: list[Ownership]) -> list[dict[str, str]]:
+    from ez_engine import PlanEntity, PlanOwnership, StructureError
+    from ez_engine import PlanInput as EnginePlan
+    from ez_engine.plan import build_entity_inputs
+
+    issues: list[dict[str, str]] = []
+    by_owned: dict[Any, list[Ownership]] = {}
+    for o in edges:
+        by_owned.setdefault(o.owned_entity_id, []).append(o)
+    for e in ents:
+        mine = by_owned.get(e.id, [])
+        total = sum((o.profit_pct for o in mine), Decimal(0))
+        if not mine:
+            issues.append(
+                {
+                    "entity_id": str(e.id),
+                    "level": "warning",
+                    "message": f"{e.legal_name} has no owner.",
+                }
+            )
+        elif total != 100:
+            issues.append(
+                {
+                    "entity_id": str(e.id),
+                    "level": "error",
+                    "message": f"{e.legal_name} ownership totals {total}%, not 100%.",
+                }
+            )
+        if e.return_form == "1120-S" and any(o.owner_entity_id for o in mine):
+            issues.append(
+                {
+                    "entity_id": str(e.id),
+                    "level": "warning",
+                    "message": f"{e.legal_name}: an entity owner can end the S election "
+                    "(Sec. 1361(b)(1)(B)) unless it is disregarded into an individual.",
+                }
+            )
+        if e.return_form == "1065" and len(mine) == 1:
+            issues.append(
+                {
+                    "entity_id": str(e.id),
+                    "level": "warning",
+                    "message": f"{e.legal_name}: one owner. A partnership needs two or "
+                    "more; mark it Disregarded or Schedule C.",
+                }
+            )
+        if e.return_form in ("Disregarded", "Schedule C") and (
+            len(mine) > 1 or (mine and mine[0].profit_pct != 100)
+        ):
+            issues.append(
+                {
+                    "entity_id": str(e.id),
+                    "level": "error",
+                    "message": f"{e.legal_name}: {e.return_form} needs one owner at 100%.",
+                }
+            )
+        if e.return_form == "Schedule C" and any(o.owner_entity_id for o in mine):
+            issues.append(
+                {
+                    "entity_id": str(e.id),
+                    "level": "error",
+                    "message": f"{e.legal_name}: Schedule C must be owned by a person.",
+                }
+            )
+    try:
+        build_entity_inputs(
+            EnginePlan(
+                2026,
+                tuple(PlanEntity(str(e.id), e.legal_name, e.return_form) for e in ents),
+                (),
+                tuple(
+                    PlanOwnership(
+                        str(o.owner_taxpayer_id or o.owner_entity_id),
+                        "taxpayer" if o.owner_taxpayer_id else "entity",
+                        str(o.owned_entity_id),
+                        o.profit_pct,
+                    )
+                    for o in edges
+                ),
+            )
+        )
+    except StructureError as ex:
+        issues.append({"entity_id": "", "level": "error", "message": str(ex)})
+    return issues
+
+
+@router.put("/structure/positions", status_code=204)
+def save_positions(body: PositionsUpdate, ctx: TenantContext = Depends(tenant_context)) -> None:
+    ctx.require(Action.CREATE_WORKSPACE)
+    for n in body.nodes:
+        obj: Entity | Taxpayer = (
+            get_or_404(ctx, Entity, n.id) if n.kind == "entity" else get_or_404(ctx, Taxpayer, n.id)
+        )
+        obj.diagram_x = n.x
+        obj.diagram_y = n.y
+    ctx.db.flush()
 
 
 @router.get("/plans")

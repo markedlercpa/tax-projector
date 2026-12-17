@@ -27,3 +27,203 @@ tax_year,jurisdiction,rate_key,filing_status,seq,threshold,rate,amount,authority
 2026,federal,ss_wage_base,,1,,,184500,"Sec. 1402(b)(1); Social Security Act Sec. 230; SSA 2026 contribution and benefit base",false
 2026,federal,se_minimum_net_earnings,,1,,,400,"Sec. 1402(b)(2)",false
 2026,federal,se_tax_deduction_pct,,1,,0.50,,"Sec. 164(f)(1)",false
+2026,federal,ordinary_bracket,hoh,1,0,0.10,,Sec. 1(j)(2)(B); Rev. Proc. 2025-32 §4.01 Table 2,false
+2026,federal,ordinary_bracket,hoh,2,17700,0.12,,Sec. 1(j)(2)(B); Rev. Proc. 2025-32 §4.01 Table 2,false
+2026,federal,ordinary_bracket,hoh,3,67450,0.22,,Sec. 1(j)(2)(B); Rev. Proc. 2025-32 §4.01 Table 2,false
+2026,federal,ordinary_bracket,hoh,4,105700,0.24,,Sec. 1(j)(2)(B); Rev. Proc. 2025-32 §4.01 Table 2,false
+2026,federal,ordinary_bracket,hoh,5,201750,0.32,,Sec. 1(j)(2)(B); Rev. Proc. 2025-32 §4.01 Table 2,false
+2026,federal,ordinary_bracket,hoh,6,256200,0.35,,Sec. 1(j)(2)(B); Rev. Proc. 2025-32 §4.01 Table 2,false
+2026,federal,ordinary_bracket,hoh,7,640600,0.37,,Sec. 1(j)(2)(B); Rev. Proc. 2025-32 §4.01 Table 2,false
+2026,federal,ordinary_bracket,mfs,1,0,0.10,,Sec. 1(j)(2)(D); Rev. Proc. 2025-32 §4.01 Table 4,false
+2026,federal,ordinary_bracket,mfs,2,12400,0.12,,Sec. 1(j)(2)(D); Rev. Proc. 2025-32 §4.01 Table 4,false
+2026,federal,ordinary_bracket,mfs,3,50400,0.22,,Sec. 1(j)(2)(D); Rev. Proc. 2025-32 §4.01 Table 4,false
+2026,federal,ordinary_bracket,mfs,4,105700,0.24,,Sec. 1(j)(2)(D); Rev. Proc. 2025-32 §4.01 Table 4,false
+2026,federal,ordinary_bracket,mfs,5,201775,0.32,,Sec. 1(j)(2)(D); Rev. Proc. 2025-32 §4.01 Table 4,false
+2026,federal,ordinary_bracket,mfs,6,256225,0.35,,Sec. 1(j)(2)(D); Rev. Proc. 2025-32 §4.01 Table 4,false
+2026,federal,ordinary_bracket,mfs,7,384350,0.37,,Sec. 1(j)(2)(D); Rev. Proc. 2025-32 §4.01 Table 4,false
+2026,federal,standard_deduction,hoh,1,,,24150,Sec. 63(c)(7) as amended by P.L. 119-21; Rev. Proc. 2025-32 §4.14,false
+2026,federal,standard_deduction,mfs,1,,,16100,Sec. 63(c)(7) as amended by P.L. 119-21; Rev. Proc. 2025-32 §4.14,false
+2026,federal,qbi_threshold,hoh,1,,,201750,Sec. 199A(e)(2); Rev. Proc. 2025-32 §4.26,false
+2026,federal,qbi_threshold,mfs,1,,,201775,Sec. 199A(e)(2); Rev. Proc. 2025-32 §4.26,false
+2026,federal,qbi_phase_in_end,mfj,1,,,553500,"Sec. 199A(b)(3)(B), (d)(3)(A); Rev. Proc. 2025-32 §4.26 (phase-in range amount)",false
+2026,federal,qbi_phase_in_end,single,1,,,276750,"Sec. 199A(b)(3)(B), (d)(3)(A); Rev. Proc. 2025-32 §4.26 (phase-in range amount)",false
+2026,federal,qbi_phase_in_end,hoh,1,,,276750,"Sec. 199A(b)(3)(B), (d)(3)(A); Rev. Proc. 2025-32 §4.26 (phase-in range amount)",false
+2026,federal,qbi_phase_in_end,mfs,1,,,276775,"Sec. 199A(b)(3)(B), (d)(3)(A); Rev. Proc. 2025-32 §4.26 (phase-in range amount)",false
+2026,federal,qbi_w2_pct,,1,,0.50,,Sec. 199A(b)(2)(B)(i),false
+2026,federal,qbi_w2_alt_pct,,1,,0.25,,Sec. 199A(b)(2)(B)(ii),false
+2026,federal,qbi_ubia_pct,,1,,0.025,,Sec. 199A(b)(2)(B)(ii),false
+2026,federal,qbi_min_deduction,,1,,,400,Sec. 199A(i) as added by P.L. 119-21 §70105; Rev. Proc. 2025-32 §2.12,false
+2026,federal,qbi_min_qbi,,1,,,1000,Sec. 199A(i) as added by P.L. 119-21 §70105; Rev. Proc. 2025-32 §2.12,false
+2026,federal,cg_bracket,mfj,1,0,0.00,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,mfj,2,98900,0.15,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,mfj,3,613700,0.20,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,mfs,1,0,0.00,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,mfs,2,49450,0.15,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,mfs,3,306850,0.20,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,hoh,1,0,0.00,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,hoh,2,66200,0.15,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,hoh,3,579600,0.20,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,single,1,0,0.00,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,single,2,49450,0.15,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,cg_bracket,single,3,545500,0.20,,Sec. 1(h)(1); Sec. 1(j)(5)(B); Rev. Proc. 2025-32 §4.03,false
+2026,federal,capital_loss_limit,,1,,,3000,Sec. 1211(b)(1),false
+2026,federal,capital_loss_limit,mfs,1,,,1500,Sec. 1211(b)(1),false
+2026,federal,amt_exemption,mfj,1,,,140200,Sec. 55(d)(1); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_exemption,single,1,,,90100,Sec. 55(d)(1); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_exemption,hoh,1,,,90100,Sec. 55(d)(1); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_exemption,mfs,1,,,70100,Sec. 55(d)(1); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_phaseout_threshold,mfj,1,,,1000000,"Sec. 55(d)(2), (d)(4) as amended by P.L. 119-21 §70107; Rev. Proc. 2025-32 §4.10",false
+2026,federal,amt_phaseout_threshold,single,1,,,500000,"Sec. 55(d)(2), (d)(4) as amended by P.L. 119-21 §70107; Rev. Proc. 2025-32 §4.10",false
+2026,federal,amt_phaseout_threshold,hoh,1,,,500000,"Sec. 55(d)(2), (d)(4) as amended by P.L. 119-21 §70107; Rev. Proc. 2025-32 §4.10",false
+2026,federal,amt_phaseout_threshold,mfs,1,,,500000,"Sec. 55(d)(2), (d)(4) as amended by P.L. 119-21 §70107; Rev. Proc. 2025-32 §4.10",false
+2026,federal,amt_phaseout_rate,,1,,0.50,,Sec. 55(d)(3) as amended by P.L. 119-21 §70107; ties to Rev. Proc. 2025-32 §4.10 complete phaseout amounts,false
+2026,federal,amt_bracket,mfj,1,0,0.26,,Sec. 55(b)(1)(A); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_bracket,mfj,2,244500,0.28,,Sec. 55(b)(1)(A); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_bracket,single,1,0,0.26,,Sec. 55(b)(1)(A); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_bracket,single,2,244500,0.28,,Sec. 55(b)(1)(A); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_bracket,hoh,1,0,0.26,,Sec. 55(b)(1)(A); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_bracket,hoh,2,244500,0.28,,Sec. 55(b)(1)(A); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_bracket,mfs,1,0,0.26,,Sec. 55(b)(1)(A); Rev. Proc. 2025-32 §4.10,false
+2026,federal,amt_bracket,mfs,2,122250,0.28,,Sec. 55(b)(1)(A); Rev. Proc. 2025-32 §4.10,false
+2026,federal,niit_rate,,1,,0.038,,Sec. 1411(a)(1),false
+2026,federal,niit_threshold,mfj,1,,,250000,Sec. 1411(b) (not indexed),false
+2026,federal,addl_medicare_threshold,mfj,1,,,250000,Sec. 3101(b)(2); Sec. 1401(b)(2) (not indexed),false
+2026,federal,niit_threshold,single,1,,,200000,Sec. 1411(b) (not indexed),false
+2026,federal,addl_medicare_threshold,single,1,,,200000,Sec. 3101(b)(2); Sec. 1401(b)(2) (not indexed),false
+2026,federal,niit_threshold,hoh,1,,,200000,Sec. 1411(b) (not indexed),false
+2026,federal,addl_medicare_threshold,hoh,1,,,200000,Sec. 3101(b)(2); Sec. 1401(b)(2) (not indexed),false
+2026,federal,niit_threshold,mfs,1,,,125000,Sec. 1411(b) (not indexed),false
+2026,federal,addl_medicare_threshold,mfs,1,,,125000,Sec. 3101(b)(2); Sec. 1401(b)(2) (not indexed),false
+2026,federal,addl_medicare_rate,,1,,0.009,,Sec. 3101(b)(2); Sec. 1401(b)(2)(A),false
+2026,federal,fica_ss_rate,,1,,0.062,,Sec. 3101(a); Sec. 3111(a),false
+2026,federal,fica_medicare_rate,,1,,0.0145,,Sec. 3101(b)(1); Sec. 3111(b),false
+2026,federal,salt_cap,,1,,,40400,Sec. 164(b)(7) as amended by P.L. 119-21,false
+2026,federal,salt_cap,mfs,1,,,20200,Sec. 164(b)(7) as amended by P.L. 119-21,false
+2026,federal,salt_phaseout_threshold,,1,,,505000,Sec. 164(b)(7) as amended by P.L. 119-21,false
+2026,federal,salt_phaseout_threshold,mfs,1,,,252500,Sec. 164(b)(7) as amended by P.L. 119-21,false
+2026,federal,salt_phaseout_rate,,1,,0.30,,Sec. 164(b)(7) as amended by P.L. 119-21,false
+2026,federal,salt_floor,,1,,,10000,Sec. 164(b)(7) as amended by P.L. 119-21,false
+2026,federal,salt_floor,mfs,1,,,5000,Sec. 164(b)(7) as amended by P.L. 119-21,false
+2026,federal,charitable_floor_pct,,1,,0.005,,Sec. 170(b)(1)(I) as added by P.L. 119-21,false
+2026,federal,charitable_cash_limit_pct,,1,,0.60,,Sec. 170(b)(1)(G),false
+2026,federal,charitable_nonitemizer,,1,,,1000,Sec. 170(p) as added by P.L. 119-21,false
+2026,federal,charitable_nonitemizer,mfj,1,,,2000,Sec. 170(p) as added by P.L. 119-21,false
+2026,federal,medical_floor_pct,,1,,0.075,,Sec. 213(a),false
+2026,federal,sec68_numerator,,1,,,2,Sec. 68(a) as amended by P.L. 119-21 (2/37 reduction),false
+2026,federal,sec68_denominator,,1,,,37,Sec. 68(a) as amended by P.L. 119-21 (2/37 reduction),false
+2026,federal,ctc_amount,,1,,,2200,Sec. 24(h)(2); Rev. Proc. 2025-32 §4.05(1),false
+2026,federal,ctc_refundable_max,,1,,,1700,"Sec. 24(d)(1)(A), (h)(5); Rev. Proc. 2025-32 §4.05(2)",false
+2026,federal,ctc_phaseout_threshold,,1,,,200000,Sec. 24(h)(3),false
+2026,federal,ctc_phaseout_threshold,mfj,1,,,400000,Sec. 24(h)(3),false
+2026,federal,ctc_phaseout_step,,1,,,1000,Sec. 24(b)(1),false
+2026,federal,ctc_phaseout_per_step,,1,,,50,Sec. 24(b)(1),false
+2026,federal,actc_earned_floor,,1,,,2500,Sec. 24(h)(6),false
+2026,federal,actc_rate,,1,,0.15,,Sec. 24(d)(1)(B)(i),false
+2026,federal,est_current_pct,,1,,0.90,,Sec. 6654(d)(1)(B)(i),false
+2026,federal,est_prior_pct,,1,,1.00,,Sec. 6654(d)(1)(B)(ii),false
+2026,federal,est_prior_pct_high,,1,,1.10,,Sec. 6654(d)(1)(C)(i),false
+2026,federal,est_high_agi_threshold,,1,,,150000,Sec. 6654(d)(1)(C)(i),false
+2026,federal,est_high_agi_threshold,mfs,1,,,75000,Sec. 6654(d)(1)(C)(i),false
+2026,federal,est_minimum_balance,,1,,,1000,Sec. 6654(e)(1),false
+2026,federal,ebl_threshold,,1,,,256000,Sec. 461(l)(3)(A)(ii)(II); Rev. Proc. 2025-32 §4.31,false
+2026,federal,ebl_threshold,mfj,1,,,512000,Sec. 461(l)(3)(A)(ii)(II); Rev. Proc. 2025-32 §4.31,false
+2026,federal,sec179_limit,,1,,,2560000,Sec. 179(b)(1); Rev. Proc. 2025-32 §4.24,false
+2026,federal,sec179_phaseout,,1,,,4090000,Sec. 179(b)(2); Rev. Proc. 2025-32 §4.24,false
+2026,federal,bonus_pct,,1,,1.00,,"Sec. 168(k)(1)(A), (k)(6) as amended by P.L. 119-21 (property acquired after Jan. 19, 2025)",false
+2026,federal,sec163j_ati_pct,,1,,0.30,,Sec. 163(j)(1)(B); ATI per Sec. 163(j)(8)(A)(v) as amended by P.L. 119-21,false
+2026,federal,sec448c_gross_receipts,,1,,,32000000,Sec. 448(c); Sec. 163(j)(3); Rev. Proc. 2025-32 §4.30,false
+2026,federal,nol_limit_pct,,1,,0.80,,Sec. 172(a)(2)(B)(ii)(I),false
+2026,federal,corp_charitable_limit_pct,,1,,0.10,,Sec. 170(b)(2)(A),false
+2026,federal,rd_asc_rate,,1,,0.14,,Sec. 41(c)(4)(A),false
+2026,federal,rd_asc_base_pct,,1,,0.50,,Sec. 41(c)(4)(A),false
+2026,federal,rd_asc_startup_rate,,1,,0.06,,Sec. 41(c)(4)(B),false
+2026,federal,deferral_limit,,1,,,24500,Sec. 402(g)(1); Notice 2025-67,false
+2026,federal,catch_up_limit,,1,,,8000,Sec. 414(v)(2)(B)(i); Notice 2025-67,false
+2026,federal,dc_annual_limit,,1,,,72000,Sec. 415(c)(1)(A); Notice 2025-67,false
+2026,federal,comp_limit,,1,,,360000,Sec. 401(a)(17); Sec. 404(l); Notice 2025-67,false
+2026,federal,employer_contrib_pct,,1,,0.25,,Sec. 404(a)(3)(A)(i)(I); Sec. 404(a)(8)(D),false
+2026,federal,hsa_limit_self,,1,,,4400,Sec. 223(b)(2)(A); Rev. Proc. 2025-19 §(1),false
+2026,federal,hsa_limit_family,,1,,,8750,Sec. 223(b)(2)(B); Rev. Proc. 2025-19 §(1),false
+2026,MD,ordinary_bracket,single,1,0,0.02,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,single,2,1000,0.03,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,single,3,2000,0.04,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,single,4,3000,0.0475,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,single,5,100000,0.05,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,single,6,125000,0.0525,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,single,7,150000,0.055,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,single,8,250000,0.0575,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,single,9,500000,0.0625,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,single,10,1000000,0.065,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfs,1,0,0.02,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfs,2,1000,0.03,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfs,3,2000,0.04,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfs,4,3000,0.0475,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfs,5,100000,0.05,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfs,6,125000,0.0525,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfs,7,150000,0.055,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfs,8,250000,0.0575,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfs,9,500000,0.0625,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfs,10,1000000,0.065,,"Md. Code, Tax-Gen. §10-105(a)(1)",false
+2026,MD,ordinary_bracket,mfj,1,0,0.02,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,mfj,2,1000,0.03,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,mfj,3,2000,0.04,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,mfj,4,3000,0.0475,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,mfj,5,150000,0.05,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,mfj,6,175000,0.0525,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,mfj,7,225000,0.055,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,mfj,8,300000,0.0575,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,mfj,9,600000,0.0625,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,mfj,10,1200000,0.065,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,hoh,1,0,0.02,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,hoh,2,1000,0.03,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,hoh,3,2000,0.04,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,hoh,4,3000,0.0475,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,hoh,5,150000,0.05,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,hoh,6,175000,0.0525,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,hoh,7,225000,0.055,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,hoh,8,300000,0.0575,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,hoh,9,600000,0.0625,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,ordinary_bracket,hoh,10,1200000,0.065,,"Md. Code, Tax-Gen. §10-105(a)(2)",false
+2026,MD,standard_deduction,single,1,,,3350,"Md. Comptroller Tax Alert rev. 12/22/2025 §IV.A (TY2025 amount; indexed, 2026 amount not yet published)",false
+2026,MD,standard_deduction,mfs,1,,,3350,"Md. Comptroller Tax Alert rev. 12/22/2025 §IV.A (TY2025 amount; indexed, 2026 amount not yet published)",false
+2026,MD,standard_deduction,mfj,1,,,6700,"Md. Comptroller Tax Alert rev. 12/22/2025 §IV.A (TY2025 amount; indexed, 2026 amount not yet published)",false
+2026,MD,standard_deduction,hoh,1,,,6700,"Md. Comptroller Tax Alert rev. 12/22/2025 §IV.A (TY2025 amount; indexed, 2026 amount not yet published)",false
+2026,MD,itemized_phaseout_threshold,,1,,,200000,Md. Comptroller Tax Alert rev. 12/22/2025 §IV.B,false
+2026,MD,itemized_phaseout_threshold,mfs,1,,,100000,Md. Comptroller Tax Alert rev. 12/22/2025 §IV.B,false
+2026,MD,itemized_phaseout_rate,,1,,0.075,,Md. Comptroller Tax Alert rev. 12/22/2025 §IV.B,false
+2026,MD,cg_surtax_rate,,1,,0.02,,"Md. Code, Tax-Gen. §10-105(a)(3)(i)2",false
+2026,MD,cg_surtax_agi_threshold,,1,,,350000,"Md. Code, Tax-Gen. §10-105(a)(4)",false
+2026,MD,ptet_rate,,1,,0.0875,,"Md. Code, Tax-Gen. §10-102; Md. Comptroller Tax Alert rev. 12/22/2025 §III.C (individual members)",false
+2026,MD,corp_rate,,1,,0.0825,,"Md. Code, Tax-Gen. §10-105(b)",false
+2026,VA,ordinary_bracket,,1,0,0.02,,Va. Code §58.1-320,false
+2026,VA,ordinary_bracket,,2,3000,0.03,,Va. Code §58.1-320,false
+2026,VA,ordinary_bracket,,3,5000,0.05,,Va. Code §58.1-320,false
+2026,VA,ordinary_bracket,,4,17000,0.0575,,Va. Code §58.1-320,false
+2026,VA,standard_deduction,single,1,,,8750,Va. Code §58.1-322.03(1)(b)(v),false
+2026,VA,standard_deduction,hoh,1,,,8750,Va. Code §58.1-322.03(1)(b)(v),false
+2026,VA,standard_deduction,mfj,1,,,17500,Va. Code §58.1-322.03(1)(b)(v),false
+2026,VA,standard_deduction,mfs,1,,,8750,Va. Code §58.1-322.03(1)(b)(v),false
+2026,VA,personal_exemption,,1,,,930,Va. Code §58.1-322.03(2)(a),false
+2026,VA,ptet_rate,,1,,0.0575,,Va. Code §58.1-390.3(B),false
+2026,VA,corp_rate,,1,,0.06,,Va. Code §58.1-400,false
+2026,DC,ordinary_bracket,,1,0,0.04,,D.C. Code §47-1806.03; DC OTR individual rate table (tax years after 12/31/2021),false
+2026,DC,ordinary_bracket,,2,10000,0.06,,D.C. Code §47-1806.03; DC OTR individual rate table (tax years after 12/31/2021),false
+2026,DC,ordinary_bracket,,3,40000,0.065,,D.C. Code §47-1806.03; DC OTR individual rate table (tax years after 12/31/2021),false
+2026,DC,ordinary_bracket,,4,60000,0.085,,D.C. Code §47-1806.03; DC OTR individual rate table (tax years after 12/31/2021),false
+2026,DC,ordinary_bracket,,5,250000,0.0925,,D.C. Code §47-1806.03; DC OTR individual rate table (tax years after 12/31/2021),false
+2026,DC,ordinary_bracket,,6,500000,0.0975,,D.C. Code §47-1806.03; DC OTR individual rate table (tax years after 12/31/2021),false
+2026,DC,ordinary_bracket,,7,1000000,0.1075,,D.C. Code §47-1806.03; DC OTR individual rate table (tax years after 12/31/2021),false
+2026,DC,standard_deduction,single,1,,,15000,"DC OTR Notice of Oct. 1, 2026, Tax Changes (TY2026 basic standard deduction)",false
+2026,DC,standard_deduction,mfs,1,,,15000,"DC OTR Notice of Oct. 1, 2026, Tax Changes (TY2026 basic standard deduction)",false
+2026,DC,standard_deduction,hoh,1,,,22500,"DC OTR Notice of Oct. 1, 2026, Tax Changes (TY2026 basic standard deduction)",false
+2026,DC,standard_deduction,mfj,1,,,30000,"DC OTR Notice of Oct. 1, 2026, Tax Changes (TY2026 basic standard deduction)",false
+2026,DC,ubt_rate,,1,,0.0825,,D.C. Code §47-1808.03; DC OTR business franchise tax rates page (latest row TY2025),false
+2026,DC,ubt_exemption,,1,,,5000,D.C. Code §47-1808.03; DC OTR business franchise tax rates page (latest row TY2025),false
+2026,DC,ubt_salary_allowance_pct,,1,,0.30,,D.C. Code §47-1808.03; DC OTR business franchise tax rates page (latest row TY2025),false
+2026,DC,corp_rate,,1,,0.0825,,D.C. Code §47-1807.02; DC OTR business franchise tax rates page (latest row TY2025),false
+2026,federal,qsbs_gross_assets_limit,,1,,,75000000,"Sec. 1202(d)(1) as amended by P.L. 119-21 (stock issued after July 4, 2025; indexing begins after 2026)",false
+2026,federal,qsbs_exclusion_cap,,1,,,15000000,"Sec. 1202(b)(1)(A) as amended by P.L. 119-21 (stock issued after July 4, 2025; indexing begins after 2026)",false
+2026,federal,qsbs_exclusion_pct,,1,0,0.00,,"Sec. 1202(a)(1) and (b)(2)(A) as amended by P.L. 119-21 (no exclusion under 3 years)",false
+2026,federal,qsbs_exclusion_pct,,2,3,0.50,,"Sec. 1202(a)(1) as amended by P.L. 119-21 (holding period in years at threshold)",false
+2026,federal,qsbs_exclusion_pct,,3,4,0.75,,"Sec. 1202(a)(1) as amended by P.L. 119-21 (holding period in years at threshold)",false
+2026,federal,qsbs_exclusion_pct,,4,5,1.00,,"Sec. 1202(a)(1) as amended by P.L. 119-21 (holding period in years at threshold)",false

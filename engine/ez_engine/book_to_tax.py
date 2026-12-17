@@ -22,13 +22,6 @@ class PLLine:
 
 
 @dataclass(frozen=True)
-class OwnerShare:
-    owner_id: str
-    owner_name: str
-    profit_pct: Decimal  # 100 = 100%
-
-
-@dataclass(frozen=True)
 class BookToTax:
     book_income: Decimal
     meals_nondeductible: Decimal
@@ -87,13 +80,3 @@ def book_to_tax(
         )
     )
     return BookToTax(book_income, meals_nd, ent_nd, trace)
-
-
-def ownership_flag(owners: tuple[OwnerShare, ...]) -> str | None:
-    """None when owners exist and total exactly 100%; otherwise the reason K-1s are withheld."""
-    if not owners:
-        return "No owner on file: K-1 not issued."
-    total = sum((o.profit_pct for o in owners), ZERO)
-    if total != Decimal("100"):
-        return f"Ownership totals {total}%, not 100%. K-1 not issued."
-    return None
