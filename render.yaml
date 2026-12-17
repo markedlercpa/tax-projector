@@ -1,0 +1,114 @@
+# Render Blueprint: Edler Zain Tax Planning Platform (prototype)
+# Plans are starter tiers for the prototype; resize in the Render dashboard as needed.
+
+services:
+  - type: web
+    name: ez-taxplan-web
+    runtime: node
+    region: virginia
+    plan: starter
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start -- -p $PORT
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: API_INTERNAL_URL
+        fromService:
+          type: web
+          name: ez-taxplan-api
+          property: hostport
+      - key: NEXT_PUBLIC_ENTRA_TENANT_ID
+        sync: false
+      - key: NEXT_PUBLIC_ENTRA_CLIENT_ID
+        sync: false
+      - key: NEXT_PUBLIC_API_SCOPE
+        sync: false
+
+  - type: web
+    name: ez-taxplan-api
+    runtime: python
+    region: virginia
+    plan: starter
+    rootDir: api
+    buildCommand: pip install -r requirements.txt && pip install ../engine
+    preDeployCommand: alembic upgrade head
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ez-taxplan-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: ez-taxplan-queue
+          property: connectionString
+      - key: ENTRA_TENANT_ID
+        sync: false
+      - key: ENTRA_API_AUDIENCE
+        sync: false
+      - key: INTUIT_CLIENT_ID
+        sync: false
+      - key: INTUIT_CLIENT_SECRET
+        sync: false
+      - key: INTUIT_ENV
+        value: sandbox
+      - key: INTUIT_REDIRECT_URI
+        sync: false
+      - key: TOKEN_ENC_KEY
+        generateValue: true
+      - key: STATE_SIGNING_KEY
+        generateValue: true
+
+  - type: worker
+    name: ez-taxplan-worker
+    runtime: python
+    region: virginia
+    plan: starter
+    rootDir: api
+    buildCommand: pip install -r requirements.txt && pip install ../engine && playwright install --with-deps chromium
+    startCommand: python worker.py
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ez-taxplan-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: ez-taxplan-queue
+          property: connectionString
+      - key: INTUIT_CLIENT_ID
+        sync: false
+      - key: INTUIT_CLIENT_SECRET
+        sync: false
+      - key: INTUIT_ENV
+        value: sandbox
+      - key: TOKEN_ENC_KEY
+        fromService:
+          type: web
+          name: ez-taxplan-api
+          envVarKey: TOKEN_ENC_KEY
+
+  - type: keyvalue
+    name: ez-taxplan-queue
+    region: virginia
+    plan: starter
+    ipAllowList: []
+
+databases:
+  - name: ez-taxplan-db
+    region: virginia
+    plan: basic-256mb
+    databaseName: taxplan
+    user: taxplan_app
+    ipAllowList: []

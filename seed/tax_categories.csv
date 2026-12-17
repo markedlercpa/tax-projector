@@ -1,0 +1,26 @@
+code,name,pl_section,m1_rule,sort_order
+INC_GROSS_RECEIPTS,Gross receipts or sales,income,none,10
+INC_RETURNS,Returns and allowances,expense,none,20
+COGS,Cost of goods sold,cogs,none,30
+INC_OTHER,Other income,other_income,none,40
+EXP_OFFICER_COMP,Compensation of officers,expense,none,100
+EXP_SALARIES,Salaries and wages,expense,none,110
+EXP_REPAIRS,Repairs and maintenance,expense,none,120
+EXP_BAD_DEBTS,Bad debts,expense,none,130
+EXP_RENT,Rents,expense,none,140
+EXP_TAXES_LICENSES,Taxes and licenses,expense,none,150
+EXP_INTEREST,Interest,expense,none,160
+EXP_DEPRECIATION,Depreciation,expense,none,170
+EXP_ADVERTISING,Advertising,expense,none,180
+EXP_RETIREMENT,Pension and profit-sharing plans,expense,none,190
+EXP_BENEFITS,Employee benefit programs,expense,none,200
+EXP_MEALS,Meals,expense,meals,210
+EXP_ENTERTAINMENT,Entertainment,expense,entertainment,220
+EXP_INSURANCE,Insurance,expense,none,230
+EXP_PROFESSIONAL,Legal and professional fees,expense,none,240
+EXP_OTHER,Other deductions,expense,none,290
+OEXP_OTHER,Other expense,other_expense,none,300
+BS_ASSET,Balance sheet: assets,balance_sheet,none,900
+BS_LIABILITY,Balance sheet: liabilities,balance_sheet,none,910
+BS_EQUITY,Balance sheet: equity,balance_sheet,none,920
+BS_DISTRIBUTIONS,Balance sheet: distributions,balance_sheet,none,930

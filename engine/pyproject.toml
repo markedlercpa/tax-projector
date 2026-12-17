@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ez-engine"
+version = "0.1.0"
+description = "Edler Zain tax planning engine: pure functions, Decimal only, no I/O"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["ez_engine*"]
+
+[tool.setuptools.package-data]
+ez_engine = ["py.typed"]

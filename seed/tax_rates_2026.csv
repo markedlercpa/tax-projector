@@ -1,0 +1,22 @@
+tax_year,jurisdiction,rate_key,filing_status,seq,threshold,rate,amount,authority,verified
+2026,federal,ordinary_bracket,mfj,1,0,0.10,,"Sec. 1(j)(2)(A); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,mfj,2,24800,0.12,,"Sec. 1(j)(2)(A); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,mfj,3,100800,0.22,,"Sec. 1(j)(2)(A); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,mfj,4,211400,0.24,,"Sec. 1(j)(2)(A); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,mfj,5,403550,0.32,,"Sec. 1(j)(2)(A); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,mfj,6,512450,0.35,,"Sec. 1(j)(2)(A); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,mfj,7,768700,0.37,,"Sec. 1(j)(2)(A); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,single,1,0,0.10,,"Sec. 1(j)(2)(C); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,single,2,12400,0.12,,"Sec. 1(j)(2)(C); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,single,3,50400,0.22,,"Sec. 1(j)(2)(C); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,single,4,105700,0.24,,"Sec. 1(j)(2)(C); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,single,5,201775,0.32,,"Sec. 1(j)(2)(C); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,single,6,256225,0.35,,"Sec. 1(j)(2)(C); Rev. Proc. 2025-32",false
+2026,federal,ordinary_bracket,single,7,640600,0.37,,"Sec. 1(j)(2)(C); Rev. Proc. 2025-32",false
+2026,federal,standard_deduction,mfj,1,,,32200,"Sec. 63(c)(7) as amended by P.L. 119-21; Rev. Proc. 2025-32",false
+2026,federal,standard_deduction,single,1,,,16100,"Sec. 63(c)(7) as amended by P.L. 119-21; Rev. Proc. 2025-32",false
+2026,federal,qbi_rate,,1,,0.20,,"Sec. 199A(a) as amended by P.L. 119-21",false
+2026,federal,qbi_threshold,mfj,1,,,403500,"Sec. 199A(e)(2); Rev. Proc. 2025-32",false
+2026,federal,qbi_threshold,single,1,,,201750,"Sec. 199A(e)(2); Rev. Proc. 2025-32",false
+2026,federal,meals_disallowed_pct,,1,,0.50,,"Sec. 274(n)(1)",false
+2026,federal,entertainment_disallowed_pct,,1,,1.00,,"Sec. 274(a)(1)(A)",false
