@@ -1,0 +1,71 @@
+import { InteractionRequiredAuthError } from "@azure/msal-browser";
+import { apiScope, getMsal } from "./msal";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function token(): Promise<string> {
+  const msal = getMsal();
+  const account = msal.getActiveAccount() ?? msal.getAllAccounts()[0];
+  if (!account) throw new ApiError(401, "Sign in required");
+  try {
+    const r = await msal.acquireTokenSilent({ scopes: [apiScope], account });
+    return r.accessToken;
+  } catch (e) {
+    if (e instanceof InteractionRequiredAuthError) {
+      await msal.acquireTokenRedirect({ scopes: [apiScope], account });
+    }
+    throw e;
+  }
+}
+
+async function request(method: string, path: string, body?: unknown): Promise<Response> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${await token()}` };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const r = await fetch(`/api${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!r.ok) {
+    let msg = `${r.status} ${r.statusText}`;
+    try {
+      const j = (await r.json()) as { detail?: unknown };
+      if (typeof j.detail === "string") msg = j.detail;
+      else if (Array.isArray(j.detail)) msg = j.detail.map((d: { msg?: string }) => d.msg).join("; ");
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(r.status, msg);
+  }
+  return r;
+}
+
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await request(method, path, body);
+  if (r.status === 204) return undefined as T;
+  return (await r.json()) as T;
+}
+
+export const get = <T,>(path: string) => api<T>("GET", path);
+export const post = <T,>(path: string, body?: unknown) => api<T>("POST", path, body ?? {});
+export const put = <T,>(path: string, body: unknown) => api<T>("PUT", path, body);
+export const del = (path: string) => api<void>("DELETE", path);
+
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const r = await request("GET", path);
+  const blob = await r.blob();
+  const disp = r.headers.get("Content-Disposition") ?? "";
+  const m = /filename="([^"]+)"/.exec(disp);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = m?.[1] ?? fallbackName;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}

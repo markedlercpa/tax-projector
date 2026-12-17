@@ -1,0 +1,91 @@
+# Decisions (Prototype Slice 1)
+
+Judgment calls made where SPEC.md, CLAUDE.md or KICKOFF.md were silent or conflicted. Each
+picks the simplest option that keeps the rules in CLAUDE.md.
+
+## Access and roles
+
+1. **QBO connections need the Admin role.** The SPEC permission matrix gives "Manage QBO and
+   integration connections" to Admin only, and "Import data" to Partner, Manager and Preparer.
+   KICKOFF step 5 assigns only Partner. To run the full slice, a user needs both Admin and
+   Partner (roles are additive). The matrix is enforced as written.
+2. **Partner and Admin see every workspace** (SPEC Tenant membership). Manager, Preparer and
+   Viewer see only workspaces where they are on the team.
+3. **Team members are added by email.** The membership binds to the Entra object id (`oid`)
+   the first time that user signs in. Email comes from `preferred_username` (v2) or `upn` (v1).
+4. **Preparer write access** requires a team role of preparer, manager or partner on that
+   workspace ("assigned plans"). Slice 1 has no per-plan assignment yet.
+5. **Only a Partner can mark a rate table verified.** The matrix lets Admin edit rate tables,
+   but KICKOFF says "until a Partner marks the table verified".
+6. **Tokens:** v1 and v2 Entra issuers are both accepted. The audience accepts the configured
+   `ENTRA_API_AUDIENCE` and, when it is an `api://<guid>` URI, the bare GUID.
+
+## Tenancy and data
+
+7. **RLS on `tenant` and `tenant_member`.** Listing a user's workspaces crosses tenants, so the
+   session also carries `app.user_oid`, `app.user_email` and `app.all_tenants` (set only for
+   Admin and Partner). Policies use these; everything else compares `tenant_id` only.
+8. **Settings apply to every transaction.** A session hook runs `set_config(..., true)` (the
+   parameterized `SET LOCAL`) at the start of each transaction, so a commit mid-request
+   cannot drop the tenant scope.
+9. **Realm registry.** "A realm already connected to another tenant is blocked" cannot be
+   checked under RLS, so a firm-level `qbo_realm_registry` table holds realm, tenant and entity
+   ids only (no client data).
+10. **Token storage:** Key Vault is out of scope on Render. Refresh tokens are AES-GCM
+    encrypted in `qbo_connection.refresh_token_enc` with a per-tenant key derived by HKDF from
+    `TOKEN_ENC_KEY`. EIN uses the same scheme. No SSN is collected in Slice 1.
+11. **Audit trail** is append-only by design: no update or delete RLS policy exists, and a
+    trigger refuses changes. Firm events (rate verification) carry a null `tenant_id`.
+12. **PDFs are stored in Postgres** (`deliverable.pdf`), tenant scoped. Blob storage and
+    SharePoint come later.
+13. **Calc runs are stored** as snapshot plus results (`calc_run`) so the PDF renders from a
+    fixed snapshot. Projection values themselves are computed on every read, never stored.
+14. **`book_tax_item`** exists for entered M-1 items. The Slice 1 rule-based items (meals,
+    entertainment) are computed by the engine and shown in the trace, not stored as rows.
+
+## Ingestion and projections
+
+15. **Plan fiscal year** is the entity year ending in the plan tax year (Sec. 706(a)). The YTD
+    period end must be a month end and leave at least one remaining month.
+16. **Three TB pulls per batch:** PY full year, PY start to PY YTD end, CY start to CY YTD end,
+    each with `start_date` at the fiscal year start, basis from the plan (default Accrual).
+17. **Suggested mappings** come from the QBO account type and name. They never count as mapped
+    until a user accepts them ("Accept all suggestions" or per account).
+18. **Commit is blocked** when any as-of date fails debits = credits, or any account in the
+    batch is unmapped. Committed batches are never edited; a re-pull makes a new batch and the
+    latest committed batch is the one projections use.
+19. **Override = manual adjustment added to the FY projection** (SPEC Module 3: YTD +
+    remaining + manual adjustments). Amount and reason are required; category defaults to
+    Assumption. Overridden cells show a marker.
+20. **Owner W-2 wages** are typed as a `manual_adjustment` with `target_kind = w2_wages` so they
+    carry a reason and source like any other typed number.
+21. **Synthetic seed batch.** The sample workspace has a committed `synthetic_seed` batch so
+    the grid, calculation and PDF work before QBO is connected. Its numbers are invented and
+    labeled synthetic.
+
+## Engine
+
+22. **2026 federal rates** were entered from Rev. Proc. 2025-32 and P.L. 119-21 with every row
+    `verified = false`. A Partner must check each value against the source before relying on
+    any result. Only MFJ and Single are seeded.
+23. **1120-S:** every P&L category is treated as ordinary income in Slice 1; separately stated
+    items are flagged as not split out.
+24. **QBI (simplified):** 20% of K-1 ordinary income, limited to 20% of taxable income before
+    QBI (no net capital gain in Slice 1). Above the threshold the deduction is not applied and
+    a flag says so; SSTB, W-2 wage and UBIA limits come later.
+25. **1040 tax** uses the rate schedule, not the tax tables, and excludes credits, AMT, NIIT
+    and Additional Medicare (flagged). An independent bracket routine checks the result.
+
+## Deployment
+
+26. **Playwright on Render:** the native Python runtime cannot run `--with-deps` (no root), so
+    the worker build runs `playwright install chromium` with `PLAYWRIGHT_BROWSERS_PATH=0` so
+    the browser ships inside the virtualenv. If Chromium fails to start for a missing system
+    library, switch the worker to a Docker runtime (see README).
+27. **Nightly refresh** runs inside the worker: a scheduler thread enqueues `refresh_all` once
+    per UTC day at `NIGHTLY_REFRESH_HOUR_UTC` (default 7), guarded by a Redis key. On demand:
+    the entity page "Refresh token now", or `python worker.py refresh-now`.
+28. **Fonts and colors:** Archia, Plus Jakarta Sans and the firm color values are not in the
+    repo. Templates fall back to system sans and neutral colors, marked TODO.
+29. **File name** of the PDF download follows SPEC: "[Client] [Year] Tax Plan [YYYY-MM-DD].pdf".
+    The Draft status shows as a watermark on every page, not in the file name.
