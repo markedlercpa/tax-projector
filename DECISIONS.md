@@ -120,3 +120,6 @@ picks the simplest option that keeps the rules in CLAUDE.md.
     render.yaml), so either the web URI (`https://<web host>/api/qbo/callback`, proxied to
     the API) or the API URI works. Register exactly the value in `INTUIT_REDIRECT_URI` in the
     Intuit app.
+40. **Rate table page:** `/rates/{year}` lists every seeded value with its authority. A Partner
+    marks the table verified after a confirmation checkbox; the API records it in the audit
+    log. The plan header's rates badge links there.

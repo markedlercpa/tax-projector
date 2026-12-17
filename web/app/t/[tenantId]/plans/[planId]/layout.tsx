@@ -31,13 +31,15 @@ function PlanFrame({ children }: { children: React.ReactNode }) {
           <div className="flex flex-wrap items-center gap-2">
             <Badge>Books through {dateOnly(plan.ytd_period_end)}</Badge>
             <Badge>{plan.basis} basis</Badge>
-            {status.rates_verified ? (
-              <Badge tone="good">Rates verified</Badge>
-            ) : (
-              <Badge tone="warn">
-                <ShieldAlert className="h-3 w-3" aria-hidden /> Rates unverified
-              </Badge>
-            )}
+            <Link href={`/rates/${plan.tax_year}`} title="Open the rate table">
+              {status.rates_verified ? (
+                <Badge tone="good">Rates verified</Badge>
+              ) : (
+                <Badge tone="warn">
+                  <ShieldAlert className="h-3 w-3" aria-hidden /> Rates unverified
+                </Badge>
+              )}
+            </Link>
           </div>
         </div>
       </div>

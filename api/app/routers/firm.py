@@ -142,6 +142,7 @@ def rates(
                 "amount": str(r.amount) if r.amount is not None else None,
                 "authority": r.authority,
                 "verified": r.verified,
+                "verified_at": r.verified_at.isoformat() if r.verified_at else None,
             }
             for r in rows
         ],
