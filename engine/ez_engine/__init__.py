@@ -24,8 +24,8 @@ from ez_engine.s_corp import (
 from ez_engine.trace import TraceLine
 
 __all__ = [
-    "D",
     "METHODS",
+    "D",
     "Form1040Input",
     "Form1040Result",
     "Form1120SInput",

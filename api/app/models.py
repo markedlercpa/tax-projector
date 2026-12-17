@@ -1,0 +1,289 @@
+"""ORM models. Schema is defined by the Alembic migrations; these map onto it."""
+
+import uuid
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import ARRAY, BigInteger, ForeignKey, LargeBinary, Numeric, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+Money = Numeric(18, 2)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _uuid_pk() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+def _tenant_fk() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), ForeignKey("tenant.id"), index=True)
+
+
+class AppUser(Base):
+    __tablename__ = "app_user"
+    oid: Mapped[str] = mapped_column(Text, primary_key=True)
+    email: Mapped[str] = mapped_column(Text, default="")
+    display_name: Mapped[str] = mapped_column(Text, default="")
+    roles: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    last_seen_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class TaxCategory(Base):
+    __tablename__ = "tax_category"
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    pl_section: Mapped[str] = mapped_column(Text)
+    m1_rule: Mapped[str] = mapped_column(Text, default="none")
+    sort_order: Mapped[int] = mapped_column(default=0)
+
+
+class TaxRate(Base):
+    __tablename__ = "tax_rate_table"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tax_year: Mapped[int]
+    jurisdiction: Mapped[str] = mapped_column(Text)
+    rate_key: Mapped[str] = mapped_column(Text)
+    filing_status: Mapped[str] = mapped_column(Text, default="")
+    seq: Mapped[int] = mapped_column(default=1)
+    threshold: Mapped[Decimal | None] = mapped_column(Money)
+    rate: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    amount: Mapped[Decimal | None] = mapped_column(Money)
+    authority: Mapped[str] = mapped_column(Text)
+    verified: Mapped[bool] = mapped_column(default=False)
+    verified_by: Mapped[str | None] = mapped_column(Text)
+    verified_at: Mapped[datetime | None]
+
+
+class OAuthState(Base):
+    __tablename__ = "oauth_state"
+    nonce: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    user_oid: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    used_at: Mapped[datetime | None]
+
+
+class QboRealmRegistry(Base):
+    __tablename__ = "qbo_realm_registry"
+    realm_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class Tenant(Base):
+    __tablename__ = "tenant"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    name: Mapped[str] = mapped_column(Text)
+    ignition_link: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(Text, default="active")
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class TenantMember(Base):
+    __tablename__ = "tenant_member"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    user_oid: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str] = mapped_column(Text)
+    display_name: Mapped[str] = mapped_column(Text, default="")
+    plan_role: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class Entity(Base):
+    __tablename__ = "entity"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    legal_name: Mapped[str] = mapped_column(Text)
+    ein_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    return_form: Mapped[str] = mapped_column(Text)
+    fye_month: Mapped[int]
+    books_source: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class Taxpayer(Base):
+    __tablename__ = "taxpayer"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    display_name: Mapped[str] = mapped_column(Text)
+    type: Mapped[str] = mapped_column(Text)
+    filing_status: Mapped[str] = mapped_column(Text)
+    ssn_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class Ownership(Base):
+    __tablename__ = "ownership"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    owner_taxpayer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("taxpayer.id"))
+    owned_entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id"))
+    profit_pct: Mapped[Decimal] = mapped_column(Numeric(9, 4))
+
+
+class QboConnection(Base):
+    __tablename__ = "qbo_connection"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id"), unique=True)
+    realm_id: Mapped[str] = mapped_column(Text)
+    company_name: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(Text)
+    connected_by: Mapped[str] = mapped_column(Text)
+    connected_by_name: Mapped[str] = mapped_column(Text, default="")
+    connected_on: Mapped[datetime] = mapped_column(default=_now)
+    last_sync_at: Mapped[datetime | None]
+    last_refresh_at: Mapped[datetime | None]
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    refresh_token_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+
+
+class Plan(Base):
+    __tablename__ = "plan"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    tax_year: Mapped[int]
+    status: Mapped[str] = mapped_column(Text, default="draft")
+    ytd_period_end: Mapped[date]
+    basis: Mapped[str] = mapped_column(Text, default="Accrual")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class ImportBatch(Base):
+    __tablename__ = "import_batch"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id"))
+    source: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    row_count: Mapped[int] = mapped_column(default=0)
+    hash: Mapped[str] = mapped_column(Text, default="")
+    as_of_py_fye: Mapped[date]
+    as_of_py_ytd: Mapped[date]
+    as_of_cy_ytd: Mapped[date]
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    committed_at: Mapped[datetime | None]
+
+
+class Account(Base):
+    __tablename__ = "account"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id"))
+    source_account_id: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    acct_type: Mapped[str] = mapped_column(Text, default="")
+    active: Mapped[bool] = mapped_column(default=True)
+    tax_category_code: Mapped[str | None] = mapped_column(ForeignKey("tax_category.code"))
+    suggested_category_code: Mapped[str | None] = mapped_column(ForeignKey("tax_category.code"))
+
+
+class TbLine(Base):
+    __tablename__ = "tb_line"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    batch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("import_batch.id"))
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id"))
+    as_of: Mapped[date]
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("account.id"))
+    debit: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
+    credit: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
+
+
+class ProjectionLine(Base):
+    __tablename__ = "projection_line"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id"))
+    tax_category_code: Mapped[str] = mapped_column(ForeignKey("tax_category.code"))
+    method: Mapped[str] = mapped_column(Text)
+    fixed_monthly: Mapped[Decimal | None] = mapped_column(Money)
+
+
+class ManualAdjustment(Base):
+    __tablename__ = "manual_adjustment"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    target_kind: Mapped[str] = mapped_column(Text)
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("entity.id"))
+    tax_category_code: Mapped[str | None] = mapped_column(ForeignKey("tax_category.code"))
+    taxpayer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("taxpayer.id"))
+    amount: Mapped[Decimal] = mapped_column(Money)
+    reason: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(Text, default="Assumption")
+    source_note: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class BookTaxItem(Base):
+    __tablename__ = "book_tax_item"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id"))
+    m1_line: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(Money)
+    authority: Mapped[str] = mapped_column(Text)
+    reversal_year: Mapped[int | None]
+
+
+class CalcRun(Base):
+    __tablename__ = "calc_run"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    snapshot_hash: Mapped[str] = mapped_column(Text)
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    results: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    rates_verified: Mapped[bool]
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class Deliverable(Base):
+    __tablename__ = "deliverable"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    calc_run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("calc_run.id"))
+    version: Mapped[int]
+    status: Mapped[str] = mapped_column(Text)
+    is_draft: Mapped[bool] = mapped_column(default=True)
+    pdf: Mapped[bytes | None] = mapped_column(LargeBinary)
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_event"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tenant.id"))
+    user_oid: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text)
+    object_type: Mapped[str] = mapped_column(Text)
+    object_id: Mapped[str] = mapped_column(Text, default="")
+    before: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    after: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    ip: Mapped[str] = mapped_column(Text, default="")
+    at: Mapped[datetime] = mapped_column(default=_now)

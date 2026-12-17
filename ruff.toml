@@ -1,0 +1,12 @@
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "N", "RUF"]
+ignore = ["B008", "RUF001", "RUF002", "RUF003"]
+
+[lint.per-file-ignores]
+"tests/**" = ["E501"]
+
+[lint.isort]
+known-first-party = ["app", "ez_engine", "tests"]

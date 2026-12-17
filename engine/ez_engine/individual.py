@@ -188,7 +188,8 @@ def compute_1040(inp: Form1040Input, rates: RateTable) -> Form1040Result:
         )
     )
     flags.append(
-        "Slice 1 1040 excludes credits, AMT, NIIT (Sec. 1411) and Additional Medicare (Sec. 3101(b)(2))."
+        "Slice 1 1040 excludes credits, AMT, NIIT (Sec. 1411) and "
+        "Additional Medicare (Sec. 3101(b)(2))."
     )
     return Form1040Result(
         taxpayer_id=inp.taxpayer_id,

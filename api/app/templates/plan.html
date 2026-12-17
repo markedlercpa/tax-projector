@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ client_name }} {{ tax_year }} Tax Plan</title>
+<style>
+  /* TODO: add Archia and Plus Jakarta Sans font files and the firm color values. */
+  @page { size: Letter; }
+  body { font-family: "Plus Jakarta Sans", "Helvetica Neue", Arial, sans-serif; color: #1f2937;
+         font-size: 10.5pt; margin: 0; }
+  h1, h2, h3 { font-family: "Archia", "Helvetica Neue", Arial, sans-serif; color: #111827;
+               margin: 0 0 8pt 0; }
+  h1 { font-size: 26pt; } h2 { font-size: 16pt; border-bottom: 1px solid #d1d5db;
+       padding-bottom: 4pt; margin-top: 4pt; } h3 { font-size: 12pt; margin-top: 14pt; }
+  .page { page-break-after: always; position: relative; }
+  .page:last-child { page-break-after: auto; }
+  .watermark { position: fixed; top: 40%; left: 0; right: 0; text-align: center;
+               font-size: 110pt; color: rgba(185, 28, 28, 0.10); transform: rotate(-30deg);
+               font-family: Arial, sans-serif; font-weight: 700; z-index: 0; }
+  .content { position: relative; z-index: 1; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt 0; }
+  td, th { padding: 4pt 6pt; border-bottom: 1px solid #e5e7eb; text-align: left; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.total td { font-weight: 700; border-top: 1px solid #111827; }
+  .muted { color: #6b7280; font-size: 9pt; }
+  .banner { background: #fef3c7; border: 1px solid #f59e0b; padding: 6pt 8pt; margin: 8pt 0;
+            font-size: 9.5pt; }
+  .cover { padding-top: 2.2in; }
+  .big { font-size: 30pt; font-weight: 700; }
+  ul.flags { margin: 4pt 0 0 14pt; padding: 0; font-size: 9pt; color: #4b5563; }
+</style>
+</head>
+<body>
+<div class="watermark">DRAFT</div>
+
+<div class="page cover"><div class="content">
+  <p class="muted">DRAFT FOR DISCUSSION</p>
+  <h1>{{ client_name }}</h1>
+  <h2>{{ tax_year }} Tax Plan</h2>
+  <p>Prepared {{ prepared }}</p>
+  <p style="margin-top: 2in;"><strong>{{ firm_name }}</strong><br>{{ firm_address }}</p>
+  <p class="muted">Calculation snapshot {{ snapshot_hash }}</p>
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Summary</h2>
+  {% if not rates_verified %}
+  <div class="banner">Rates unverified. Tax rates in this draft have not been verified by a partner.</div>
+  {% endif %}
+  <p>Projected federal tax</p>
+  <p class="big">${{ results.projected_federal_tax | money }}</p>
+  <table>
+    <tr><th>Taxpayer</th><th class="num">Taxable income</th><th class="num">Federal tax</th></tr>
+    {% for t in results.taxpayers %}
+    <tr><td>{{ t.name }}</td><td class="num">{{ t.taxable_income | money }}</td>
+        <td class="num">{{ t.total_federal_tax | money }}</td></tr>
+    {% endfor %}
+    <tr class="total"><td>Total</td><td></td>
+        <td class="num">{{ results.projected_federal_tax | money }}</td></tr>
+  </table>
+  <h3>Assumptions and limitations</h3>
+  <p>This draft is an estimate based on books through the year-to-date period and the
+     projection methods shown. It covers federal income tax only. It is not a guarantee of
+     any tax outcome and is subject to review by Edler Zain before it is relied on.</p>
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Entity results</h2>
+  {% for e in results.entities %}
+  <h3>{{ e.name }} (Form {{ e.return_form }})</h3>
+  <table>
+    <tr><td>Book net income (projected)</td><td class="num">{{ e.book_income | money }}</td></tr>
+    <tr><td>Meals not deductible, Sec. 274(n)</td><td class="num">{{ e.meals_nondeductible | money }}</td></tr>
+    <tr><td>Entertainment not deductible, Sec. 274(a)</td><td class="num">{{ e.entertainment_nondeductible | money }}</td></tr>
+    <tr class="total"><td>Ordinary business income</td><td class="num">{{ e.ordinary_business_income | money }}</td></tr>
+  </table>
+  <table>
+    <tr><th>K-1 owner</th><th class="num">Share</th><th class="num">Ordinary income</th></tr>
+    {% for k in e.k1s %}
+    <tr><td>{{ k.owner_name }}</td><td class="num">{{ k.profit_pct }}%</td>
+        <td class="num">{{ k.ordinary_income | money }}</td></tr>
+    {% endfor %}
+  </table>
+  {% if e.flags %}<ul class="flags">{% for f in e.flags %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+  {% endfor %}
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Form 1040 results</h2>
+  {% for t in results.taxpayers %}
+  <h3>{{ t.name }} ({{ t.filing_status | upper }})</h3>
+  <table>
+    <tr><td>W-2 wages</td><td class="num">{{ t.w2_wages | money }}</td></tr>
+    <tr><td>K-1 ordinary income</td><td class="num">{{ t.k1_income | money }}</td></tr>
+    <tr><td>Adjusted gross income</td><td class="num">{{ t.agi | money }}</td></tr>
+    <tr><td>Standard deduction</td><td class="num">({{ t.standard_deduction | money }})</td></tr>
+    <tr><td>QBI deduction (simplified), Sec. 199A</td><td class="num">({{ t.qbi_deduction | money }})</td></tr>
+    <tr><td>Taxable income</td><td class="num">{{ t.taxable_income | money }}</td></tr>
+    <tr class="total"><td>Total federal tax</td><td class="num">{{ t.total_federal_tax | money }}</td></tr>
+  </table>
+  {% if t.flags %}<ul class="flags">{% for f in t.flags %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+  {% endfor %}
+  <p class="muted" style="margin-top: 18pt;">{{ firm_name }}, {{ firm_address }}</p>
+</div></div>
+</body>
+</html>

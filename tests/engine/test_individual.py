@@ -63,8 +63,9 @@ def test_every_trace_line_has_authority(rates: RateTable) -> None:
     assert all(t.authority for t in r.trace)
 
 
-@pytest.mark.parametrize("ti", ["0", "1", "19999.99", "20000", "20000.01", "99999", "100000",
-                                "100001", "2500000"])
+@pytest.mark.parametrize(
+    "ti", ["0", "1", "19999.99", "20000", "20000.01", "99999", "100000", "100001", "2500000"]
+)
 def test_independent_bracket_check(rates: RateTable, ti: str) -> None:
     br = rates.brackets(2026, "ordinary_bracket", "mfj")
     assert abs(bracket_tax(Decimal(ti), br) - bracket_tax_check(Decimal(ti), br)) <= 1

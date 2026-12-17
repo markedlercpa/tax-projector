@@ -1,0 +1,127 @@
+"""Request bodies. Money arrives as strings and is parsed to Decimal; floats are refused."""
+
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+MoneyStr = str
+
+
+def _money(v: object) -> Decimal:
+    if isinstance(v, float):
+        raise ValueError("send money as a string, not a float")
+    try:
+        d = Decimal(str(v))
+    except Exception as e:
+        raise ValueError("not a valid amount") from e
+    if d != d.quantize(Decimal("0.01")):
+        raise ValueError("amounts have at most 2 decimals")
+    return d
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TenantCreate(Strict):
+    name: str = Field(min_length=1, max_length=200)
+    ignition_link: str = Field(default="", max_length=500)
+
+
+class TenantUpdate(Strict):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    ignition_link: str | None = Field(default=None, max_length=500)
+
+
+class MemberCreate(Strict):
+    email: str = Field(min_length=3, max_length=320)
+    display_name: str = Field(default="", max_length=200)
+    plan_role: Literal["partner", "manager", "preparer", "viewer"]
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        v = v.strip().lower()
+        if "@" not in v:
+            raise ValueError("enter an email address")
+        return v
+
+
+class EntityCreate(Strict):
+    legal_name: str = Field(min_length=1, max_length=200)
+    return_form: Literal["1120-S"] = "1120-S"
+    fye_month: int = Field(ge=1, le=12)
+    books_source: Literal["qbo"] = "qbo"
+    ein: str | None = Field(default=None, pattern=r"^\d{2}-?\d{7}$")
+
+
+class TaxpayerCreate(Strict):
+    display_name: str = Field(min_length=1, max_length=200)
+    type: Literal["individual", "couple"] = "couple"
+    filing_status: Literal["mfj", "single"] = "mfj"
+
+
+class OwnershipCreate(Strict):
+    owner_taxpayer_id: str
+    owned_entity_id: str
+    profit_pct: str
+
+    @field_validator("profit_pct")
+    @classmethod
+    def _pct(cls, v: str) -> str:
+        d = Decimal(v)
+        if not Decimal("0") < d <= Decimal("100"):
+            raise ValueError("percent must be over 0 and at most 100")
+        return v
+
+
+class PlanCreate(Strict):
+    tax_year: int = Field(ge=2020, le=2100)
+    ytd_period_end: date
+    basis: Literal["Accrual", "Cash"] = "Accrual"
+
+
+class MappingUpdate(Strict):
+    tax_category_code: str | None
+
+
+class BulkMapping(Strict):
+    accept_suggestions: bool = True
+
+
+class ProjectionUpdate(Strict):
+    method: Literal["annualize", "py_seasonality", "fixed", "hold_at_py"]
+    fixed_monthly: str | None = None
+
+    @field_validator("fixed_monthly")
+    @classmethod
+    def _fixed(cls, v: str | None) -> str | None:
+        if v is not None:
+            _money(v)
+        return v
+
+
+class AdjustmentCreate(Strict):
+    target_kind: Literal["projection", "w2_wages"]
+    entity_id: str | None = None
+    tax_category_code: str | None = None
+    taxpayer_id: str | None = None
+    amount: str
+    reason: str = Field(min_length=1, max_length=1000)
+    category: Literal["Assumption", "Estimate", "Known event"] = "Assumption"
+    source_note: str = Field(default="", max_length=500)
+
+    @field_validator("amount")
+    @classmethod
+    def _amount(cls, v: str) -> str:
+        _money(v)
+        return v
+
+    @field_validator("reason")
+    @classmethod
+    def _reason(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("a reason is required")
+        return v.strip()

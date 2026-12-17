@@ -1,0 +1,114 @@
+"""Worker jobs. Each job opens its own tenant-scoped session; RLS applies as in the API."""
+
+import logging
+import uuid
+
+from sqlalchemy import select
+
+from app import audit
+from app.db import DbScope, scoped_session
+from app.models import (
+    CalcRun,
+    Deliverable,
+    ImportBatch,
+    Plan,
+    QboConnection,
+    QboRealmRegistry,
+    Tenant,
+)
+from app.services import qbo as qbo_service
+
+log = logging.getLogger("worker")
+JOB_ACTOR = "job:worker"
+
+
+def pull_books(tenant_id: str, batch_id: str, actor: str) -> None:
+    scope = DbScope(tenant_id=tenant_id)
+    try:
+        with scoped_session(scope) as db:
+            batch = db.get(ImportBatch, uuid.UUID(batch_id))
+            if batch is None or batch.status != "queued":
+                return
+            qbo_service.pull_books(db, batch, actor)
+    except Exception as e:  # record failure without secrets
+        log.warning("pull_books failed for batch %s: %s", batch_id, type(e).__name__)
+        with scoped_session(scope) as db:
+            batch = db.get(ImportBatch, uuid.UUID(batch_id))
+            if batch is not None:
+                batch.status = "failed"
+                batch.error = str(e)[:500] if not isinstance(e, KeyError) else "Unexpected QBO data"
+                audit.record(
+                    db,
+                    tenant_id=batch.tenant_id,
+                    user_oid=actor,
+                    action="import.pull_failed",
+                    object_type="import_batch",
+                    object_id=batch.id,
+                    after={"error": batch.error},
+                )
+
+
+def refresh_connection(tenant_id: str, entity_id: str, actor: str = JOB_ACTOR) -> bool:
+    with scoped_session(DbScope(tenant_id=tenant_id)) as db:
+        conn = db.scalars(
+            select(QboConnection).where(QboConnection.entity_id == uuid.UUID(entity_id))
+        ).first()
+        if conn is None or conn.status == "disconnected":
+            return False
+        return qbo_service.refresh_connection(db, conn, actor)
+
+
+def refresh_all() -> dict[str, int]:
+    """Nightly: refresh every active connection and flag any that fail."""
+    with scoped_session(DbScope()) as db:
+        regs = [(str(r.tenant_id), str(r.entity_id)) for r in db.scalars(select(QboRealmRegistry))]
+    ok = failed = 0
+    for tid, eid in regs:
+        try:
+            if refresh_connection(tid, eid):
+                ok += 1
+            else:
+                failed += 1
+        except Exception as e:
+            failed += 1
+            log.warning("refresh failed for a connection: %s", type(e).__name__)
+    log.info("nightly refresh: %s ok, %s failed", ok, failed)
+    return {"ok": ok, "failed": failed}
+
+
+def render_pdf(tenant_id: str, deliverable_id: str) -> None:
+    from app.pdf import html_to_pdf, render_plan_html
+
+    scope = DbScope(tenant_id=tenant_id)
+    try:
+        with scoped_session(scope) as db:
+            d = db.get(Deliverable, uuid.UUID(deliverable_id))
+            if d is None or d.status != "queued":
+                return
+            run = db.get(CalcRun, d.calc_run_id)
+            plan = db.get(Plan, d.plan_id)
+            tenant = db.get(Tenant, uuid.UUID(tenant_id))
+            assert run is not None and plan is not None and tenant is not None
+            html = render_plan_html(tenant.name, plan.tax_year, run)
+        pdf = html_to_pdf(html)
+        with scoped_session(scope) as db:
+            d = db.get(Deliverable, uuid.UUID(deliverable_id))
+            assert d is not None
+            d.pdf = pdf
+            d.status = "ready"
+            audit.record(
+                db,
+                tenant_id=d.tenant_id,
+                user_oid=d.created_by,
+                action="deliverable.rendered",
+                object_type="deliverable",
+                object_id=d.id,
+                after={"version": d.version, "bytes": len(pdf)},
+            )
+    except Exception as e:
+        log.warning("render_pdf failed: %s", type(e).__name__)
+        with scoped_session(scope) as db:
+            d = db.get(Deliverable, uuid.UUID(deliverable_id))
+            if d is not None:
+                d.status = "failed"
+                d.error = f"{type(e).__name__}: {str(e)[:300]}"

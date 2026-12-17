@@ -1,0 +1,29 @@
+"""FastAPI application."""
+
+import logging
+
+from fastapi import FastAPI
+
+from app.routers import books, firm, plan, qbo, workspace
+
+logging.basicConfig(level=logging.INFO)
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="Edler Zain Tax Planning API", docs_url=None, redoc_url=None, openapi_url=None
+    )
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    app.include_router(firm.router)
+    app.include_router(qbo.router)
+    app.include_router(workspace.router)
+    app.include_router(books.router)
+    app.include_router(plan.router)
+    return app
+
+
+app = create_app()

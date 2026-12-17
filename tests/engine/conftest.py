@@ -7,8 +7,14 @@ import pytest
 from ez_engine import RateRow, RateTable
 
 
-def _row(key: str, fs: str = "", seq: int = 1, threshold: str | None = None,
-         rate: str | None = None, amount: str | None = None) -> RateRow:
+def _row(
+    key: str,
+    fs: str = "",
+    seq: int = 1,
+    threshold: str | None = None,
+    rate: str | None = None,
+    amount: str | None = None,
+) -> RateRow:
     return RateRow(
         tax_year=2026,
         jurisdiction="federal",

@@ -7,8 +7,12 @@ from ez_engine import D, ProjectionInput, compute_projection
 
 def _p(method: str, **kw: object) -> ProjectionInput:
     base: dict[str, object] = dict(
-        category_code="X", py_full=D("120000"), py_ytd=D("80000"), cy_ytd=D("90000"),
-        method=method, months_covered=9,
+        category_code="X",
+        py_full=D("120000"),
+        py_ytd=D("80000"),
+        cy_ytd=D("90000"),
+        method=method,
+        months_covered=9,
     )
     base.update(kw)
     return ProjectionInput(**base)  # type: ignore[arg-type]

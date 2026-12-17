@@ -40,7 +40,9 @@ def test_ownership_not_100_blocks_k1(rates: RateTable) -> None:
 
 def test_negative_meals_not_added(rates: RateTable) -> None:
     inp = Form1120SInput(
-        "e1", "Co", 2026,
+        "e1",
+        "Co",
+        2026,
         (PLLine("EXP_MEALS", "Meals", "expense", "meals", D("-100")),),
         (OwnerShare("t1", "O", D("100")),),
     )
