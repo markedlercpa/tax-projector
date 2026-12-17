@@ -13,7 +13,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, rls_guard
+from app.config import get_settings
 from app.db import DbScope, scoped_session
 from app.models import (
     Account,
@@ -233,6 +234,7 @@ def seed_sample(db: Session, tid: uuid.UUID) -> None:
 
 
 def main() -> None:
+    rls_guard.check_role(get_settings().database_url)
     with scoped_session(DbScope()) as db:
         seed_firm(db)
     with scoped_session(DbScope(all_tenants=True)) as db:

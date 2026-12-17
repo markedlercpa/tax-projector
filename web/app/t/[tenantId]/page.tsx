@@ -1,249 +1,164 @@
 "use client";
 
-import Link from "next/link";
-import { useParams } from "next/navigation";
+import { ArrowRight, CalendarRange, Plus } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import ClientHeader from "@/components/client/ClientHeader";
+import StepProgress from "@/components/StepProgress";
+import { Alert, Badge, Button, ButtonLink, Card, EmptyState, Field, Input, Modal, Spinner } from "@/components/ui";
 import { get, post } from "@/lib/api";
-import ConnectionTable from "@/components/ConnectionTable";
-import { MONTHS } from "@/lib/format";
-import type { Connection, Entity, Plan, Taxpayer, Workspace } from "@/lib/types";
+import { dateOnly, friendly } from "@/lib/format";
+import { stepHref } from "@/lib/steps";
+import type { Plan, PlanStatus, Workspace } from "@/lib/types";
 
-export default function WorkspacePage() {
+function lastMonthEnd(): string {
+  const d = new Date();
+  const end = new Date(d.getFullYear(), d.getMonth(), 0);
+  return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
+}
+
+export default function ClientPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
+  const router = useRouter();
   const base = `/t/${tenantId}`;
   const [ws, setWs] = useState<Workspace | null>(null);
-  const [entities, setEntities] = useState<Entity[]>([]);
-  const [taxpayers, setTaxpayers] = useState<Taxpayer[]>([]);
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [conns, setConns] = useState<Connection[]>([]);
+  const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [status, setStatus] = useState<Record<string, PlanStatus>>({});
   const [error, setError] = useState("");
-  const [ent, setEnt] = useState({ legal_name: "", fye_month: "12" });
-  const [tp, setTp] = useState({ display_name: "", filing_status: "mfj" });
-  const [own, setOwn] = useState({ owner_taxpayer_id: "", owned_entity_id: "", profit_pct: "100" });
-  const [plan, setPlan] = useState({ tax_year: "2026", ytd_period_end: "2026-11-30" });
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ tax_year: String(new Date().getFullYear()), ytd_period_end: lastMonthEnd() });
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
 
-  const load = useCallback(() => {
-    Promise.all([
-      get<Workspace>(base),
-      get<Entity[]>(`${base}/entities`),
-      get<Taxpayer[]>(`${base}/taxpayers`),
-      get<Plan[]>(`${base}/plans`),
-      get<Connection[]>(`${base}/qbo/connections`),
-    ])
-      .then(([w, e, t, p, c]) => {
-        setWs(w);
-        setEntities(e);
-        setTaxpayers(t);
-        setPlans(p);
-        setConns(c);
-      })
-      .catch((e: Error) => setError(e.message));
-  }, [base]);
-  useEffect(load, [load]);
-
-  const act = (fn: () => Promise<unknown>) => async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
+  const load = useCallback(async () => {
     try {
-      await fn();
-      load();
-    } catch (err) {
-      setError((err as Error).message);
+      const [w, p] = await Promise.all([get<Workspace>(base), get<Plan[]>(`${base}/plans`)]);
+      setWs(w);
+      setPlans(p);
+      const entries = await Promise.all(
+        p.map(async (x) => [x.id, await get<PlanStatus>(`${base}/plans/${x.id}/status`)] as const),
+      );
+      setStatus(Object.fromEntries(entries));
+    } catch (e) {
+      setError(friendly(e));
     }
-  };
+  }, [base]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  if (!ws) return <p className="error">{error || "Loading"}</p>;
-  const canCreate = ws.can.create_workspace;
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setFormError("");
+    try {
+      const p = await post<Plan>(`${base}/plans`, { ...form, tax_year: Number(form.tax_year) });
+      router.push(stepHref(tenantId, p.id, "setup"));
+    } catch (err) {
+      setFormError(friendly(err));
+      setSaving(false);
+    }
+  }
+
+  const canCreate = Boolean(ws?.can.create_workspace);
   return (
     <>
-      <div className="crumbs">
-        <Link href="/">Client workspaces</Link>
-      </div>
-      <h1>{ws.name}</h1>
-      <div className="row muted">
-        <span>Ignition: {ws.ignition_link || "not linked"}</span>
-        <Link href={`${base}/team`}>Team</Link>
-      </div>
-      {error && <p className="error">{error}</p>}
-
-      <h2>Plans</h2>
-      <table className="list">
-        <thead>
-          <tr>
-            <th>Tax year</th>
-            <th>YTD period end</th>
-            <th>Basis</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {plans.map((p) => (
-            <tr key={p.id}>
-              <td>
-                <Link href={`${base}/plans/${p.id}`}>{p.tax_year} plan</Link>
-              </td>
-              <td>{p.ytd_period_end}</td>
-              <td>{p.basis}</td>
-              <td>{p.status}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {canCreate && (
-        <form
-          className="inline card"
-          onSubmit={act(() => post(`${base}/plans`, { ...plan, tax_year: Number(plan.tax_year) }))}
-        >
-          <label>
-            Tax year
-            <input value={plan.tax_year} onChange={(e) => setPlan({ ...plan, tax_year: e.target.value })} />
-          </label>
-          <label>
-            YTD period end (month end)
-            <input
-              type="date"
-              value={plan.ytd_period_end}
-              onChange={(e) => setPlan({ ...plan, ytd_period_end: e.target.value })}
-            />
-          </label>
-          <button type="submit">Create plan</button>
-        </form>
-      )}
-
-      <h2>Entities</h2>
-      <table className="list">
-        <thead>
-          <tr>
-            <th>Legal name</th>
-            <th>Return</th>
-            <th>FYE</th>
-            <th>Books</th>
-            <th>QuickBooks</th>
-          </tr>
-        </thead>
-        <tbody>
-          {entities.map((e) => (
-            <tr key={e.id}>
-              <td>
-                <Link href={`${base}/entities/${e.id}`}>{e.legal_name}</Link>
-              </td>
-              <td>{e.return_form}</td>
-              <td>{MONTHS[e.fye_month - 1]}</td>
-              <td>{e.books_source.toUpperCase()}</td>
-              <td>{e.qbo_status.replace("_", " ")}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {canCreate && (
-        <form
-          className="inline card"
-          onSubmit={act(() =>
-            post(`${base}/entities`, {
-              legal_name: ent.legal_name,
-              fye_month: Number(ent.fye_month),
-              return_form: "1120-S",
-              books_source: "qbo",
-            }),
-          )}
-        >
-          <label>
-            Legal name
-            <input value={ent.legal_name} onChange={(e) => setEnt({ ...ent, legal_name: e.target.value })} required />
-          </label>
-          <label>
-            Return form
-            <select disabled value="1120-S">
-              <option>1120-S</option>
-            </select>
-          </label>
-          <label>
-            FYE month
-            <select value={ent.fye_month} onChange={(e) => setEnt({ ...ent, fye_month: e.target.value })}>
-              {MONTHS.map((m, i) => (
-                <option key={m} value={i + 1}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Books source
-            <select disabled value="qbo">
-              <option value="qbo">QBO</option>
-            </select>
-          </label>
-          <button type="submit">Add entity</button>
-        </form>
-      )}
-
-      <h2>Taxpayers and ownership</h2>
-      <table className="list">
-        <thead>
-          <tr>
-            <th>Taxpayer</th>
-            <th>Filing status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {taxpayers.map((t) => (
-            <tr key={t.id}>
-              <td>{t.display_name}</td>
-              <td>{t.filing_status.toUpperCase()}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {canCreate && (
-        <div className="row">
-          <form className="inline card" onSubmit={act(() => post(`${base}/taxpayers`, { ...tp, type: "couple" }))}>
-            <label>
-              Taxpayer name
-              <input value={tp.display_name} onChange={(e) => setTp({ ...tp, display_name: e.target.value })} required />
-            </label>
-            <label>
-              Filing status
-              <select value={tp.filing_status} onChange={(e) => setTp({ ...tp, filing_status: e.target.value })}>
-                <option value="mfj">MFJ</option>
-                <option value="single">Single</option>
-              </select>
-            </label>
-            <button type="submit">Add taxpayer</button>
-          </form>
-          <form className="inline card" onSubmit={act(() => post(`${base}/ownership`, own))}>
-            <label>
-              Owner
-              <select value={own.owner_taxpayer_id} onChange={(e) => setOwn({ ...own, owner_taxpayer_id: e.target.value })} required>
-                <option value="">Select</option>
-                {taxpayers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.display_name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Entity
-              <select value={own.owned_entity_id} onChange={(e) => setOwn({ ...own, owned_entity_id: e.target.value })} required>
-                <option value="">Select</option>
-                {entities.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.legal_name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Profit %
-              <input value={own.profit_pct} onChange={(e) => setOwn({ ...own, profit_pct: e.target.value })} />
-            </label>
-            <button type="submit">Add ownership</button>
-          </form>
+      <ClientHeader tenantId={tenantId} name={ws?.name} />
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        {error && <Alert tone="bad">{error}</Alert>}
+        {!plans && !error && <Spinner />}
+        {plans && (
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-semibold">Tax plans</h2>
+            {canCreate && plans.length > 0 && (
+              <Button variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
+                New plan
+              </Button>
+            )}
+          </div>
+        )}
+        {plans && plans.length === 0 && (
+          <EmptyState
+            icon={<CalendarRange className="h-8 w-8" />}
+            title="No plans yet"
+            description="A plan covers one tax year. Setup walks you through entities, owners and QuickBooks."
+            action={canCreate && <Button onClick={() => setOpen(true)}>Create a plan</Button>}
+          />
+        )}
+        <div className="grid gap-4 md:grid-cols-2">
+          {plans?.map((p) => {
+            const s = status[p.id];
+            const current = s?.steps.find((x) => x.key === s.current_step);
+            const done = s?.steps.every((x) => x.state === "complete");
+            return (
+              <Card key={p.id}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-lg font-semibold">{p.tax_year} tax plan</p>
+                    <p className="text-sm text-slate-500">
+                      Books through {dateOnly(p.ytd_period_end)}, {p.basis.toLowerCase()} basis
+                    </p>
+                  </div>
+                  {s && (done ? <Badge tone="good">Draft ready</Badge> : <Badge tone="brand">Next: {current?.label}</Badge>)}
+                </div>
+                <div className="mt-5">{s ? <StepProgress steps={s.steps} /> : <div className="h-6" />}</div>
+                <div className="mt-5 flex justify-end">
+                  <ButtonLink
+                    size="sm"
+                    href={stepHref(tenantId, p.id, s?.current_step ?? "setup")}
+                    icon={<ArrowRight className="h-4 w-4" />}
+                  >
+                    {done ? "Open plan" : `Continue: ${current?.label ?? "Setup"}`}
+                  </ButtonLink>
+                </div>
+              </Card>
+            );
+          })}
         </div>
-      )}
+      </main>
 
-      <h2>QuickBooks connections</h2>
-      <ConnectionTable rows={conns} />
+      <Modal
+        open={open}
+        onOpenChange={setOpen}
+        title="New tax plan"
+        description="Books are pulled year to date through the period end you choose."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="new-plan" loading={saving}>
+              Create plan
+            </Button>
+          </>
+        }
+      >
+        <form id="new-plan" onSubmit={create} className="grid grid-cols-2 gap-4">
+          <Field label="Tax year" htmlFor="ty">
+            <Input
+              id="ty"
+              inputMode="numeric"
+              required
+              value={form.tax_year}
+              onChange={(e) => setForm({ ...form, tax_year: e.target.value })}
+            />
+          </Field>
+          <Field label="Books through" htmlFor="ytd" hint="Must be a month end.">
+            <Input
+              id="ytd"
+              type="date"
+              required
+              value={form.ytd_period_end}
+              onChange={(e) => setForm({ ...form, ytd_period_end: e.target.value })}
+            />
+          </Field>
+          {formError && (
+            <div className="col-span-2">
+              <Alert tone="bad">{formError}</Alert>
+            </div>
+          )}
+        </form>
+      </Modal>
     </>
   );
 }

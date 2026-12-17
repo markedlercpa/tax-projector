@@ -1,0 +1,14 @@
+import type { StepKey } from "./types";
+
+export const STEP_ORDER: StepKey[] = ["setup", "books", "mapping", "projections", "results", "deliverable"];
+
+export const STEP_HELP: Record<StepKey, string> = {
+  setup: "Entities, owners, ownership and QuickBooks",
+  books: "Pull trial balances and check they balance",
+  mapping: "Map accounts to tax categories and commit",
+  projections: "Project the full year and add overrides",
+  results: "Run the S corp to 1040 calculation",
+  deliverable: "Generate and download the Draft PDF",
+};
+
+export const stepHref = (tenantId: string, planId: string, key: StepKey) => `/t/${tenantId}/plans/${planId}/${key}`;

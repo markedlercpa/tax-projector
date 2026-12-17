@@ -154,3 +154,33 @@ export type Deliverable = {
   error: string;
   created_at: string;
 };
+export type Ownership = { id: string; owner_taxpayer_id: string; owned_entity_id: string; profit_pct: string };
+export type StepKey = "setup" | "books" | "mapping" | "projections" | "results" | "deliverable";
+export type StepState = "not_started" | "in_progress" | "attention" | "complete" | "locked";
+export type Step = { key: StepKey; label: string; state: StepState; summary: string; blockers: string[] };
+export type StatusEntity = {
+  id: string;
+  name: string;
+  return_form: string;
+  ownership_pct: string;
+  qbo_status: string;
+  latest_batch: {
+    id: string;
+    status: string;
+    source: string;
+    error: string;
+    created_at: string;
+    checks: Check[];
+    balanced: boolean;
+    unmapped: number;
+  } | null;
+  committed_batch_id: string | null;
+};
+export type PlanStatus = {
+  plan_id: string;
+  current_step: StepKey;
+  steps: Step[];
+  entities: StatusEntity[];
+  calculation_current: boolean;
+  rates_verified: boolean;
+};

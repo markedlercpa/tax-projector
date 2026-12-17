@@ -1,0 +1,169 @@
+"use client";
+
+import { CheckCircle2, CloudDownload, History, XCircle } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { usePlan } from "@/components/plan/PlanContext";
+import StepPage from "@/components/plan/StepPage";
+import { Badge, Button, Card, GatedButton, cx } from "@/components/ui";
+import { get, post } from "@/lib/api";
+import { QBO_STATUS, dateOnly, dateTime, friendly, usd } from "@/lib/format";
+import type { Batch } from "@/lib/types";
+
+const BATCH_STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | "neutral" | "brand" }> = {
+  queued: { label: "Pulling", tone: "brand" },
+  pulled: { label: "Pulled, not committed", tone: "warn" },
+  committed: { label: "Committed", tone: "good" },
+  failed: { label: "Failed", tone: "bad" },
+};
+
+export default function BooksPage() {
+  const { status, planBase, refresh, canEdit } = usePlan();
+  const [busy, setBusy] = useState("");
+  const [history, setHistory] = useState<Record<string, Batch[]>>({});
+
+  async function pull(entityId: string, name: string) {
+    setBusy(entityId);
+    try {
+      await post(`${planBase}/entities/${entityId}/pull`);
+      toast.info(`Pulling books for ${name}. This takes a few seconds.`);
+      await refresh();
+    } catch (e) {
+      toast.error(friendly(e));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function toggleHistory(entityId: string) {
+    if (history[entityId]) {
+      const h = { ...history };
+      delete h[entityId];
+      setHistory(h);
+      return;
+    }
+    try {
+      const all = await get<Batch[]>(`${planBase}/batches`);
+      setHistory({ ...history, [entityId]: all.filter((b) => b.entity_id === entityId) });
+    } catch (e) {
+      toast.error(friendly(e));
+    }
+  }
+
+  return (
+    <StepPage step="books">
+      {status.entities.map((e) => {
+        const lb = e.latest_batch;
+        const q = QBO_STATUS[e.qbo_status] ?? { label: e.qbo_status, tone: "neutral" as const };
+        const pulling = lb?.status === "queued";
+        const reason = !canEdit
+          ? "Your role cannot import data."
+          : e.qbo_status !== "connected"
+            ? "Connect QuickBooks in Setup first."
+            : pulling
+              ? "A pull is already running."
+              : undefined;
+        const bs = lb ? BATCH_STATUS[lb.status] ?? { label: lb.status, tone: "neutral" as const } : null;
+        return (
+          <Card
+            key={e.id}
+            title={e.name}
+            description={
+              <span className="flex flex-wrap items-center gap-2">
+                QuickBooks <Badge tone={q.tone}>{q.label}</Badge>
+                {lb && <>Last pull {dateTime(lb.created_at)}</>}
+              </span>
+            }
+            actions={
+              <>
+                <Button variant="ghost" size="sm" icon={<History className="h-4 w-4" />} onClick={() => void toggleHistory(e.id)}>
+                  {history[e.id] ? "Hide history" : "History"}
+                </Button>
+                <GatedButton
+                  reason={reason}
+                  loading={busy === e.id || pulling}
+                  icon={<CloudDownload className="h-4 w-4" />}
+                  variant={lb ? "secondary" : "primary"}
+                  onClick={() => void pull(e.id, e.name)}
+                >
+                  {pulling ? "Pulling" : lb ? "Pull again" : "Pull books"}
+                </GatedButton>
+              </>
+            }
+          >
+            {!lb && <p className="text-sm text-slate-500">No books pulled yet. Pull trial balances for the prior year end, prior YTD and current YTD.</p>}
+            {lb && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  {bs && <Badge tone={bs.tone}>{bs.label}</Badge>}
+                  {lb.source === "synthetic_seed" && <Badge>Synthetic sample data</Badge>}
+                  {lb.status === "pulled" && <span className="text-slate-500">Map accounts and commit in the next step.</span>}
+                </div>
+                {lb.error && <p className="text-sm text-rose-700">{lb.error}</p>}
+                {lb.checks.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Debits equal credits</p>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {lb.checks.map((c) => (
+                        <div
+                          key={c.as_of}
+                          className={cx(
+                            "rounded-lg border px-4 py-3",
+                            c.balanced ? "border-emerald-200 bg-emerald-50/50" : "border-rose-200 bg-rose-50/50",
+                          )}
+                        >
+                          <div className="flex items-center justify-between">
+                            <p className="text-sm font-medium">{c.label}</p>
+                            {c.balanced ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-label="Balanced" />
+                            ) : (
+                              <XCircle className="h-4 w-4 text-rose-600" aria-label="Out of balance" />
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500">As of {dateOnly(c.as_of)}, {c.lines} lines</p>
+                          <p className={cx("mt-1 text-sm tabular-nums", c.balanced ? "text-emerald-800" : "text-rose-800")}>
+                            {c.balanced ? `${usd(c.debits)} each side` : `Off by ${usd(c.difference)}`}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+            {history[e.id] && (
+              <div className="mt-5 border-t border-slate-100 pt-4">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Pull history</p>
+                <table className="table-base">
+                  <thead>
+                    <tr>
+                      <th>Pulled</th>
+                      <th>Source</th>
+                      <th>Status</th>
+                      <th className="num">Lines</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(history[e.id] ?? []).map((b) => (
+                      <tr key={b.id}>
+                        <td>{dateTime(b.created_at)}</td>
+                        <td>{b.source === "synthetic_seed" ? "Synthetic sample" : "QuickBooks"}</td>
+                        <td>
+                          <Badge tone={BATCH_STATUS[b.status]?.tone ?? "neutral"}>{BATCH_STATUS[b.status]?.label ?? b.status}</Badge>
+                        </td>
+                        <td className="num">{b.row_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        );
+      })}
+      <p className="text-xs text-slate-500">
+        Each pull is saved as a new batch. Committed batches never change; the newest committed batch drives projections.
+      </p>
+    </StepPage>
+  );
+}

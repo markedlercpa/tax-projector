@@ -1,84 +1,145 @@
 "use client";
 
+import { Building2, ChevronRight, Plus, Search } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { useMe } from "@/components/Shell";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useMe } from "@/components/AppShell";
+import { Alert, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Spinner } from "@/components/ui";
 import { get, post } from "@/lib/api";
-import { dateTime } from "@/lib/format";
+import { dateOnly, friendly } from "@/lib/format";
 import type { Tenant } from "@/lib/types";
 
-export default function Workspaces() {
+export default function Clients() {
   const me = useMe();
-  const [rows, setRows] = useState<Tenant[]>([]);
-  const [name, setName] = useState("");
-  const [ignition, setIgnition] = useState("");
+  const router = useRouter();
+  const [rows, setRows] = useState<Tenant[] | null>(null);
+  const [q, setQ] = useState("");
   const [error, setError] = useState("");
-  const load = useCallback(() => {
-    get<Tenant[]>("/tenants").then(setRows).catch((e: Error) => setError(e.message));
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: "", ignition_link: "" });
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  useEffect(() => {
+    get<Tenant[]>("/tenants").then(setRows).catch((e: unknown) => setError(friendly(e)));
   }, []);
-  useEffect(load, [load]);
-  const canCreate = me?.permissions.includes("create_workspace");
+  const canCreate = Boolean(me?.permissions.includes("create_workspace"));
+  const shown = useMemo(
+    () => (rows ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())),
+    [rows, q],
+  );
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
+    setSaving(true);
+    setFormError("");
     try {
-      await post("/tenants", { name, ignition_link: ignition });
-      setName("");
-      setIgnition("");
-      load();
+      const t = await post<Tenant>("/tenants", form);
+      router.push(`/t/${t.id}`);
     } catch (err) {
-      setError((err as Error).message);
+      setFormError(friendly(err));
+      setSaving(false);
     }
   }
 
   return (
-    <>
-      <h1>Client workspaces</h1>
-      {error && <p className="error">{error}</p>}
-      <table className="list">
-        <thead>
-          <tr>
-            <th>Workspace</th>
-            <th>Ignition link</th>
-            <th>Created</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((t) => (
-            <tr key={t.id}>
-              <td>
-                <Link href={`/t/${t.id}`}>{t.name}</Link>
-              </td>
-              <td>{t.ignition_link}</td>
-              <td>{dateTime(t.created_at)}</td>
-            </tr>
-          ))}
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={3} className="muted">
-                No workspaces you can see.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-      {canCreate && (
-        <div className="card" style={{ marginTop: 16 }}>
-          <h2>Create workspace</h2>
-          <form className="inline" onSubmit={create}>
-            <label>
-              Name
-              <input value={name} onChange={(e) => setName(e.target.value)} required />
-            </label>
-            <label>
-              Ignition link
-              <input value={ignition} onChange={(e) => setIgnition(e.target.value)} />
-            </label>
-            <button type="submit">Create</button>
-          </form>
-        </div>
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <PageHeader
+        title="Clients"
+        description="Each client group has its own workspace, team and plans."
+        actions={
+          canCreate && (
+            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
+              New client
+            </Button>
+          )
+        }
+      />
+      {error && <Alert tone="bad">{error}</Alert>}
+      {!rows && !error && <Spinner />}
+      {rows && rows.length === 0 && (
+        <EmptyState
+          icon={<Building2 className="h-8 w-8" />}
+          title="No clients yet"
+          description={
+            canCreate
+              ? "Create a client workspace to start a tax plan."
+              : "You are not on any client's team yet. Ask a Manager or Partner to add you."
+          }
+          action={canCreate && <Button onClick={() => setOpen(true)}>New client</Button>}
+        />
       )}
-    </>
+      {rows && rows.length > 0 && (
+        <Card padded={false}>
+          <div className="border-b border-slate-100 p-3">
+            <div className="relative max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden />
+              <Input
+                aria-label="Search clients"
+                placeholder="Search clients"
+                className="pl-9"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </div>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {shown.map((t) => (
+              <li key={t.id}>
+                <Link
+                  href={`/t/${t.id}`}
+                  className="flex items-center gap-4 px-5 py-4 hover:bg-slate-50 focus-visible:bg-slate-50"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+                    <Building2 className="h-4 w-4" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-slate-900">{t.name}</p>
+                    <p className="text-xs text-slate-500">Created {dateOnly(t.created_at)}</p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden />
+                </Link>
+              </li>
+            ))}
+            {shown.length === 0 && <li className="px-5 py-6 text-sm text-slate-500">No clients match “{q}”.</li>}
+          </ul>
+        </Card>
+      )}
+
+      <Modal
+        open={open}
+        onOpenChange={setOpen}
+        title="New client"
+        description="You will be added to the team as the manager."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="new-client" loading={saving}>
+              Create client
+            </Button>
+          </>
+        }
+      >
+        <form id="new-client" onSubmit={create} className="space-y-4">
+          <Field label="Client group name" htmlFor="name">
+            <Input
+              id="name"
+              autoFocus
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="Sample Holdings Group"
+            />
+          </Field>
+          <Field label="Ignition link" htmlFor="ign" hint="Optional. Paste the client group's Ignition URL.">
+            <Input id="ign" value={form.ignition_link} onChange={(e) => setForm({ ...form, ignition_link: e.target.value })} />
+          </Field>
+          {formError && <Alert tone="bad">{formError}</Alert>}
+        </form>
+      </Modal>
+    </main>
   );
 }

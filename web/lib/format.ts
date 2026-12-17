@@ -1,3 +1,4 @@
+/** Whole dollars with thousands separators; negatives in parentheses (accounting style). */
 export function money(v: string | number | null | undefined): string {
   if (v === null || v === undefined || v === "") return "";
   const n = Number(v);
@@ -6,12 +7,55 @@ export function money(v: string | number | null | undefined): string {
   return n < 0 ? `(${s})` : s;
 }
 
+export function usd(v: string | number | null | undefined): string {
+  const m = money(v);
+  if (!m) return "";
+  return m.startsWith("(") ? `($${m.slice(1)}` : `$${m}`;
+}
+
+/** Display-only sum of decimal strings, exact to the cent. Tax math stays on the server. */
+export function sumCents(values: (string | null | undefined)[]): string {
+  let cents = 0;
+  for (const v of values) if (v) cents += Math.round(Number(v) * 100);
+  return (cents / 100).toFixed(2);
+}
+
 export function dateTime(v: string | null | undefined): string {
   if (!v) return "";
   return new Date(v).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+}
+
+export function dateOnly(v: string | null | undefined): string {
+  if (!v) return "";
+  const [y = 0, m = 1, d = 1] = v.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { dateStyle: "medium" });
+}
+
+export function pct(v: string | number): string {
+  return `${Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 }
 
 export const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
+
+export const FILING_STATUS: Record<string, string> = { mfj: "Married filing jointly", single: "Single" };
+
+export const QBO_STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | "neutral" }> = {
+  connected: { label: "Connected", tone: "good" },
+  needs_reauth: { label: "Needs reconnect", tone: "warn" },
+  refresh_failed: { label: "Refresh failed", tone: "bad" },
+  disconnected: { label: "Disconnected", tone: "neutral" },
+  not_connected: { label: "Not connected", tone: "neutral" },
+};
+
+/** Turn API errors into a sentence a preparer can act on. */
+export function friendly(err: unknown): string {
+  const e = err as { status?: number; message?: string };
+  if (e.status === 403) return "Your role does not allow this action.";
+  if (e.status === 404) return "Not found. It may have been removed, or you are not on this client's team.";
+  if (e.status === 401) return "Your session expired. Sign in again.";
+  const msg = e.message ?? "Something went wrong.";
+  return /[.!?]$/.test(msg) ? msg : `${msg}.`;
+}

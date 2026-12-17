@@ -23,6 +23,7 @@ def sample(partner: Any) -> dict[str, Any]:
         f"{base}/members", {"email": f"{uuid.uuid4().hex[:8]}@x.test", "plan_role": "viewer"}
     ).json()
     calc = partner.post(f"{base}/plans/{plan['id']}/calculate").json()
+    owner = partner.get(f"{base}/ownership").json()[0]
     return {
         "tenant_id": t["id"],
         "plan_id": plan["id"],
@@ -31,6 +32,7 @@ def sample(partner: Any) -> dict[str, Any]:
         "account_id": acct["id"],
         "adjustment_id": adj["id"],
         "member_id": member["id"],
+        "ownership_id": owner["id"],
         "code": "EXP_MEALS",
         "calc": calc,
     }
@@ -102,6 +104,7 @@ def test_foreign_tenant_404(method: str, path: str, make_user: Any, sample: dict
             "{member_id}",
             "{adjustment_id}",
             "{account_id}",
+            "{ownership_id}",
         )
     ):
         r2 = outsider.client.request(method, url_own, headers=outsider.h(), json={})

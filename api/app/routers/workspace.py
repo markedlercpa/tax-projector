@@ -234,6 +234,23 @@ def add_ownership(
     return out
 
 
+@router.delete("/ownership/{ownership_id}", status_code=204)
+def remove_ownership(ownership_id: str, ctx: TenantContext = Depends(tenant_context)) -> None:
+    ctx.require(Action.CREATE_WORKSPACE)
+    o = get_or_404(ctx, Ownership, ownership_id)
+    ctx.audit(
+        "ownership.remove",
+        "ownership",
+        o.id,
+        before={
+            "owner_taxpayer_id": str(o.owner_taxpayer_id),
+            "owned_entity_id": str(o.owned_entity_id),
+            "profit_pct": str(o.profit_pct),
+        },
+    )
+    ctx.db.delete(o)
+
+
 @router.get("/plans")
 def plans(ctx: TenantContext = Depends(tenant_context)) -> list[dict[str, Any]]:
     return [plan_out(p) for p in ctx.db.scalars(select(Plan).order_by(Plan.tax_year.desc()))]

@@ -23,11 +23,18 @@ from app.permissions import Action
 from app.routers.common import get_or_404
 from app.schemas import AdjustmentCreate, ProjectionUpdate
 from app.services import calc
+from app.services.plan_status import plan_status
 from app.services.projections import PL_SECTIONS, build_grid
 from app.services.rates import rates_verified
 from app.tenancy import NOT_FOUND, TenantContext, tenant_context
 
 router = APIRouter(prefix="/t/{tenant_id}")
+
+
+@router.get("/plans/{plan_id}/status")
+def status(plan_id: str, ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    plan = get_or_404(ctx, Plan, plan_id)
+    return plan_status(ctx.db, plan) | {"rates_verified": rates_verified(ctx.db, plan.tax_year)}
 
 
 @router.get("/plans/{plan_id}/entities/{entity_id}/projections")

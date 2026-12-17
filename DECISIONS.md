@@ -84,8 +84,34 @@ picks the simplest option that keeps the rules in CLAUDE.md.
     library, switch the worker to a Docker runtime (see README).
 27. **Nightly refresh** runs inside the worker: a scheduler thread enqueues `refresh_all` once
     per UTC day at `NIGHTLY_REFRESH_HOUR_UTC` (default 7), guarded by a Redis key. On demand:
-    the entity page "Refresh token now", or `python worker.py refresh-now`.
+    the Setup step "Refresh token now", or `python worker.py refresh-now`.
 28. **Fonts and colors:** Archia, Plus Jakarta Sans and the firm color values are not in the
     repo. Templates fall back to system sans and neutral colors, marked TODO.
 29. **File name** of the PDF download follows SPEC: "[Client] [Year] Tax Plan [YYYY-MM-DD].pdf".
     The Draft status shows as a watermark on every page, not in the file name.
+
+## UI rebuild
+
+30. **Web UI styling:** the app uses Tailwind CSS, Radix dialog and tooltip primitives, Inter
+    and a slate and indigo palette, per Mark's direction to use a typical SaaS look. This
+    replaces item 28 for the web app only; the PDF templates still fall back as described.
+31. **Guided plan workflow:** a plan has six steps (Setup, Books, Mapping, Projections, Tax
+    results, Deliverable). `GET /t/{id}/plans/{plan}/status` computes each step's state from
+    the database, and every step after the first incomplete one is locked (SPEC gate rule).
+    The web app reads only this endpoint for progress, so the rules live in one place.
+32. **Projections never block:** the step is complete once mapping is committed. Overrides
+    are optional, so requiring one would block every plan without them.
+33. **Stale results:** Tax results turn to "Inputs changed" when the current snapshot hash
+    differs from the last run. The Deliverable step locks until the calculation is run again.
+34. **Removing an ownership row** is a new `DELETE /ownership/{id}` (Create workspace
+    permission, audited as `ownership.remove`) so a wrong share can be fixed without a
+    database edit.
+35. **Mapping after commit** is read-only in the UI. To change a mapping, pull the books again,
+    which creates a new batch to map and commit.
+36. **RLS guard:** `python -m app.seed` (the Render pre-deploy step) first checks that the
+    database role is not a superuser and lacks BYPASSRLS. Such a role ignores every policy,
+    even forced ones, so the deploy fails rather than ship an API without tenant isolation.
+37. **npm audit:** one moderate finding remains in the copy of postcss bundled inside Next 15.
+    The fix needs Next 16; it affects build-time CSS parsing of our own files only.
+38. **QuickBooks redirect URI** is the web origin, `https://<web host>/api/qbo/callback`, which
+    the web app proxies to the API. Register that exact URI in the Intuit app.

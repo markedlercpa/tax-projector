@@ -1,40 +1,33 @@
-/* TODO: add Archia and Plus Jakarta Sans font files and the firm color values. */
-:root {
-  --ink: #111827; --muted: #6b7280; --line: #e5e7eb; --bg: #f9fafb; --accent: #1f3a5f;
-  --warn-bg: #fef3c7; --warn-line: #f59e0b; --bad: #b91c1c; --good: #047857;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { @apply bg-slate-50 text-slate-900 antialiased; }
+  body { @apply text-sm; }
+  :focus-visible { @apply outline-none ring-2 ring-brand-500 ring-offset-1; }
 }
-* { box-sizing: border-box; }
-body { margin: 0; font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; color: var(--ink);
-       background: var(--bg); font-size: 14px; }
-h1, h2, h3 { font-family: "Archia", "Segoe UI", Arial, sans-serif; margin: 0 0 12px; }
-h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 20px; } h3 { font-size: 15px; }
-a { color: var(--accent); }
-header.top { display: flex; align-items: center; justify-content: space-between; padding: 10px 24px;
-             background: #fff; border-bottom: 1px solid var(--line); }
-header.top .brand { font-weight: 700; text-decoration: none; color: var(--ink); }
-main { padding: 20px 24px; max-width: 1400px; }
-.banner { background: var(--warn-bg); border: 1px solid var(--warn-line); padding: 8px 12px;
-          margin-bottom: 14px; }
-.error { color: var(--bad); margin: 8px 0; }
-.ok { color: var(--good); }
-.card { background: #fff; border: 1px solid var(--line); padding: 14px 16px; margin-bottom: 14px; }
-table.list { border-collapse: collapse; width: 100%; background: #fff; }
-table.list th, table.list td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
-table.list td.num, table.list th.num { text-align: right; font-variant-numeric: tabular-nums; }
-button, .btn { background: var(--accent); color: #fff; border: 0; padding: 6px 12px; cursor: pointer;
-               font-size: 13px; text-decoration: none; display: inline-block; }
-button.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
-button.danger { background: var(--bad); }
-button:disabled { opacity: 0.5; cursor: default; }
-input, select { padding: 5px 7px; border: 1px solid #d1d5db; font-size: 13px; }
-form.inline { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
-form.inline label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 2px; }
-.muted { color: var(--muted); font-size: 12px; }
-.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.crumbs { font-size: 12px; margin-bottom: 8px; color: var(--muted); }
-.tag { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); font-size: 11px; }
-.tag.bad { color: var(--bad); border-color: var(--bad); }
-.tag.good { color: var(--good); border-color: var(--good); }
-.trace td { font-size: 12px; vertical-align: top; }
-.grid-wrap { height: 560px; width: 100%; }
-.cell-overridden { background: #fff7ed; font-weight: 600; }
+
+@layer components {
+  .num { @apply text-right tabular-nums; }
+  .table-base { @apply w-full border-collapse text-sm; }
+  .table-base th { @apply border-b border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .table-base td { @apply border-b border-slate-100 px-3 py-2 align-middle; }
+  .table-base tbody tr:last-child td { @apply border-b-0; }
+}
+
+/* AG Grid: match the app's type and colors. */
+.ez-grid {
+  --ag-font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --ag-font-size: 13px;
+  --ag-header-background-color: #f8fafc;
+  --ag-header-text-color: #64748b;
+  --ag-border-color: #e2e8f0;
+  --ag-row-border-color: #f1f5f9;
+  --ag-row-hover-color: #eef2ff;
+  --ag-selected-row-background-color: #e0e7ff;
+  --ag-accent-color: #4f46e5;
+}
+.ez-grid .row-section { font-weight: 600; background: #f8fafc; color: #334155; }
+.ez-grid .row-subtotal { font-weight: 600; background: #fff; border-top: 1px solid #e2e8f0; }
+.ez-grid .cell-overridden { background: #fffbeb; }
