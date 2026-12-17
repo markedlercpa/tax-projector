@@ -81,7 +81,7 @@ export default function MappingPage() {
   const commitReason = !canEdit
     ? "Your role cannot commit books."
     : !lb || lb.status === "queued"
-      ? "Pull books first."
+      ? "Add books first."
       : committed
         ? "These books are already committed."
         : !lb.balanced
@@ -172,7 +172,7 @@ export default function MappingPage() {
           <table className="table-base">
             <thead className="sticky top-0 z-10">
               <tr>
-                <th>QuickBooks account</th>
+                <th>Account</th>
                 <th>Type</th>
                 <th className="w-[38%]">Tax category</th>
               </tr>

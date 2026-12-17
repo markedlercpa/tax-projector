@@ -177,6 +177,8 @@ export type StatusEntity = {
   id: string;
   name: string;
   return_form: string;
+  books_source: string;
+  periods: { py_fye: string; py_ytd: string; cy_ytd: string } | null;
   ownership_pct: string;
   qbo_status: string;
   latest_batch: {

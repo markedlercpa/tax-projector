@@ -1,25 +1,34 @@
 "use client";
 
-import { CheckCircle2, CloudDownload, History, XCircle } from "lucide-react";
+import { CheckCircle2, CloudDownload, FileSpreadsheet, History, XCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { usePlan } from "@/components/plan/PlanContext";
 import StepPage from "@/components/plan/StepPage";
+import TbEditor from "@/components/plan/TbEditor";
 import { Badge, Button, Card, GatedButton, cx } from "@/components/ui";
 import { get, post } from "@/lib/api";
-import { QBO_STATUS, dateOnly, dateTime, friendly, usd } from "@/lib/format";
+import { BOOKS_SOURCES, QBO_STATUS, dateOnly, dateTime, friendly, usd } from "@/lib/format";
 import type { Batch } from "@/lib/types";
+
+const SOURCE_LABEL: Record<string, string> = {
+  qbo: "QuickBooks",
+  synthetic_seed: "Synthetic sample",
+  import: "File import",
+  manual: "Manual entry",
+};
 
 const BATCH_STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | "neutral" | "brand" }> = {
   queued: { label: "Pulling", tone: "brand" },
-  pulled: { label: "Pulled, not committed", tone: "warn" },
+  pulled: { label: "Loaded, not committed", tone: "warn" },
   committed: { label: "Committed", tone: "good" },
   failed: { label: "Failed", tone: "bad" },
 };
 
 export default function BooksPage() {
-  const { status, planBase, refresh, canEdit } = usePlan();
+  const { status, base, planBase, refresh, canEdit } = usePlan();
   const [busy, setBusy] = useState("");
+  const [editing, setEditing] = useState("");
   const [history, setHistory] = useState<Record<string, Batch[]>>({});
 
   async function pull(entityId: string, name: string) {
@@ -54,6 +63,9 @@ export default function BooksPage() {
     <StepPage step="books">
       {status.entities.map((e) => {
         const lb = e.latest_batch;
+        const isQbo = e.books_source === "qbo";
+        const srcShort = BOOKS_SOURCES.find((b) => b.value === e.books_source)?.short ?? e.books_source;
+        const editReason = !canEdit ? "Your role cannot import data." : !e.periods ? "The plan's YTD date doesn't fit this entity's fiscal year." : undefined;
         const q = QBO_STATUS[e.qbo_status] ?? { label: e.qbo_status, tone: "neutral" as const };
         const pulling = lb?.status === "queued";
         const reason = !canEdit
@@ -70,8 +82,14 @@ export default function BooksPage() {
             title={e.name}
             description={
               <span className="flex flex-wrap items-center gap-2">
-                QuickBooks <Badge tone={q.tone}>{q.label}</Badge>
-                {lb && <>Last pull {dateTime(lb.created_at)}</>}
+                {isQbo ? (
+                  <>
+                    QuickBooks <Badge tone={q.tone}>{q.label}</Badge>
+                  </>
+                ) : (
+                  <>Books from {srcShort}</>
+                )}
+                {lb && <>Last loaded {dateTime(lb.created_at)}</>}
               </span>
             }
             actions={
@@ -79,19 +97,56 @@ export default function BooksPage() {
                 <Button variant="ghost" size="sm" icon={<History className="h-4 w-4" />} onClick={() => void toggleHistory(e.id)}>
                   {history[e.id] ? "Hide history" : "History"}
                 </Button>
-                <GatedButton
-                  reason={reason}
-                  loading={busy === e.id || pulling}
-                  icon={<CloudDownload className="h-4 w-4" />}
-                  variant={lb ? "secondary" : "primary"}
-                  onClick={() => void pull(e.id, e.name)}
-                >
-                  {pulling ? "Pulling" : lb ? "Pull again" : "Pull books"}
-                </GatedButton>
+                {isQbo ? (
+                  <GatedButton
+                    reason={reason}
+                    loading={busy === e.id || pulling}
+                    icon={<CloudDownload className="h-4 w-4" />}
+                    variant={lb ? "secondary" : "primary"}
+                    onClick={() => void pull(e.id, e.name)}
+                  >
+                    {pulling ? "Pulling" : lb ? "Pull again" : "Pull books"}
+                  </GatedButton>
+                ) : (
+                  editing !== e.id && (
+                    <GatedButton
+                      reason={editReason}
+                      icon={<FileSpreadsheet className="h-4 w-4" />}
+                      variant={lb ? "secondary" : "primary"}
+                      onClick={() => setEditing(e.id)}
+                    >
+                      {lb ? "Replace trial balance" : e.books_source === "import" ? "Import trial balance" : "Enter trial balance"}
+                    </GatedButton>
+                  )
+                )}
               </>
             }
           >
-            {!lb && <p className="text-sm text-slate-500">No books pulled yet. Pull trial balances for the prior year end, prior YTD and current YTD.</p>}
+            {editing === e.id && e.periods && (
+              <div className="mb-5">
+                <TbEditor
+                  base={base}
+                  planBase={planBase}
+                  entityId={e.id}
+                  entityName={e.name}
+                  periods={e.periods}
+                  defaultMode={e.books_source === "manual" ? "manual" : "import"}
+                  lastBatchId={lb && lb.status !== "failed" ? lb.id : null}
+                  onCancel={() => setEditing("")}
+                  onSaved={async () => {
+                    setEditing("");
+                    await refresh();
+                  }}
+                />
+              </div>
+            )}
+            {!lb && editing !== e.id && (
+              <p className="text-sm text-slate-500">
+                {isQbo
+                  ? "No books pulled yet. Pull trial balances for the prior year end, prior YTD and current YTD."
+                  : "No trial balance yet. Import a file or enter balances for the prior year end, prior YTD and current YTD."}
+              </p>
+            )}
             {lb && (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -133,11 +188,11 @@ export default function BooksPage() {
             )}
             {history[e.id] && (
               <div className="mt-5 border-t border-slate-100 pt-4">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Pull history</p>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">History</p>
                 <table className="table-base">
                   <thead>
                     <tr>
-                      <th>Pulled</th>
+                      <th>Loaded</th>
                       <th>Source</th>
                       <th>Status</th>
                       <th className="num">Lines</th>
@@ -147,7 +202,7 @@ export default function BooksPage() {
                     {(history[e.id] ?? []).map((b) => (
                       <tr key={b.id}>
                         <td>{dateTime(b.created_at)}</td>
-                        <td>{b.source === "synthetic_seed" ? "Synthetic sample" : "QuickBooks"}</td>
+                        <td>{SOURCE_LABEL[b.source] ?? b.source}</td>
                         <td>
                           <Badge tone={BATCH_STATUS[b.status]?.tone ?? "neutral"}>{BATCH_STATUS[b.status]?.label ?? b.status}</Badge>
                         </td>
@@ -162,7 +217,7 @@ export default function BooksPage() {
         );
       })}
       <p className="text-xs text-slate-500">
-        Each pull is saved as a new batch. Committed batches never change; the newest committed batch drives projections.
+        Each pull, import or entry is saved as a new batch. Committed batches never change; the newest committed batch drives projections.
       </p>
     </StepPage>
   );

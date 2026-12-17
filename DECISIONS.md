@@ -152,3 +152,17 @@ picks the simplest option that keeps the rules in CLAUDE.md.
 47. **New rate rows** (corporate rate, SE rates, net earnings factor, $400 minimum, 2026 wage
     base of $184,500, deductible share) are seeded unverified with authorities. Adding them
     makes the 2026 table unverified again until a Partner re-verifies it on `/rates/2026`.
+48. **Books without QuickBooks:** each entity has a books source of QuickBooks, file import or
+    manual entry, set when it is added and changeable on Setup. Import and manual entry post the
+    same rows (account, optional QBO account type, debit and credit at the prior year end, prior
+    year YTD end and current YTD end) to `POST /plans/{id}/entities/{id}/tb`. The result is an
+    import batch in the `pulled` state, so the existing balance checks, mapping, commit gate and
+    projections apply unchanged. Migration 0003 widens the source checks.
+49. **Imported accounts are keyed by name** (case and spacing ignored), so a later upload reuses
+    the same accounts and their mappings. Duplicate names in one upload are rejected. Account
+    types must match a QuickBooks type or be blank; they drive the suggested tax category only.
+50. **Files are parsed in the browser:** CSV or rows pasted from Excel, in a downloadable
+    template with the period dates in the headers. Excel workbooks are not read directly (no
+    server-side spreadsheet parser added); the screen says to save as CSV or paste. Loaded rows
+    open in the manual grid for review, with live debit and credit totals, before saving.
+    An unbalanced trial balance can be saved but cannot be committed.

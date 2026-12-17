@@ -150,8 +150,13 @@ def update_entity(
 ) -> dict[str, Any]:
     ctx.require(Action.CREATE_WORKSPACE)
     e = get_or_404(ctx, Entity, entity_id)
+    if body.return_form is None and body.books_source is None:
+        raise HTTPException(422, "Nothing to update")
     before = entity_out(e)
-    e.return_form = body.return_form
+    if body.return_form is not None:
+        e.return_form = body.return_form
+    if body.books_source is not None:
+        e.books_source = body.books_source
     ctx.db.flush()
     ctx.audit("entity.update", "entity", e.id, before=before, after=entity_out(e))
     return entity_out(e)

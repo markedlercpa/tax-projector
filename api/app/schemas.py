@@ -52,15 +52,19 @@ class MemberCreate(Strict):
 ReturnForm = Literal["1120-S", "1065", "1120"]
 
 
+BooksSource = Literal["qbo", "import", "manual"]
+
+
 class EntityUpdate(Strict):
-    return_form: ReturnForm
+    return_form: ReturnForm | None = None
+    books_source: BooksSource | None = None
 
 
 class EntityCreate(Strict):
     legal_name: str = Field(min_length=1, max_length=200)
     return_form: ReturnForm = "1120-S"
     fye_month: int = Field(ge=1, le=12)
-    books_source: Literal["qbo"] = "qbo"
+    books_source: BooksSource = "qbo"
     ein: str | None = Field(default=None, pattern=r"^\d{2}-?\d{7}$")
 
 
@@ -132,3 +136,32 @@ class AdjustmentCreate(Strict):
         if not v.strip():
             raise ValueError("a reason is required")
         return v.strip()
+
+
+class TbAmount(Strict):
+    debit: MoneyStr = "0"
+    credit: MoneyStr = "0"
+
+    @field_validator("debit", "credit", mode="before")
+    @classmethod
+    def _amount(cls, v: object) -> str:
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return "0"
+        d = _money(str(v).replace(",", "").replace("$", "").strip() if isinstance(v, str) else v)
+        if d < 0:
+            raise ValueError("enter debits and credits as positive amounts")
+        return str(d)
+
+
+class TbEntryRow(Strict):
+    account: str = Field(min_length=1, max_length=200)
+    acct_type: str = Field(default="", max_length=60)
+    py_fye: TbAmount = Field(default_factory=TbAmount)
+    py_ytd: TbAmount = Field(default_factory=TbAmount)
+    cy_ytd: TbAmount = Field(default_factory=TbAmount)
+
+
+class TbEntry(Strict):
+    source: Literal["import", "manual"]
+    file_name: str = Field(default="", max_length=200)
+    rows: list[TbEntryRow] = Field(min_length=1, max_length=2000)

@@ -10,8 +10,9 @@ from app.jobs.queue import enqueue
 from app.models import Account, Entity, ImportBatch, Plan, QboConnection, TaxCategory, TbLine
 from app.permissions import Action
 from app.routers.common import get_or_404
-from app.schemas import BulkMapping, MappingUpdate
+from app.schemas import BulkMapping, MappingUpdate, TbEntry
 from app.services import qbo as qbo_service
+from app.services import tb_entry
 from app.tenancy import TenantContext, tenant_context
 
 router = APIRouter(prefix="/t/{tenant_id}")
@@ -54,6 +55,8 @@ def pull(
     ctx.require(Action.EDIT_PLAN_DATA)
     plan = get_or_404(ctx, Plan, plan_id)
     e = get_or_404(ctx, Entity, entity_id)
+    if e.books_source != "qbo":
+        raise HTTPException(409, "This entity's books are imported or entered, not pulled")
     conn = ctx.db.scalars(select(QboConnection).where(QboConnection.entity_id == e.id)).first()
     if conn is None or conn.status != "connected":
         raise HTTPException(409, "Connect QuickBooks for this entity first")
@@ -63,6 +66,35 @@ def pull(
     ctx.db.commit()
     enqueue("pull_books", tenant_id=str(ctx.tenant_id), batch_id=str(b.id), actor=ctx.principal.oid)
     ctx.db.refresh(b)
+    return batch_out(b)
+
+
+@router.get("/tb/account-types")
+def account_types(ctx: TenantContext = Depends(tenant_context)) -> list[str]:
+    return list(tb_entry.ACCOUNT_TYPES)
+
+
+@router.post("/plans/{plan_id}/entities/{entity_id}/tb", status_code=201)
+def enter_tb(
+    plan_id: str, entity_id: str, body: TbEntry, ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    ctx.require(Action.EDIT_PLAN_DATA)
+    plan = get_or_404(ctx, Plan, plan_id)
+    e = get_or_404(ctx, Entity, entity_id)
+    if e.books_source == "qbo":
+        raise HTTPException(409, "Set this entity's books source to import or manual entry first")
+    b = tb_entry.enter_tb(ctx.db, plan, e, body, ctx.principal.oid)
+    ctx.audit(
+        f"import.{body.source}",
+        "import_batch",
+        b.id,
+        after={
+            "entity_id": str(e.id),
+            "rows": b.row_count,
+            "hash": b.hash,
+            "file_name": body.file_name,
+        },
+    )
     return batch_out(b)
 
 

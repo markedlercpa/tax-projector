@@ -8,7 +8,7 @@ import { usePlan } from "@/components/plan/PlanContext";
 import StepPage from "@/components/plan/StepPage";
 import { Alert, Badge, Button, Card, EmptyState, Field, GatedButton, Input, Modal, Select, cx } from "@/components/ui";
 import { del, get, patch, post } from "@/lib/api";
-import { FILING_STATUS, MONTHS, QBO_STATUS, RETURN_FORMS, friendly, pct } from "@/lib/format";
+import { BOOKS_SOURCES, FILING_STATUS, MONTHS, QBO_STATUS, RETURN_FORMS, friendly, pct } from "@/lib/format";
 import type { Entity, Ownership, Taxpayer } from "@/lib/types";
 
 const QBO_RESULTS: Record<string, { ok: boolean; text: string }> = {
@@ -85,12 +85,14 @@ function Setup() {
   const name = (id: string) => taxpayers.find((t) => t.id === id)?.display_name ?? "Owner";
   const statusEnt = (id: string) => status.entities.find((e) => e.id === id);
   const allOwned = entities.length > 0 && entities.every((e) => statusEnt(e.id)?.ownership_pct === "100");
-  const allBooks = entities.length > 0 && entities.every((e) => e.qbo_status === "connected" || statusEnt(e.id)?.committed_batch_id);
+  const allBooks =
+    entities.length > 0 &&
+    entities.every((e) => e.books_source !== "qbo" || e.qbo_status === "connected" || statusEnt(e.id)?.committed_batch_id);
   const checklist = [
     { label: "Add entities", done: entities.length > 0 },
     { label: "Add owners", done: taxpayers.length > 0 },
     { label: "Ownership totals 100% per entity", done: allOwned },
-    { label: "Connect QuickBooks", done: allBooks },
+    { label: "Books source ready", done: allBooks },
   ];
   const setupNote = !canSetup ? "Only a Manager, Partner or Admin can change setup." : undefined;
 
@@ -115,8 +117,8 @@ function Setup() {
       </Card>
 
       <Card
-        title="Entities and QuickBooks"
-        description="Each entity's books come from its own QuickBooks company. Only an Admin can connect."
+        title="Entities and books"
+        description="Pick where each entity's books come from: QuickBooks, a file import or manual entry. Only an Admin can connect QuickBooks."
         actions={
           <GatedButton variant="secondary" size="sm" reason={setupNote} icon={<Plus className="h-4 w-4" />} onClick={() => setModal("entity")}>
             Add entity
@@ -134,7 +136,7 @@ function Setup() {
                 <th>Return</th>
                 <th>Year end</th>
                 <th>Ownership</th>
-                <th>QuickBooks</th>
+                <th>Books from</th>
                 <th className="w-0">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -144,7 +146,9 @@ function Setup() {
               {entities.map((e) => {
                 const se = statusEnt(e.id);
                 const q = QBO_STATUS[e.qbo_status] ?? { label: e.qbo_status, tone: "neutral" as const };
-                const live = e.qbo_status === "connected" || e.qbo_status === "needs_reauth";
+                const isQbo = e.books_source === "qbo";
+                const live = isQbo && (e.qbo_status === "connected" || e.qbo_status === "needs_reauth");
+                const srcLabel = BOOKS_SOURCES.find((b) => b.value === e.books_source)?.short ?? e.books_source;
                 const connectReason = !canConnect ? "Only an Admin can connect QuickBooks." : undefined;
                 return (
                   <tr key={e.id}>
@@ -178,14 +182,42 @@ function Setup() {
                       <Badge tone={se?.ownership_pct === "100" ? "good" : "warn"}>{pct(se?.ownership_pct ?? "0")}</Badge>
                     </td>
                     <td>
-                      <Badge tone={q.tone}>{q.label}</Badge>
-                      {se?.committed_batch_id && e.qbo_status !== "connected" && (
+                      {canSetup ? (
+                        <Select
+                          aria-label={`Books source for ${e.legal_name}`}
+                          className="w-auto py-1 text-sm"
+                          value={e.books_source}
+                          disabled={busy === `bs-${e.id}`}
+                          onChange={(ev) => {
+                            const next = ev.target.value;
+                            const nextLabel = BOOKS_SOURCES.find((b) => b.value === next)?.short ?? next;
+                            if (confirm(`Get ${e.legal_name}'s books from ${nextLabel}? Books already on file stay until you replace them.`)) {
+                              void run(`bs-${e.id}`, () => patch(`${base}/entities/${e.id}`, { books_source: next }), "Books source updated.");
+                            }
+                          }}
+                        >
+                          {BOOKS_SOURCES.map((b) => (
+                            <option key={b.value} value={b.value}>
+                              {b.short}
+                            </option>
+                          ))}
+                        </Select>
+                      ) : (
+                        <span className="text-sm">{srcLabel}</span>
+                      )}
+                      {isQbo && (
+                        <div className="mt-1">
+                          <Badge tone={q.tone}>{q.label}</Badge>
+                        </div>
+                      )}
+                      {!isQbo && !se?.committed_batch_id && <p className="mt-1 text-xs text-slate-500">Add the trial balance in Books.</p>}
+                      {se?.committed_batch_id && isQbo && e.qbo_status !== "connected" && (
                         <p className="mt-1 text-xs text-slate-500">Committed books on file</p>
                       )}
                     </td>
                     <td>
                       <div className="flex justify-end gap-2">
-                        {e.qbo_status !== "connected" && (
+                        {isQbo && e.qbo_status !== "connected" && (
                           <GatedButton
                             size="sm"
                             reason={connectReason}
@@ -196,7 +228,7 @@ function Setup() {
                             {e.qbo_status === "needs_reauth" ? "Reconnect" : "Connect"}
                           </GatedButton>
                         )}
-                        {e.qbo_status === "connected" && canConnect && (
+                        {isQbo && e.qbo_status === "connected" && canConnect && (
                           <Button
                             size="sm"
                             variant="secondary"
@@ -377,14 +409,15 @@ function ModalFooter({ form, saving, onClose, label }: { form: string; saving: b
 
 function EntityModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => Promise<void> }) {
   const { base } = usePlan();
-  const [f, setF] = useState({ legal_name: "", fye_month: "12", return_form: "1120-S" });
+  const blank = { legal_name: "", fye_month: "12", return_form: "1120-S", books_source: "qbo" };
+  const [f, setF] = useState(blank);
   const { saving, error, save } = useSave(onSaved, onClose);
   return (
     <Modal
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title="Add entity"
-      description="S corporations, partnerships and C corporations with books in QuickBooks."
+      description="S corporations, partnerships and C corporations. Books can come from QuickBooks, a file or manual entry."
       footer={<ModalFooter form="f-entity" saving={saving} onClose={onClose} label="Add entity" />}
     >
       <form
@@ -397,8 +430,9 @@ function EntityModal({ open, onClose, onSaved }: { open: boolean; onClose: () =>
               legal_name: f.legal_name,
               fye_month: Number(f.fye_month),
               return_form: f.return_form,
+              books_source: f.books_source,
             });
-            setF({ legal_name: "", fye_month: "12", return_form: "1120-S" });
+            setF(blank);
           }, "Entity added.");
         }}
       >
@@ -410,6 +444,15 @@ function EntityModal({ open, onClose, onSaved }: { open: boolean; onClose: () =>
             {RETURN_FORMS.map((r) => (
               <option key={r.value} value={r.value}>
                 {r.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Books from" htmlFor="bs">
+          <Select id="bs" value={f.books_source} onChange={(e) => setF({ ...f, books_source: e.target.value })}>
+            {BOOKS_SOURCES.map((b) => (
+              <option key={b.value} value={b.value}>
+                {b.label}
               </option>
             ))}
           </Select>

@@ -24,6 +24,7 @@ from app.models import (
     Taxpayer,
 )
 from app.services import calc
+from app.services.periods import plan_periods
 from app.services.qbo import balance_checks, unmapped_accounts
 
 STEPS = ("setup", "books", "mapping", "projections", "results", "deliverable")
@@ -96,13 +97,24 @@ def plan_status(db: Session, plan: Plan) -> dict[str, Any]:
         if pct != 100:
             shown = f"{pct.normalize():f}"
             setup.blockers.append(f"{e.legal_name}: ownership totals {shown}%, not 100%.")
-        if qbo != "connected" and committed is None:
+        if e.books_source == "qbo" and qbo != "connected" and committed is None:
             setup.blockers.append(f"{e.legal_name}: connect QuickBooks.")
+        try:
+            per = plan_periods(plan.tax_year, e.fye_month, plan.ytd_period_end)
+            periods: dict[str, str] | None = {
+                "py_fye": per.py_end.isoformat(),
+                "py_ytd": per.py_ytd_end.isoformat(),
+                "cy_ytd": per.cy_ytd_end.isoformat(),
+            }
+        except ValueError:
+            periods = None
         ent_rows.append(
             {
                 "id": str(e.id),
+                "periods": periods,
                 "name": e.legal_name,
                 "return_form": e.return_form,
+                "books_source": e.books_source,
                 "ownership_pct": f"{pct.normalize():f}",
                 "qbo_status": qbo,
                 "latest_batch": (
@@ -138,7 +150,12 @@ def plan_status(db: Session, plan: Plan) -> dict[str, Any]:
         if r["committed_batch_id"] and (lb is None or lb["status"] == "committed"):
             continue
         if lb is None:
-            books.blockers.append(f"{r['name']}: pull books from QuickBooks.")
+            how = {
+                "qbo": "pull books from QuickBooks",
+                "import": "import the trial balance",
+                "manual": "enter the trial balance",
+            }.get(r["books_source"], "add books")
+            books.blockers.append(f"{r['name']}: {how}.")
         elif lb["status"] == "queued":
             books.blockers.append(f"{r['name']}: pull in progress.")
         elif lb["status"] == "failed":
@@ -157,7 +174,7 @@ def plan_status(db: Session, plan: Plan) -> dict[str, Any]:
         books.state = "attention"
         books.summary = _plural(len(books.blockers), "issue")
     else:
-        books.summary = "Not pulled"
+        books.summary = "No books yet"
 
     # Mapping: every entity's books are committed (commit requires every account mapped).
     total_unmapped = 0

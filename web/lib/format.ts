@@ -65,3 +65,9 @@ export const RETURN_FORMS: { value: string; label: string; short: string }[] = [
   { value: "1065", label: "Form 1065 (partnership or multi-member LLC)", short: "Partnership" },
   { value: "1120", label: "Form 1120 (C corporation)", short: "C corp" },
 ];
+
+export const BOOKS_SOURCES: { value: string; label: string; short: string }[] = [
+  { value: "qbo", label: "QuickBooks Online (connect)", short: "QuickBooks" },
+  { value: "import", label: "Import a trial balance file (CSV or paste from Excel)", short: "File import" },
+  { value: "manual", label: "Enter the trial balance by hand", short: "Manual entry" },
+];
