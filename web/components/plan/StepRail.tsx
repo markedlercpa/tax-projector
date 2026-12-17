@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Check, Loader2, Lock } from "lucide-react";
+import { AlertCircle, Check, GitCompare, Loader2, Lock, Network, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/components/ui";
@@ -73,6 +73,28 @@ export default function StepRail() {
           );
         })}
       </ol>
+      <p className="mt-5 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Planning tools</p>
+      <ul className="mt-1 space-y-0.5">
+        {[
+          { href: `/t/${tenantId}/plans/${planId}/inputs`, label: "Planning inputs", Icon: SlidersHorizontal },
+          { href: `/t/${tenantId}/plans/${planId}/scenarios`, label: "Scenarios", Icon: GitCompare },
+          { href: `/t/${tenantId}/structure`, label: "Entity structure", Icon: Network },
+        ].map(({ href, label, Icon }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              aria-current={path === href ? "page" : undefined}
+              className={cx(
+                "flex items-center gap-2 rounded-lg px-3 py-2 text-sm",
+                path === href ? "bg-white font-medium shadow-card ring-1 ring-slate-200" : "text-slate-600 hover:bg-white/70",
+              )}
+            >
+              <Icon className="h-4 w-4 text-slate-400" aria-hidden />
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }

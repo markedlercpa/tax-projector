@@ -1,6 +1,6 @@
 "use client";
 
-import { ListTree, Play, RefreshCw } from "lucide-react";
+import { GitCompare, ListTree, Play, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePlan } from "@/components/plan/PlanContext";
@@ -9,6 +9,7 @@ import Trace from "@/components/Trace";
 import {
   Alert,
   Button,
+  ButtonLink,
   Card,
   EmptyState,
   GatedButton,
@@ -19,10 +20,12 @@ import {
 import { ApiError, get, post } from "@/lib/api";
 import {
   FILING_STATUS,
+  dateOnly,
   dateTime,
   friendly,
   money,
   pct,
+  sumCents,
   usd,
 } from "@/lib/format";
 import type { CalcRun, TraceLine } from "@/lib/types";
@@ -35,7 +38,8 @@ type Lines = {
 }[];
 
 export default function ResultsPage() {
-  const { planBase, refresh, canEdit, status, plan } = usePlan();
+  const { planBase, refresh, canEdit, status, plan, tenantId, planId } = usePlan();
+  const planHref = `/t/${tenantId}/plans/${planId}`;
   const [run, setRun] = useState<CalcRun | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [trace, setTrace] = useState<{
@@ -91,7 +95,7 @@ export default function ResultsPage() {
         <EmptyState
           icon={<Play className="h-8 w-8" />}
           title="No calculation yet"
-          description="Runs each entity return, allocates K-1s to owners and computes each owner's 1040. C corporation tax adds to the total."
+          description="Runs each entity return in ownership order, passes K-1s up the chain and computes each owner's 1040 and state return. Add planning inputs first for estimates, retirement, itemized deductions and credits."
           action={runButton}
         />
       )}
@@ -116,55 +120,72 @@ export default function ResultsPage() {
             Last run {dateTime(run.created_at)}
           </p>
 
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink
+              variant="secondary"
+              size="sm"
+              href={`${planHref}/inputs`}
+              icon={<SlidersHorizontal className="h-4 w-4" />}
+            >
+              Planning inputs
+            </ButtonLink>
+            <ButtonLink
+              variant="secondary"
+              size="sm"
+              href={`${planHref}/scenarios`}
+              icon={<GitCompare className="h-4 w-4" />}
+            >
+              Scenarios
+            </ButtonLink>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Stat
-              label="Projected federal tax"
-              value={usd(res.projected_federal_tax)}
+              label="Projected total tax"
+              value={usd(res.projected_total_tax)}
               emphasis
+              hint="Federal and state, entities and owners"
+            />
+            <Stat
+              label="Federal tax"
+              value={usd(res.projected_federal_tax)}
               hint={
                 nonZero(res.corporate_federal_tax)
-                  ? "Owners' 1040s plus corporate tax"
-                  : "All owners, Form 1040"
+                  ? `Includes ${usd(res.corporate_federal_tax)} corporate`
+                  : "Owners' Form 1040s"
+              }
+            />
+            <Stat
+              label="State tax"
+              value={usd(sumCents([res.individual_state_tax, res.entity_state_tax]))}
+              hint={
+                nonZero(res.entity_state_tax)
+                  ? `Includes ${usd(res.entity_state_tax)} at entity level`
+                  : "Owners' state returns"
               }
             />
             {res.taxpayers.slice(0, 1).map((t) => (
               <Stat
-                key="ti"
-                label="Taxable income"
-                value={usd(t.taxable_income)}
-                hint={t.name}
+                key="mr"
+                label="Marginal rate"
+                value={t.marginal_rate ? pct(Number(t.marginal_rate) * 100) : "n/a"}
+                hint={`Next $1,000 of income, ${t.name}`}
               />
             ))}
-            {res.taxpayers.slice(0, 1).map((t) => (
-              <Stat
-                key="agi"
-                label="Adjusted gross income"
-                value={usd(t.agi)}
-                hint={t.name}
-              />
-            ))}
-            {res.entities
-              .slice(0, 1)
-              .map((e) =>
-                e.return_form === "1120" ? (
-                  <Stat
-                    key="ctax"
-                    label="Corporate income tax"
-                    value={usd(e.income_tax)}
-                    hint={e.name}
-                  />
-                ) : (
-                  <Stat
-                    key="obi"
-                    label="Ordinary business income"
-                    value={usd(e.ordinary_business_income)}
-                    hint={e.name}
-                  />
-                ),
-              )}
           </div>
 
+          {res.structure?.warnings?.length > 0 && (
+            <Alert tone="warn" title="Structure notes">
+              <ul className="list-disc space-y-0.5 pl-4">
+                {res.structure.warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </Alert>
+          )}
+
           {res.entities.map((e) => {
+            const isC = e.return_form === "1120";
             const lines: Lines = [
               { label: "Book net income", value: e.book_income },
               {
@@ -178,50 +199,57 @@ export default function ResultsPage() {
                 indent: true,
               },
             ];
-            if (e.return_form === "1120") {
-              lines.push(
-                {
-                  label: "Taxable income",
-                  value: e.taxable_income ?? "0",
-                  strong: true,
-                },
-                {
-                  label: "Corporate income tax, Sec. 11(b)",
-                  value: e.income_tax ?? "0",
-                  strong: true,
-                },
-              );
-            } else {
-              if (e.return_form === "1065")
-                lines.push({
-                  label: "Guaranteed payments, Sec. 707(c) (deducted above)",
-                  value: e.guaranteed_payments ?? "0",
-                  indent: true,
-                });
+            if (e.return_form === "1065")
               lines.push({
-                label: "Ordinary business income",
-                value: e.ordinary_business_income ?? "0",
+                label: "Guaranteed payments, Sec. 707(c) (deducted)",
+                value: e.guaranteed_payments,
+                indent: true,
+              });
+            for (const [k, v] of Object.entries(e.separately_stated ?? {}))
+              lines.push({
+                label: `Separately stated: ${k.replaceAll("_", " ")}`,
+                value: v,
+                indent: true,
+              });
+            lines.push({
+              label: isC ? "Taxable income" : "Ordinary business income",
+              value: e.ordinary_business_income,
+              strong: true,
+            });
+            if (isC)
+              lines.push({
+                label: "Corporate income tax after credits, Sec. 11(b)",
+                value: e.federal_tax,
                 strong: true,
               });
-              for (const k of e.k1s) {
+            if (nonZero(e.state_tax))
+              lines.push({
+                label: `Entity state tax (${e.state_tax_kind})`,
+                value: e.state_tax,
+              });
+            if (nonZero(e.rd_credit))
+              lines.push({ label: "Research credit, Sec. 41", value: e.rd_credit });
+            for (const k of e.k1s) {
+              const who = k.owner_name || "Owner";
+              lines.push({
+                label: isC
+                  ? `Dividends to ${who} (${pct(k.profit_pct)})`
+                  : `K-1 to ${who} (${pct(k.profit_pct)})`,
+                value: isC ? k.ordinary_dividends : k.ordinary_income,
+                indent: true,
+              });
+              if (nonZero(k.guaranteed_payments))
                 lines.push({
-                  label: `K-1 to ${k.owner_name} (${pct(k.profit_pct)})`,
-                  value: k.ordinary_income,
+                  label: `Guaranteed payments to ${who}`,
+                  value: k.guaranteed_payments,
                   indent: true,
                 });
-                if (e.return_form === "1065" && nonZero(k.guaranteed_payments))
-                  lines.push({
-                    label: `Guaranteed payments to ${k.owner_name}`,
-                    value: k.guaranteed_payments ?? "0",
-                    indent: true,
-                  });
-              }
             }
             return (
               <ResultCard
                 key={e.entity_id}
                 title={e.name}
-                subtitle={`Form ${e.return_form}`}
+                subtitle={`Form ${e.return_form}${e.state ? `, ${e.state}` : ""}`}
                 lines={lines}
                 flags={e.flags}
                 onTrace={() =>
@@ -231,69 +259,121 @@ export default function ResultsPage() {
             );
           })}
           {res.taxpayers.map((t) => {
+            const L = (k: string) => String(t[k] ?? "0");
+            const opt = (label: string, k: string, sign = 1, indent = false) =>
+              nonZero(L(k))
+                ? [{ label, value: sign < 0 ? `-${L(k)}` : L(k), indent }]
+                : [];
+            const itemizing = L("itemizing") === "1";
             const lines: Lines = [
-              { label: "W-2 wages", value: t.w2_wages },
-              { label: "K-1 ordinary income", value: t.k1_income },
-              ...(nonZero(t.guaranteed_payments)
+              { label: "Wages", value: L("wages") },
+              { label: "K-1 ordinary income (after loss limits)", value: L("k1_income") },
+              ...opt("Guaranteed payments", "guaranteed_payments"),
+              ...opt("Interest", "interest"),
+              ...opt("Ordinary dividends", "ordinary_dividends"),
+              ...opt("Capital gain or (loss)", "capital_gain"),
+              ...opt("Passive income or (loss) allowed", "passive_income"),
+              ...opt("Deductible part of SE tax, Sec. 164(f)", "se_tax_deduction", -1, true),
+              ...opt("Self-employed health insurance, Sec. 162(l)", "se_health", -1, true),
+              ...opt("HSA deduction, Sec. 223", "hsa", -1, true),
+              ...opt("Self-employed retirement, Sec. 404", "se_retirement", -1, true),
+              { label: "Adjusted gross income", value: L("agi"), strong: true },
+              {
+                label: itemizing
+                  ? `Itemized deductions (SALT ${money(L("salt"))})`
+                  : "Standard deduction",
+                value: `-${L("deduction")}`,
+                indent: true,
+              },
+              { label: "QBI deduction, Sec. 199A", value: `-${L("qbi_deduction")}`, indent: true },
+              { label: "Taxable income", value: L("taxable_income"), strong: true },
+              { label: "Income tax, Sec. 1", value: L("income_tax") },
+              ...opt("Alternative minimum tax, Sec. 55", "amt"),
+              ...opt("Child tax credit, Sec. 24", "ctc", -1),
+              ...opt("Research credit, Sec. 41", "rd_credit", -1),
+              ...opt("Self-employment tax, Schedule SE", "se_tax"),
+              ...opt("Additional Medicare tax, Sec. 3101(b)(2)", "additional_medicare"),
+              ...opt("Net investment income tax, Sec. 1411", "niit"),
+              ...opt("Additional child tax credit (refundable)", "actc", -1),
+              { label: "Total federal tax", value: L("total_federal_tax"), strong: true },
+              ...(t.state_return
                 ? [
                     {
-                      label: "Guaranteed payments",
-                      value: t.guaranteed_payments ?? "0",
+                      label: `${t.state_return.state} income tax after PTET credit`,
+                      value: t.state_return.total_tax,
                     },
                   ]
                 : []),
-              ...(nonZero(t.se_tax_deduction)
+              { label: "Total tax", value: L("total_tax"), strong: true },
+              ...(nonZero(sumCents([L("federal_withholding"), L("federal_estimates_paid")]))
                 ? [
                     {
-                      label: "Deductible part of SE tax, Sec. 164(f)",
-                      value: `-${t.se_tax_deduction}`,
+                      label: "Withholding and estimates paid",
+                      value: `-${sumCents([L("federal_withholding"), L("federal_estimates_paid")])}`,
                       indent: true,
                     },
                   ]
                 : []),
-              { label: "Adjusted gross income", value: t.agi, strong: true },
-              {
-                label: "Standard deduction",
-                value: t.standard_deduction,
-                indent: true,
-              },
-              {
-                label: "QBI deduction (simplified)",
-                value: t.qbi_deduction,
-                indent: true,
-              },
-              {
-                label: "Taxable income",
-                value: t.taxable_income,
-                strong: true,
-              },
-              { label: "Income tax", value: t.income_tax },
-              ...(nonZero(t.se_tax)
-                ? [
-                    {
-                      label: "Self-employment tax, Schedule SE",
-                      value: t.se_tax ?? "0",
-                    },
-                  ]
-                : []),
-              {
-                label: "Total federal tax",
-                value: t.total_federal_tax,
-                strong: true,
-              },
+              { label: "Federal balance due (refund)", value: L("federal_balance_due") },
             ];
             return (
               <ResultCard
                 key={t.taxpayer_id}
                 title={t.name}
-                subtitle={`Form 1040, ${FILING_STATUS[t.filing_status] ?? t.filing_status}`}
+                subtitle={`Form 1040, ${FILING_STATUS[t.filing_status] ?? t.filing_status}${t.state ? `, ${t.state}` : ""}`}
                 lines={lines}
-                flags={t.flags}
+                flags={[...t.flags, ...(t.state_return?.flags ?? [])]}
                 errors={t.checks}
                 onTrace={() =>
-                  setTrace({ title: `${t.name} trace`, lines: t.trace })
+                  setTrace({
+                    title: `${t.name} trace`,
+                    lines: [...t.trace, ...(t.state_return?.trace ?? [])],
+                  })
                 }
-              />
+              >
+                <div className="grid gap-4 border-t border-slate-100 px-5 py-4 md:grid-cols-2">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                      Federal estimates, Sec. 6654
+                    </p>
+                    {t.estimates.length === 0 ? (
+                      <p className="mt-1 text-sm text-slate-600">
+                        No estimates required: withholding and credits cover the safe harbor.
+                      </p>
+                    ) : (
+                      <table className="mt-1 w-full text-sm">
+                        <tbody>
+                          {t.estimates.map((q) => (
+                            <tr key={q.quarter}>
+                              <td className="py-0.5">
+                                Q{q.quarter}, due {dateOnly(q.due_date)}
+                              </td>
+                              <td className="py-0.5 text-right tabular-nums">{usd(q.required)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                    {nonZero(L("estimate_remaining")) && (
+                      <p className="mt-1 text-xs text-slate-500">
+                        Still to pay for the year: {usd(L("estimate_remaining"))}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                      Planning room
+                    </p>
+                    <ul className="mt-1 space-y-0.5 text-sm text-slate-700">
+                      <li>401(k) deferral room: {usd(L("deferral_room"))}</li>
+                      <li>Self-employed retirement room: {usd(L("se_retirement_room"))}</li>
+                      {nonZero(L("qbi_carryforward")) && (
+                        <li>QBI loss carryforward: {usd(L("qbi_carryforward"))}</li>
+                      )}
+                    </ul>
+                  </div>
+                </div>
+              </ResultCard>
             );
           })}
         </>
@@ -319,6 +399,7 @@ function ResultCard({
   flags,
   errors = [],
   onTrace,
+  children,
 }: {
   title: string;
   subtitle: string;
@@ -326,6 +407,7 @@ function ResultCard({
   flags: string[];
   errors?: string[];
   onTrace: () => void;
+  children?: React.ReactNode;
 }) {
   return (
     <Card
@@ -365,6 +447,7 @@ function ResultCard({
           ))}
         </tbody>
       </table>
+      {children}
       {(flags.length > 0 || errors.length > 0) && (
         <div className="space-y-2 border-t border-slate-100 px-5 py-3">
           {errors.map((c) => (

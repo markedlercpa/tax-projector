@@ -40,7 +40,20 @@ export const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-export const FILING_STATUS: Record<string, string> = { mfj: "Married filing jointly", single: "Single" };
+export const FILING_STATUS: Record<string, string> = {
+  mfj: "Married filing jointly",
+  single: "Single",
+  hoh: "Head of household",
+  mfs: "Married filing separately",
+};
+
+export const STATES: { value: string; label: string }[] = [
+  { value: "", label: "Not set" },
+  { value: "MD", label: "Maryland" },
+  { value: "VA", label: "Virginia" },
+  { value: "DC", label: "District of Columbia" },
+  { value: "other", label: "Other state (not modeled)" },
+];
 
 export const QBO_STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | "neutral" }> = {
   connected: { label: "Connected", tone: "good" },
@@ -64,6 +77,8 @@ export const RETURN_FORMS: { value: string; label: string; short: string }[] = [
   { value: "1120-S", label: "Form 1120-S (S corporation)", short: "S corp" },
   { value: "1065", label: "Form 1065 (partnership or multi-member LLC)", short: "Partnership" },
   { value: "1120", label: "Form 1120 (C corporation)", short: "C corp" },
+  { value: "Schedule C", label: "Schedule C (sole proprietor or single-member LLC)", short: "Schedule C" },
+  { value: "Disregarded", label: "Disregarded entity (rolls into its owner)", short: "Disregarded" },
 ];
 
 export const BOOKS_SOURCES: { value: string; label: string; short: string }[] = [

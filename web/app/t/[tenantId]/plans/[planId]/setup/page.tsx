@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Circle,
   Link2,
+  Network,
   Pencil,
   Plus,
   RefreshCw,
@@ -24,6 +25,7 @@ import {
   Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   EmptyState,
   Field,
@@ -40,6 +42,7 @@ import {
   MONTHS,
   QBO_STATUS,
   RETURN_FORMS,
+  STATES,
   friendly,
   pct,
 } from "@/lib/format";
@@ -67,7 +70,7 @@ const QBO_RESULTS: Record<string, { ok: boolean; text: string }> = {
 };
 
 function Setup() {
-  const { base, status, refresh, canSetup, canConnect } = usePlan();
+  const { base, status, refresh, canSetup, canConnect, tenantId } = usePlan();
   const params = useSearchParams();
   const router = useRouter();
   const [entities, setEntities] = useState<Entity[]>([]);
@@ -138,7 +141,9 @@ function Setup() {
   }
 
   const name = (id: string) =>
-    taxpayers.find((t) => t.id === id)?.display_name ?? "Owner";
+    taxpayers.find((t) => t.id === id)?.display_name ??
+    entities.find((e) => e.id === id)?.legal_name ??
+    "Owner";
   const statusEnt = (id: string) => status.entities.find((e) => e.id === id);
   const allOwned =
     entities.length > 0 &&
@@ -491,7 +496,10 @@ function Setup() {
                 {taxpayers.map((t) => (
                   <tr key={t.id}>
                     <td className="font-medium">{t.display_name}</td>
-                    <td>{FILING_STATUS[t.filing_status] ?? t.filing_status}</td>
+                    <td>
+                      {FILING_STATUS[t.filing_status] ?? t.filing_status}
+                      {t.state ? `, ${t.state}` : ""}
+                    </td>
                     <td>
                       {canSetup && (
                         <div className="flex justify-end gap-1">
@@ -537,8 +545,17 @@ function Setup() {
 
         <Card
           title="Ownership"
-          description="Profit share per entity. Each entity must total 100%."
+          description="Profit share per entity. Each entity must total 100%. Owners can be people or other entities."
           actions={
+            <>
+            <ButtonLink
+              variant="secondary"
+              size="sm"
+              href={`/t/${tenantId}/structure`}
+              icon={<Network className="h-4 w-4" />}
+            >
+              Structure designer
+            </ButtonLink>
             <GatedButton
               variant="secondary"
               size="sm"
@@ -553,6 +570,7 @@ function Setup() {
             >
               Add share
             </GatedButton>
+            </>
           }
         >
           {entities.length === 0 && (
@@ -593,7 +611,7 @@ function Setup() {
                         key={o.id}
                         className="flex items-center justify-between rounded-md bg-slate-50 px-3 py-1.5 text-sm"
                       >
-                        <span>{name(o.owner_taxpayer_id)}</span>
+                        <span>{name(o.owner_id)}</span>
                         <span className="flex items-center gap-2">
                           {sharePct?.id === o.id ? (
                             <form
@@ -613,7 +631,7 @@ function Setup() {
                             >
                               <Input
                                 autoFocus
-                                aria-label={`Percent for ${name(o.owner_taxpayer_id)}`}
+                                aria-label={`Percent for ${name(o.owner_id)}`}
                                 inputMode="decimal"
                                 className="h-7 w-20 text-right"
                                 value={sharePct.value}
@@ -648,7 +666,7 @@ function Setup() {
                           {canSetup && sharePct?.id !== o.id && (
                             <button
                               className="rounded p-1 text-slate-400 hover:bg-white hover:text-slate-700"
-                              aria-label={`Change percent for ${name(o.owner_taxpayer_id)} in ${e.legal_name}`}
+                              aria-label={`Change percent for ${name(o.owner_id)} in ${e.legal_name}`}
                               onClick={() =>
                                 setSharePct({
                                   id: o.id,
@@ -662,7 +680,7 @@ function Setup() {
                           {canSetup && sharePct?.id !== o.id && (
                             <button
                               className="rounded p-1 text-slate-400 hover:bg-white hover:text-rose-600"
-                              aria-label={`Remove ${name(o.owner_taxpayer_id)} from ${e.legal_name}`}
+                              aria-label={`Remove ${name(o.owner_id)} from ${e.legal_name}`}
                               onClick={() =>
                                 void run(
                                   `own-${o.id}`,
@@ -789,6 +807,9 @@ function EntityModal({
     books_source: "qbo",
     ein: "",
     clear_ein: false,
+    state: "",
+    sstb: false,
+    ptet_elected: false,
   };
   const [f, setF] = useState(blank);
   const { saving, error, save } = useSave(onSaved, onClose);
@@ -803,6 +824,9 @@ function EntityModal({
             books_source: editing.books_source,
             ein: "",
             clear_ein: false,
+            state: editing.state ?? "",
+            sstb: editing.sstb ?? false,
+            ptet_elected: editing.ptet_elected ?? false,
           }
         : blank,
     );
@@ -845,6 +869,10 @@ function EntityModal({
                   body.return_form = f.return_form;
                 if (f.books_source !== editing.books_source)
                   body.books_source = f.books_source;
+                if (f.state !== (editing.state ?? "")) body.state = f.state;
+                if (f.sstb !== editing.sstb) body.sstb = f.sstb;
+                if (f.ptet_elected !== editing.ptet_elected)
+                  body.ptet_elected = f.ptet_elected;
                 if (f.ein.trim()) body.ein = f.ein.trim();
                 else if (f.clear_ein) body.ein = "";
                 if (Object.keys(body).length === 0) return;
@@ -855,6 +883,9 @@ function EntityModal({
                   fye_month: Number(f.fye_month),
                   return_form: f.return_form,
                   books_source: f.books_source,
+                  state: f.state,
+                  sstb: f.sstb,
+                  ptet_elected: f.ptet_elected,
                   ...(f.ein.trim() ? { ein: f.ein.trim() } : {}),
                 });
                 setF(blank);
@@ -933,6 +964,49 @@ function EntityModal({
             />
           </Field>
         </div>
+        <Field
+          label="State"
+          htmlFor="est"
+          hint="Maryland, Virginia and DC entity taxes are modeled."
+        >
+          <Select
+            id="est"
+            value={f.state}
+            onChange={(e) => setF({ ...f, state: e.target.value })}
+          >
+            {STATES.map((x) => (
+              <option key={x.value} value={x.value}>
+                {x.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <label className="flex items-start gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={f.sstb}
+            onChange={(e) => setF({ ...f, sstb: e.target.checked })}
+          />
+          <span>
+            Specified service trade or business (health, law, accounting,
+            consulting and similar), Sec. 199A(d)(2)
+          </span>
+        </label>
+        {(f.state === "MD" || f.state === "VA") &&
+          (f.return_form === "1120-S" || f.return_form === "1065") && (
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={f.ptet_elected}
+                onChange={(e) =>
+                  setF({ ...f, ptet_elected: e.target.checked })
+                }
+              />
+              <span>Pass-through entity tax elected for this year</span>
+            </label>
+          )}
         {editing?.ein_on_file && !f.ein.trim() && (
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input
@@ -961,7 +1035,11 @@ function OwnerModal({
   onSaved: () => Promise<void>;
 }) {
   const { base } = usePlan();
-  const [f, setF] = useState({ display_name: "", filing_status: "mfj" });
+  const [f, setF] = useState({
+    display_name: "",
+    filing_status: "mfj",
+    state: "",
+  });
   const { saving, error, save } = useSave(onSaved, onClose);
   useEffect(() => {
     if (open)
@@ -970,8 +1048,9 @@ function OwnerModal({
           ? {
               display_name: editing.display_name,
               filing_status: editing.filing_status,
+              state: editing.state ?? "",
             }
-          : { display_name: "", filing_status: "mfj" },
+          : { display_name: "", filing_status: "mfj", state: "" },
       );
   }, [open, editing]);
   return (
@@ -1004,7 +1083,7 @@ function OwnerModal({
                 await patch(`${base}/taxpayers/${editing.id}`, body);
               } else {
                 await post(`${base}/taxpayers`, body);
-                setF({ display_name: "", filing_status: "mfj" });
+                setF({ display_name: "", filing_status: "mfj", state: "" });
               }
             },
             editing ? "Owner updated." : "Owner added.",
@@ -1026,8 +1105,24 @@ function OwnerModal({
             value={f.filing_status}
             onChange={(e) => setF({ ...f, filing_status: e.target.value })}
           >
-            <option value="mfj">Married filing jointly</option>
-            <option value="single">Single</option>
+            {Object.entries(FILING_STATUS).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="State of residence" htmlFor="ost">
+          <Select
+            id="ost"
+            value={f.state}
+            onChange={(e) => setF({ ...f, state: e.target.value })}
+          >
+            {STATES.map((x) => (
+              <option key={x.value} value={x.value}>
+                {x.label}
+              </option>
+            ))}
           </Select>
         </Field>
         {error && <Alert tone="bad">{error}</Alert>}
@@ -1054,8 +1149,10 @@ function ShareModal({
   const { base } = usePlan();
   const [f, setF] = useState({
     owned_entity_id: "",
-    owner_taxpayer_id: "",
+    owner: "",
     profit_pct: "",
+    material_participation: true,
+    limited_partner: false,
   });
   const { saving, error, save } = useSave(onSaved, onClose);
   const entityId = f.owned_entity_id || entities[0]?.id || "";
@@ -1086,8 +1183,10 @@ function ShareModal({
             () =>
               post(`${base}/ownership`, {
                 owned_entity_id: entityId,
-                owner_taxpayer_id: f.owner_taxpayer_id || taxpayers[0]?.id,
+                ...ownerBody(f.owner || `t:${taxpayers[0]?.id ?? ""}`),
                 profit_pct: f.profit_pct || String(remaining),
+                material_participation: f.material_participation,
+                limited_partner: f.limited_partner,
               }),
             "Share added.",
           );
@@ -1109,14 +1208,25 @@ function ShareModal({
         <Field label="Owner" htmlFor="so">
           <Select
             id="so"
-            value={f.owner_taxpayer_id || taxpayers[0]?.id}
-            onChange={(e) => setF({ ...f, owner_taxpayer_id: e.target.value })}
+            value={f.owner || `t:${taxpayers[0]?.id ?? ""}`}
+            onChange={(e) => setF({ ...f, owner: e.target.value })}
           >
-            {taxpayers.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.display_name}
-              </option>
-            ))}
+            <optgroup label="People">
+              {taxpayers.map((x) => (
+                <option key={x.id} value={`t:${x.id}`}>
+                  {x.display_name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Entities">
+              {entities
+                .filter((x) => x.id !== entityId)
+                .map((x) => (
+                  <option key={x.id} value={`e:${x.id}`}>
+                    {x.legal_name}
+                  </option>
+                ))}
+            </optgroup>
           </Select>
         </Field>
         <Field
@@ -1132,10 +1242,40 @@ function ShareModal({
             onChange={(e) => setF({ ...f, profit_pct: e.target.value })}
           />
         </Field>
+        <label className="flex items-start gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={f.material_participation}
+            onChange={(e) =>
+              setF({ ...f, material_participation: e.target.checked })
+            }
+          />
+          <span>
+            Materially participates (otherwise passive, Sec. 469)
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={f.limited_partner}
+            onChange={(e) => setF({ ...f, limited_partner: e.target.checked })}
+          />
+          <span>
+            Limited partner (partnerships: no SE tax on the share, Sec.
+            1402(a)(13))
+          </span>
+        </label>
         {error && <Alert tone="bad">{error}</Alert>}
       </form>
     </Modal>
   );
+}
+
+function ownerBody(v: string): Record<string, string> {
+  const [kind, id = ""] = v.split(":");
+  return kind === "e" ? { owner_entity_id: id } : { owner_taxpayer_id: id };
 }
 
 export default function SetupPage() {

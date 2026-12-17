@@ -31,12 +31,20 @@ export type Entity = {
   books_source: string;
   ein_on_file: boolean;
   qbo_status: string;
+  state: string;
+  sstb: boolean;
+  ptet_elected: boolean;
+  diagram_x: number | null;
+  diagram_y: number | null;
 };
 export type Taxpayer = {
   id: string;
   display_name: string;
   type: string;
   filing_status: string;
+  state: string;
+  diagram_x: number | null;
+  diagram_y: number | null;
 };
 export type Plan = {
   id: string;
@@ -143,60 +151,92 @@ export type Grid = {
   totals: Record<string, string>;
   rates_verified: boolean;
 };
+export type K1 = {
+  owner_id: string;
+  owner_kind: string;
+  owner_name: string;
+  profit_pct: string;
+  ordinary_income: string;
+  guaranteed_payments: string;
+  se_earnings: string;
+  interest: string;
+  ordinary_dividends: string;
+  qualified_dividends: string;
+  st_capital_gain: string;
+  lt_capital_gain: string;
+  rental_income: string;
+  charitable: string;
+  rd_credit: string;
+};
 export type EntityResult = {
   entity_id: string;
   name: string;
   return_form: string;
+  state: string;
   book_income: string;
   meals_nondeductible: string;
   entertainment_nondeductible: string;
-  ordinary_business_income?: string;
-  guaranteed_payments?: string;
-  taxable_income?: string;
-  income_tax?: string;
-  k1s: {
-    owner_id: string;
-    owner_name: string;
-    profit_pct: string;
-    ordinary_income: string;
-    guaranteed_payments?: string;
-    se_earnings?: string;
-  }[];
+  guaranteed_payments: string;
+  ordinary_business_income: string;
+  separately_stated: Record<string, string>;
+  federal_tax: string;
+  state_tax: string;
+  state_tax_kind: string;
+  qbi_w2_wages: string;
+  rd_credit: string;
+  k1s: K1[];
   trace: TraceLine[];
   flags: string[];
 };
-export type TaxpayerResult = {
+export type StateReturn = {
+  state: string;
+  taxable_income: string;
+  state_tax: string;
+  local_tax: string;
+  ptet_credit: string;
+  total_tax: string;
+  balance_due: string;
+  trace: TraceLine[];
+  flags: string[];
+};
+export type Estimate = {
+  quarter: string;
+  due_date: string;
+  required: string;
+  cumulative_required: string;
+};
+/** Every Form 1040 line is a decimal string keyed by name (see the engine). */
+export type TaxpayerResult = Record<string, unknown> & {
   taxpayer_id: string;
   name: string;
   filing_status: string;
-  w2_wages: string;
-  k1_income: string;
-  guaranteed_payments?: string;
-  se_tax?: string;
-  se_tax_deduction?: string;
-  agi: string;
-  standard_deduction: string;
-  qbi_deduction: string;
-  taxable_income: string;
-  income_tax: string;
-  total_federal_tax: string;
+  state: string;
+  marginal_rate: string;
+  state_return: StateReturn | null;
+  estimates: Estimate[];
+  qbi_components: Record<string, string>[];
   trace: TraceLine[];
   flags: string[];
   checks: string[];
+};
+export type CalcResults = {
+  entities: EntityResult[];
+  taxpayers: TaxpayerResult[];
+  individual_federal_tax: string;
+  individual_state_tax: string;
+  corporate_federal_tax: string;
+  entity_state_tax: string;
+  projected_federal_tax: string;
+  projected_total_tax: string;
+  structure: { order: string[]; folded: string[]; warnings: string[] };
+  rates_verified: boolean;
 };
 export type CalcRun = {
   id: string;
   snapshot_hash: string;
   created_at: string;
   rates_verified: boolean;
-  results: {
-    entities: EntityResult[];
-    taxpayers: TaxpayerResult[];
-    projected_federal_tax: string;
-    individual_federal_tax?: string;
-    corporate_federal_tax?: string;
-    rates_verified: boolean;
-  };
+  results: CalcResults;
 };
 export type Deliverable = {
   id: string;
@@ -208,9 +248,43 @@ export type Deliverable = {
 };
 export type Ownership = {
   id: string;
-  owner_taxpayer_id: string;
+  owner_kind: "taxpayer" | "entity";
+  owner_id: string;
+  owner_taxpayer_id: string | null;
+  owner_entity_id: string | null;
   owned_entity_id: string;
   profit_pct: string;
+  material_participation: boolean;
+  limited_partner: boolean;
+};
+export type StructureIssue = { entity_id: string; level: "error" | "warning"; message: string };
+export type Structure = {
+  entities: Entity[];
+  taxpayers: Taxpayer[];
+  ownership: Ownership[];
+  issues: StructureIssue[];
+};
+export type InputDef = {
+  scope: "taxpayer" | "entity" | "owner";
+  key: string;
+  label: string;
+  kind: "money" | "flag" | "count" | "percent";
+  help: string;
+  forms: string[];
+  group: string;
+};
+export type InputValue = {
+  id: string;
+  scope: "taxpayer" | "entity" | "owner";
+  taxpayer_id: string | null;
+  entity_id: string | null;
+  key: string;
+  amount: string;
+  note: string;
+};
+export type PlanInputs = {
+  catalog: { taxpayer: InputDef[]; entity: InputDef[]; owner: InputDef[] };
+  values: InputValue[];
 };
 export type StepKey =
   | "setup"
