@@ -82,7 +82,15 @@ def _token_request(data: dict[str, str]) -> Tokens:
         )
     tid = _tid(r, "token")
     if r.status_code in (400, 401):
-        raise QboAuthError(f"token endpoint rejected the request ({r.status_code})", tid)
+        # Intuit's OAuth error code (invalid_client, invalid_grant) holds no secret.
+        try:
+            code = str(r.json().get("error", ""))[:40]
+        except ValueError:
+            code = ""
+        if not (s.intuit_client_id and s.intuit_client_secret):
+            code = "client_id_or_secret_not_set"
+        detail = f"{r.status_code} {code}".strip()
+        raise QboAuthError(f"token endpoint rejected the request ({detail})", tid)
     if r.status_code != 200:
         raise QboError(f"token endpoint returned {r.status_code}", tid)
     j = r.json()
