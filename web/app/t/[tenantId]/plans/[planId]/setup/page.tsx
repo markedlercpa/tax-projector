@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { usePlan } from "@/components/plan/PlanContext";
 import StepPage from "@/components/plan/StepPage";
 import { Alert, Badge, Button, Card, EmptyState, Field, GatedButton, Input, Modal, Select, cx } from "@/components/ui";
-import { del, get, post } from "@/lib/api";
-import { FILING_STATUS, MONTHS, QBO_STATUS, friendly, pct } from "@/lib/format";
+import { del, get, patch, post } from "@/lib/api";
+import { FILING_STATUS, MONTHS, QBO_STATUS, RETURN_FORMS, friendly, pct } from "@/lib/format";
 import type { Entity, Ownership, Taxpayer } from "@/lib/types";
 
 const QBO_RESULTS: Record<string, { ok: boolean; text: string }> = {
@@ -125,7 +125,7 @@ function Setup() {
         padded={entities.length === 0}
       >
         {entities.length === 0 ? (
-          <EmptyState icon={<Building2 className="h-7 w-7" />} title="No entities yet" description="Add the S corporation this plan covers." />
+          <EmptyState icon={<Building2 className="h-7 w-7" />} title="No entities yet" description="Add each S corporation, partnership or C corporation this plan covers." />
         ) : (
           <table className="table-base">
             <thead>
@@ -149,7 +149,30 @@ function Setup() {
                 return (
                   <tr key={e.id}>
                     <td className="font-medium">{e.legal_name}</td>
-                    <td>Form {e.return_form}</td>
+                    <td>
+                      {canSetup ? (
+                        <Select
+                          aria-label={`Return for ${e.legal_name}`}
+                          className="w-auto py-1 text-sm"
+                          value={e.return_form}
+                          disabled={busy === `rf-${e.id}`}
+                          onChange={(ev) => {
+                            const next = ev.target.value;
+                            if (confirm(`Change ${e.legal_name} to Form ${next}? Run the calculation again afterward.`)) {
+                              void run(`rf-${e.id}`, () => patch(`${base}/entities/${e.id}`, { return_form: next }), "Return updated.");
+                            }
+                          }}
+                        >
+                          {RETURN_FORMS.map((r) => (
+                            <option key={r.value} value={r.value}>
+                              Form {r.value}
+                            </option>
+                          ))}
+                        </Select>
+                      ) : (
+                        <>Form {e.return_form}</>
+                      )}
+                    </td>
                     <td>{MONTHS[e.fye_month - 1]}</td>
                     <td>
                       <Badge tone={se?.ownership_pct === "100" ? "good" : "warn"}>{pct(se?.ownership_pct ?? "0")}</Badge>
@@ -354,14 +377,14 @@ function ModalFooter({ form, saving, onClose, label }: { form: string; saving: b
 
 function EntityModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => Promise<void> }) {
   const { base } = usePlan();
-  const [f, setF] = useState({ legal_name: "", fye_month: "12" });
+  const [f, setF] = useState({ legal_name: "", fye_month: "12", return_form: "1120-S" });
   const { saving, error, save } = useSave(onSaved, onClose);
   return (
     <Modal
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title="Add entity"
-      description="Slice 1 supports S corporations (Form 1120-S) with books in QuickBooks."
+      description="S corporations, partnerships and C corporations with books in QuickBooks."
       footer={<ModalFooter form="f-entity" saving={saving} onClose={onClose} label="Add entity" />}
     >
       <form
@@ -370,20 +393,28 @@ function EntityModal({ open, onClose, onSaved }: { open: boolean; onClose: () =>
         onSubmit={(e) => {
           e.preventDefault();
           void save(async () => {
-            await post(`${base}/entities`, { legal_name: f.legal_name, fye_month: Number(f.fye_month) });
-            setF({ legal_name: "", fye_month: "12" });
+            await post(`${base}/entities`, {
+              legal_name: f.legal_name,
+              fye_month: Number(f.fye_month),
+              return_form: f.return_form,
+            });
+            setF({ legal_name: "", fye_month: "12", return_form: "1120-S" });
           }, "Entity added.");
         }}
       >
         <Field label="Legal name" htmlFor="en">
           <Input id="en" autoFocus required value={f.legal_name} onChange={(e) => setF({ ...f, legal_name: e.target.value })} />
         </Field>
+        <Field label="Return" htmlFor="rf">
+          <Select id="rf" value={f.return_form} onChange={(e) => setF({ ...f, return_form: e.target.value })}>
+            {RETURN_FORMS.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Return" htmlFor="rf">
-            <Select id="rf" disabled value="1120-S">
-              <option>1120-S</option>
-            </Select>
-          </Field>
           <Field label="Fiscal year end" htmlFor="fye">
             <Select id="fye" value={f.fye_month} onChange={(e) => setF({ ...f, fye_month: e.target.value })}>
               {MONTHS.map((m, i) => (

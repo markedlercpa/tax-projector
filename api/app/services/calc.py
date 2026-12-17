@@ -1,4 +1,5 @@
-"""Run the engine for a plan: every 1120-S entity, then every taxpayer's 1040 with K-1 flow."""
+"""Run the engine for a plan: every entity return (1120-S, 1065, 1120), then every taxpayer's
+1040 with K-1 flow. Corporate tax adds to the plan total; nothing flows from a 1120 to a 1040."""
 
 import hashlib
 import json
@@ -14,13 +15,17 @@ from app.services.projections import build_grid
 from app.services.rates import load_rate_table
 from ez_engine import (
     Form1040Input,
+    Form1065Input,
+    Form1120Input,
     Form1120SInput,
+    K1Income,
     OwnerShare,
     PLLine,
     compute_1040,
+    compute_1065,
+    compute_1120,
     compute_1120s,
 )
-from ez_engine.individual import K1Income
 from ez_engine.money import ZERO
 
 
@@ -90,45 +95,35 @@ def compute(db: Session, snapshot: dict[str, Any]) -> dict[str, Any]:
     names = {t["id"]: t["name"] for t in snapshot["taxpayers"]}
     entity_results = []
     k1s_by_owner: dict[str, list[K1Income]] = {}
+    corporate_tax = ZERO
     for e in snapshot["entities"]:
-        if e["return_form"] != "1120-S":
-            continue
-        res = compute_1120s(
-            Form1120SInput(
-                entity_id=e["id"],
-                entity_name=e["name"],
-                tax_year=year,
-                lines=tuple(
-                    PLLine(
-                        ln["code"],
-                        ln["name"],
-                        ln["pl_section"],
-                        ln["m1_rule"],
-                        Decimal(ln["fy_projection"]),
-                    )
-                    for ln in e["lines"]
-                ),
-                owners=tuple(
-                    OwnerShare(
-                        o["taxpayer_id"], names.get(o["taxpayer_id"], ""), Decimal(o["profit_pct"])
-                    )
-                    for o in e["owners"]
-                ),
-            ),
-            rates,
+        lines = tuple(
+            PLLine(
+                ln["code"],
+                ln["name"],
+                ln["pl_section"],
+                ln["m1_rule"],
+                Decimal(ln["fy_projection"]),
+            )
+            for ln in e["lines"]
         )
-        flags = list(res.flags)
-        if e["batch_id"] is None:
-            flags.insert(0, "No committed books batch: projection is empty.")
-        entity_results.append(
-            {
-                "entity_id": e["id"],
-                "name": e["name"],
-                "return_form": e["return_form"],
-                "book_income": str(res.book_income),
-                "meals_nondeductible": str(res.meals_nondeductible),
-                "entertainment_nondeductible": str(res.entertainment_nondeductible),
-                "ordinary_business_income": str(res.ordinary_business_income),
+        owners = tuple(
+            OwnerShare(o["taxpayer_id"], names.get(o["taxpayer_id"], ""), Decimal(o["profit_pct"]))
+            for o in e["owners"]
+        )
+        base: dict[str, Any] = {
+            "entity_id": e["id"],
+            "name": e["name"],
+            "return_form": e["return_form"],
+        }
+        form = e["return_form"]
+        if form == "1120-S":
+            s_res = compute_1120s(Form1120SInput(e["id"], e["name"], year, lines, owners), rates)
+            out = base | {
+                "book_income": str(s_res.book_income),
+                "meals_nondeductible": str(s_res.meals_nondeductible),
+                "entertainment_nondeductible": str(s_res.entertainment_nondeductible),
+                "ordinary_business_income": str(s_res.ordinary_business_income),
                 "k1s": [
                     {
                         "owner_id": k.owner_id,
@@ -136,16 +131,65 @@ def compute(db: Session, snapshot: dict[str, Any]) -> dict[str, Any]:
                         "profit_pct": str(k.profit_pct),
                         "ordinary_income": str(k.ordinary_income),
                     }
-                    for k in res.k1s
+                    for k in s_res.k1s
                 ],
-                "trace": [t.as_dict() for t in res.trace],
-                "flags": flags,
+                "trace": [t.as_dict() for t in s_res.trace],
+                "flags": list(s_res.flags),
             }
-        )
-        for k in res.k1s:
-            k1s_by_owner.setdefault(k.owner_id, []).append(
-                K1Income(e["id"], e["name"], k.ordinary_income)
-            )
+            for k in s_res.k1s:
+                k1s_by_owner.setdefault(k.owner_id, []).append(
+                    K1Income(e["id"], e["name"], k.ordinary_income)
+                )
+        elif form == "1065":
+            p_res = compute_1065(Form1065Input(e["id"], e["name"], year, lines, owners), rates)
+            out = base | {
+                "book_income": str(p_res.book_income),
+                "meals_nondeductible": str(p_res.meals_nondeductible),
+                "entertainment_nondeductible": str(p_res.entertainment_nondeductible),
+                "guaranteed_payments": str(p_res.guaranteed_payments),
+                "ordinary_business_income": str(p_res.ordinary_business_income),
+                "k1s": [
+                    {
+                        "owner_id": k.owner_id,
+                        "owner_name": k.owner_name,
+                        "profit_pct": str(k.profit_pct),
+                        "ordinary_income": str(k.ordinary_income),
+                        "guaranteed_payments": str(k.guaranteed_payments),
+                        "se_earnings": str(k.se_earnings),
+                    }
+                    for k in p_res.k1s
+                ],
+                "trace": [t.as_dict() for t in p_res.trace],
+                "flags": list(p_res.flags),
+            }
+            for pk in p_res.k1s:
+                k1s_by_owner.setdefault(pk.owner_id, []).append(
+                    K1Income(
+                        e["id"],
+                        e["name"],
+                        pk.ordinary_income,
+                        pk.guaranteed_payments,
+                        pk.se_earnings,
+                    )
+                )
+        elif form == "1120":
+            c_res = compute_1120(Form1120Input(e["id"], e["name"], year, lines), rates)
+            corporate_tax += c_res.income_tax
+            out = base | {
+                "book_income": str(c_res.book_income),
+                "meals_nondeductible": str(c_res.meals_nondeductible),
+                "entertainment_nondeductible": str(c_res.entertainment_nondeductible),
+                "taxable_income": str(c_res.taxable_income),
+                "income_tax": str(c_res.income_tax),
+                "k1s": [],
+                "trace": [t.as_dict() for t in c_res.trace],
+                "flags": list(c_res.flags),
+            }
+        else:
+            raise ValueError(f"unsupported return form {form}")
+        if e["batch_id"] is None:
+            out["flags"] = ["No committed books batch: projection is empty.", *out["flags"]]
+        entity_results.append(out)
 
     taxpayer_results = []
     for t in snapshot["taxpayers"]:
@@ -169,6 +213,9 @@ def compute(db: Session, snapshot: dict[str, Any]) -> dict[str, Any]:
                 "k1_income": str(
                     sum((k.ordinary_income for k in k1s_by_owner.get(t["id"], [])), ZERO)
                 ),
+                "guaranteed_payments": str(r.guaranteed_payments),
+                "se_tax": str(r.se_tax),
+                "se_tax_deduction": str(r.se_tax_deduction),
                 "agi": str(r.agi),
                 "standard_deduction": str(r.standard_deduction),
                 "qbi_deduction": str(r.qbi_deduction),
@@ -180,11 +227,13 @@ def compute(db: Session, snapshot: dict[str, Any]) -> dict[str, Any]:
                 "checks": r.checks,
             }
         )
-    total = sum((Decimal(t["total_federal_tax"]) for t in taxpayer_results), ZERO)
+    individual = sum((Decimal(t["total_federal_tax"]) for t in taxpayer_results), ZERO)
     return {
         "entities": entity_results,
         "taxpayers": taxpayer_results,
-        "projected_federal_tax": str(total),
+        "individual_federal_tax": str(individual),
+        "corporate_federal_tax": str(corporate_tax),
+        "projected_federal_tax": str(individual + corporate_tax),
         "rates_verified": rates.verified,
     }
 

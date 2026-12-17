@@ -65,7 +65,7 @@ export default function ResultsPage() {
         <EmptyState
           icon={<Play className="h-8 w-8" />}
           title="No calculation yet"
-          description="Runs the S corporation return, allocates K-1s to owners and computes each owner's 1040."
+          description="Runs each entity return, allocates K-1s to owners and computes each owner's 1040. C corporation tax adds to the total."
           action={runButton}
         />
       )}
@@ -84,16 +84,25 @@ export default function ResultsPage() {
           <p className="text-xs text-slate-500">Last run {dateTime(run.created_at)}</p>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat label="Projected federal tax" value={usd(res.projected_federal_tax)} emphasis hint="All owners, Form 1040" />
+            <Stat
+              label="Projected federal tax"
+              value={usd(res.projected_federal_tax)}
+              emphasis
+              hint={nonZero(res.corporate_federal_tax) ? "Owners' 1040s plus corporate tax" : "All owners, Form 1040"}
+            />
             {res.taxpayers.slice(0, 1).map((t) => (
               <Stat key="ti" label="Taxable income" value={usd(t.taxable_income)} hint={t.name} />
             ))}
             {res.taxpayers.slice(0, 1).map((t) => (
               <Stat key="agi" label="Adjusted gross income" value={usd(t.agi)} hint={t.name} />
             ))}
-            {res.entities.slice(0, 1).map((e) => (
-              <Stat key="obi" label="Ordinary business income" value={usd(e.ordinary_business_income)} hint={e.name} />
-            ))}
+            {res.entities.slice(0, 1).map((e) =>
+              e.return_form === "1120" ? (
+                <Stat key="ctax" label="Corporate income tax" value={usd(e.income_tax)} hint={e.name} />
+              ) : (
+                <Stat key="obi" label="Ordinary business income" value={usd(e.ordinary_business_income)} hint={e.name} />
+              ),
+            )}
           </div>
 
           {res.entities.map((e) => {
@@ -101,9 +110,22 @@ export default function ResultsPage() {
               { label: "Book net income", value: e.book_income },
               { label: "Meals not deductible, Sec. 274(n)", value: e.meals_nondeductible, indent: true },
               { label: "Entertainment not deductible, Sec. 274(a)", value: e.entertainment_nondeductible, indent: true },
-              { label: "Ordinary business income", value: e.ordinary_business_income, strong: true },
-              ...e.k1s.map((k) => ({ label: `K-1 to ${k.owner_name} (${pct(k.profit_pct)})`, value: k.ordinary_income, indent: true })),
             ];
+            if (e.return_form === "1120") {
+              lines.push(
+                { label: "Taxable income", value: e.taxable_income ?? "0", strong: true },
+                { label: "Corporate income tax, Sec. 11(b)", value: e.income_tax ?? "0", strong: true },
+              );
+            } else {
+              if (e.return_form === "1065")
+                lines.push({ label: "Guaranteed payments, Sec. 707(c) (deducted above)", value: e.guaranteed_payments ?? "0", indent: true });
+              lines.push({ label: "Ordinary business income", value: e.ordinary_business_income ?? "0", strong: true });
+              for (const k of e.k1s) {
+                lines.push({ label: `K-1 to ${k.owner_name} (${pct(k.profit_pct)})`, value: k.ordinary_income, indent: true });
+                if (e.return_form === "1065" && nonZero(k.guaranteed_payments))
+                  lines.push({ label: `Guaranteed payments to ${k.owner_name}`, value: k.guaranteed_payments ?? "0", indent: true });
+              }
+            }
             return (
               <ResultCard
                 key={e.entity_id}
@@ -119,11 +141,16 @@ export default function ResultsPage() {
             const lines: Lines = [
               { label: "W-2 wages", value: t.w2_wages },
               { label: "K-1 ordinary income", value: t.k1_income },
+              ...(nonZero(t.guaranteed_payments) ? [{ label: "Guaranteed payments", value: t.guaranteed_payments ?? "0" }] : []),
+              ...(nonZero(t.se_tax_deduction)
+                ? [{ label: "Deductible part of SE tax, Sec. 164(f)", value: `-${t.se_tax_deduction}`, indent: true }]
+                : []),
               { label: "Adjusted gross income", value: t.agi, strong: true },
               { label: "Standard deduction", value: t.standard_deduction, indent: true },
               { label: "QBI deduction (simplified)", value: t.qbi_deduction, indent: true },
               { label: "Taxable income", value: t.taxable_income, strong: true },
               { label: "Income tax", value: t.income_tax },
+              ...(nonZero(t.se_tax) ? [{ label: "Self-employment tax, Schedule SE", value: t.se_tax ?? "0" }] : []),
               { label: "Total federal tax", value: t.total_federal_tax, strong: true },
             ];
             return (
@@ -203,4 +230,8 @@ function ResultCard({
       )}
     </Card>
   );
+}
+
+function nonZero(v: string | undefined | null): boolean {
+  return v != null && Number(v) !== 0;
 }

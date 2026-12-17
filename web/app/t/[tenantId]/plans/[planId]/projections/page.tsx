@@ -445,7 +445,7 @@ function OwnerWages({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="space-y-5">
-      <Card title="Projected W-2 wages" description="Full-year wages each owner receives from the S corporation. Flows to the 1040." padded={false}>
+      <Card title="Projected W-2 wages" description="Full-year W-2 wages each owner receives from an S or C corporation. Flows to the 1040. Partners get guaranteed payments, not wages." padded={false}>
         <table className="table-base">
           <thead>
             <tr>

@@ -20,3 +20,10 @@ tax_year,jurisdiction,rate_key,filing_status,seq,threshold,rate,amount,authority
 2026,federal,qbi_threshold,single,1,,,201750,"Sec. 199A(e)(2); Rev. Proc. 2025-32",false
 2026,federal,meals_disallowed_pct,,1,,0.50,,"Sec. 274(n)(1)",false
 2026,federal,entertainment_disallowed_pct,,1,,1.00,,"Sec. 274(a)(1)(A)",false
+2026,federal,corp_rate,,1,,0.21,,"Sec. 11(b)",false
+2026,federal,se_net_earnings_factor,,1,,0.9235,,"Sec. 1402(a)(12)",false
+2026,federal,se_ss_rate,,1,,0.124,,"Sec. 1401(a)",false
+2026,federal,se_medicare_rate,,1,,0.029,,"Sec. 1401(b)(1)",false
+2026,federal,ss_wage_base,,1,,,184500,"Sec. 1402(b)(1); Social Security Act Sec. 230; SSA 2026 contribution and benefit base",false
+2026,federal,se_minimum_net_earnings,,1,,,400,"Sec. 1402(b)(2)",false
+2026,federal,se_tax_deduction_pct,,1,,0.50,,"Sec. 164(f)(1)",false

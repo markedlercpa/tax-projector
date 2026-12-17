@@ -50,10 +50,14 @@
   <p>Projected federal tax</p>
   <p class="big">${{ results.projected_federal_tax | money }}</p>
   <table>
-    <tr><th>Taxpayer</th><th class="num">Taxable income</th><th class="num">Federal tax</th></tr>
+    <tr><th>Return</th><th class="num">Taxable income</th><th class="num">Federal tax</th></tr>
     {% for t in results.taxpayers %}
     <tr><td>{{ t.name }}</td><td class="num">{{ t.taxable_income | money }}</td>
         <td class="num">{{ t.total_federal_tax | money }}</td></tr>
+    {% endfor %}
+    {% for e in results.entities if e.return_form == "1120" %}
+    <tr><td>{{ e.name }} (Form 1120)</td><td class="num">{{ e.taxable_income | money }}</td>
+        <td class="num">{{ e.income_tax | money }}</td></tr>
     {% endfor %}
     <tr class="total"><td>Total</td><td></td>
         <td class="num">{{ results.projected_federal_tax | money }}</td></tr>
@@ -72,15 +76,27 @@
     <tr><td>Book net income (projected)</td><td class="num">{{ e.book_income | money }}</td></tr>
     <tr><td>Meals not deductible, Sec. 274(n)</td><td class="num">{{ e.meals_nondeductible | money }}</td></tr>
     <tr><td>Entertainment not deductible, Sec. 274(a)</td><td class="num">{{ e.entertainment_nondeductible | money }}</td></tr>
+    {% if e.return_form == "1120" %}
+    <tr class="total"><td>Taxable income</td><td class="num">{{ e.taxable_income | money }}</td></tr>
+    <tr class="total"><td>Corporate income tax, Sec. 11(b)</td><td class="num">{{ e.income_tax | money }}</td></tr>
+    {% else %}
+    {% if e.return_form == "1065" %}
+    <tr><td>Guaranteed payments, Sec. 707(c) (deducted above)</td><td class="num">{{ e.guaranteed_payments | money }}</td></tr>
+    {% endif %}
     <tr class="total"><td>Ordinary business income</td><td class="num">{{ e.ordinary_business_income | money }}</td></tr>
+    {% endif %}
   </table>
+  {% if e.k1s %}
   <table>
-    <tr><th>K-1 owner</th><th class="num">Share</th><th class="num">Ordinary income</th></tr>
+    <tr><th>K-1 owner</th><th class="num">Share</th><th class="num">Ordinary income</th>
+      {% if e.return_form == "1065" %}<th class="num">Guaranteed payments</th>{% endif %}</tr>
     {% for k in e.k1s %}
     <tr><td>{{ k.owner_name }}</td><td class="num">{{ k.profit_pct }}%</td>
-        <td class="num">{{ k.ordinary_income | money }}</td></tr>
+        <td class="num">{{ k.ordinary_income | money }}</td>
+        {% if e.return_form == "1065" %}<td class="num">{{ k.guaranteed_payments | money }}</td>{% endif %}</tr>
     {% endfor %}
   </table>
+  {% endif %}
   {% if e.flags %}<ul class="flags">{% for f in e.flags %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
   {% endfor %}
 </div></div>
@@ -92,10 +108,20 @@
   <table>
     <tr><td>W-2 wages</td><td class="num">{{ t.w2_wages | money }}</td></tr>
     <tr><td>K-1 ordinary income</td><td class="num">{{ t.k1_income | money }}</td></tr>
+    {% if t.guaranteed_payments and t.guaranteed_payments != "0.00" %}
+    <tr><td>Guaranteed payments</td><td class="num">{{ t.guaranteed_payments | money }}</td></tr>
+    {% endif %}
+    {% if t.se_tax_deduction and t.se_tax_deduction != "0.00" %}
+    <tr><td>Deductible part of SE tax, Sec. 164(f)</td><td class="num">({{ t.se_tax_deduction | money }})</td></tr>
+    {% endif %}
     <tr><td>Adjusted gross income</td><td class="num">{{ t.agi | money }}</td></tr>
     <tr><td>Standard deduction</td><td class="num">({{ t.standard_deduction | money }})</td></tr>
     <tr><td>QBI deduction (simplified), Sec. 199A</td><td class="num">({{ t.qbi_deduction | money }})</td></tr>
     <tr><td>Taxable income</td><td class="num">{{ t.taxable_income | money }}</td></tr>
+    <tr><td>Income tax</td><td class="num">{{ t.income_tax | money }}</td></tr>
+    {% if t.se_tax and t.se_tax != "0.00" %}
+    <tr><td>Self-employment tax, Schedule SE</td><td class="num">{{ t.se_tax | money }}</td></tr>
+    {% endif %}
     <tr class="total"><td>Total federal tax</td><td class="num">{{ t.total_federal_tax | money }}</td></tr>
   </table>
   {% if t.flags %}<ul class="flags">{% for f in t.flags %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}

@@ -59,3 +59,9 @@ export function friendly(err: unknown): string {
   const msg = e.message ?? "Something went wrong.";
   return /[.!?]$/.test(msg) ? msg : `${msg}.`;
 }
+
+export const RETURN_FORMS: { value: string; label: string; short: string }[] = [
+  { value: "1120-S", label: "Form 1120-S (S corporation)", short: "S corp" },
+  { value: "1065", label: "Form 1065 (partnership or multi-member LLC)", short: "Partnership" },
+  { value: "1120", label: "Form 1120 (C corporation)", short: "C corp" },
+];

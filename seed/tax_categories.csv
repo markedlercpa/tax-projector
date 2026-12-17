@@ -4,6 +4,7 @@ INC_RETURNS,Returns and allowances,expense,none,20
 COGS,Cost of goods sold,cogs,none,30
 INC_OTHER,Other income,other_income,none,40
 EXP_OFFICER_COMP,Compensation of officers,expense,none,100
+EXP_GUARANTEED_PAYMENTS,Guaranteed payments to partners,expense,guaranteed_payment,105
 EXP_SALARIES,Salaries and wages,expense,none,110
 EXP_REPAIRS,Repairs and maintenance,expense,none,120
 EXP_BAD_DEBTS,Bad debts,expense,none,130

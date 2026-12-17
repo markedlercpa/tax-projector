@@ -41,5 +41,16 @@ def rates() -> RateTable:
             _row("qbi_threshold", "mfj", amount="400000"),
             _row("meals_disallowed_pct", rate="0.50"),
             _row("entertainment_disallowed_pct", rate="1.00"),
+            _row("corp_rate", rate="0.25"),
+            _row("se_net_earnings_factor", rate="0.90"),
+            _row("se_ss_rate", rate="0.10"),
+            _row("se_medicare_rate", rate="0.02"),
+            _row("ss_wage_base", amount="100000"),
+            _row("se_minimum_net_earnings", amount="400"),
+            _row("se_tax_deduction_pct", rate="0.50"),
+            _row("standard_deduction", "single", amount="15000"),
+            _row("qbi_threshold", "single", amount="200000"),
+            _row("ordinary_bracket", "single", 1, "0", "0.10"),
+            _row("ordinary_bracket", "single", 2, "10000", "0.20"),
         ]
     )

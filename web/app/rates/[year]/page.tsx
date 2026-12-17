@@ -30,6 +30,13 @@ const KEY_LABEL: Record<string, string> = {
   qbi_rate: "QBI deduction rate (Sec. 199A)",
   meals_disallowed_pct: "Meals disallowed share (Sec. 274(n))",
   entertainment_disallowed_pct: "Entertainment disallowed share (Sec. 274(a))",
+  corp_rate: "Corporate income tax rate (Sec. 11(b))",
+  se_net_earnings_factor: "Net earnings from self-employment factor (Sec. 1402(a)(12))",
+  se_ss_rate: "Self-employment Social Security rate (Sec. 1401(a))",
+  se_medicare_rate: "Self-employment Medicare rate (Sec. 1401(b)(1))",
+  ss_wage_base: "Social Security wage base (Sec. 1402(b)(1))",
+  se_minimum_net_earnings: "Minimum net earnings for SE tax (Sec. 1402(b)(2))",
+  se_tax_deduction_pct: "Deductible share of SE tax (Sec. 164(f))",
 };
 const FS_LABEL: Record<string, string> = { mfj: "Married filing jointly", single: "Single", all: "All" };
 

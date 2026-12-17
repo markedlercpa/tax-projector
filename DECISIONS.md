@@ -123,3 +123,32 @@ picks the simplest option that keeps the rules in CLAUDE.md.
 40. **Rate table page:** `/rates/{year}` lists every seeded value with its authority. A Partner
     marks the table verified after a confirmation checkbox; the API records it in the audit
     log. The plan header's rates badge links there.
+
+## Partnerships and C corporations (12/17/26, at Mark's request; KICKOFF had them out of scope)
+
+41. **Return types:** an entity is Form 1120-S, 1065 or 1120, chosen when it is added and
+    changeable on Setup (`PATCH /entities/{id}`, audited as `entity.update`). Migration 0002
+    widens the database checks.
+42. **Shared book-to-tax step:** every entity return starts from projected book income plus
+    the M-1 meals (Sec. 274(n)) and entertainment (Sec. 274(a)) items.
+43. **Form 1065:** ordinary business income per Sec. 702(a)(8) and 703(a). A new category,
+    "Guaranteed payments to partners", is deducted in book income and reported per Sec.
+    707(c). With no per-partner payment data yet, guaranteed payments are allocated by profit
+    share (flagged).
+44. **Partner self-employment:** every partner is treated as subject to SE tax on ordinary
+    income plus guaranteed payments (K-1 box 14 code A). The limited partner exception of
+    Sec. 1402(a)(13) is not applied (flagged). A per-partner status field comes later.
+45. **Schedule SE on the 1040:** net earnings = SE earnings x 92.35% (Sec. 1402(a)(12)),
+    nothing under $400 (Sec. 1402(b)(2)), 12.4% up to the wage base and 2.9% Medicare
+    (Sec. 1401). Half is deducted for AGI (Sec. 164(f)). QBI excludes guaranteed payments
+    (Sec. 199A(c)(4)(B)) and is reduced by the SE deduction attributable to the business
+    (Reg. 1.199A-3(b)(1)(vi)). For single filers the wage base is reduced by W-2 wages; for
+    joint filers it is not, because wages and SE income are not tracked per spouse (flagged).
+    Additional Medicare (Sec. 1401(b)(2)) is still excluded.
+46. **Form 1120:** taxable income = book income + M-1 items, floored at zero (NOL under Sec.
+    172 flagged, not carried); tax at the Sec. 11(b) rate. Nothing flows to the 1040;
+    dividends are not modeled (flagged). Corporate tax adds to the plan's projected federal
+    tax, shown separately as `corporate_federal_tax`.
+47. **New rate rows** (corporate rate, SE rates, net earnings factor, $400 minimum, 2026 wage
+    base of $184,500, deductible share) are seeded unverified with authorities. Adding them
+    makes the 2026 table unverified again until a Partner re-verifies it on `/rates/2026`.

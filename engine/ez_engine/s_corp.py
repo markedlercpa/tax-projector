@@ -5,28 +5,12 @@
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from ez_engine.money import ZERO, cents
+from ez_engine.book_to_tax import OwnerShare, PLLine, book_to_tax, ownership_flag
+from ez_engine.money import cents
 from ez_engine.rates import RateTable
 from ez_engine.trace import TraceLine
 
-INCOME_SECTIONS = ("income", "other_income")
-DEDUCTION_SECTIONS = ("cogs", "expense", "other_expense")
-
-
-@dataclass(frozen=True)
-class PLLine:
-    category_code: str
-    category_name: str
-    pl_section: str  # income, cogs, expense, other_income, other_expense
-    m1_rule: str  # none, meals, entertainment
-    fy_projection: Decimal
-
-
-@dataclass(frozen=True)
-class OwnerShare:
-    owner_id: str
-    owner_name: str
-    profit_pct: Decimal  # 100 = 100%
+__all__ = ["K1", "Form1120SInput", "Form1120SResult", "OwnerShare", "PLLine", "compute_1120s"]
 
 
 @dataclass(frozen=True)
@@ -60,48 +44,12 @@ class Form1120SResult:
 
 def compute_1120s(inp: Form1120SInput, rates: RateTable) -> Form1120SResult:
     flags: list[str] = []
-    income = sum((ln.fy_projection for ln in inp.lines if ln.pl_section in INCOME_SECTIONS), ZERO)
-    deductions = sum(
-        (ln.fy_projection for ln in inp.lines if ln.pl_section in DEDUCTION_SECTIONS), ZERO
-    )
-    book_income = cents(income - deductions)
-    trace = [
-        TraceLine(
-            key="1120s.book_income",
-            label="Book net income (projected)",
-            value=book_income,
-            rule="Sum of projected income categories - sum of projected COGS and expense",
-            authority="Form 1120-S Schedule M-1 line 1",
-            inputs={"income": str(income), "cogs_and_expense": str(deductions)},
-        )
-    ]
-
-    meals_total = sum((ln.fy_projection for ln in inp.lines if ln.m1_rule == "meals"), ZERO)
-    meals_pct, meals_auth = rates.rate(inp.tax_year, "meals_disallowed_pct")
-    meals_nd = cents(max(meals_total, ZERO) * meals_pct)
-    trace.append(
-        TraceLine(
-            key="1120s.m1_meals",
-            label="M-1: meals not deductible",
-            value=meals_nd,
-            rule="Projected meals x disallowed percentage",
-            authority=meals_auth,
-            inputs={"meals_projected": str(meals_total), "disallowed_pct": str(meals_pct)},
-        )
-    )
-
-    ent_total = sum((ln.fy_projection for ln in inp.lines if ln.m1_rule == "entertainment"), ZERO)
-    ent_pct, ent_auth = rates.rate(inp.tax_year, "entertainment_disallowed_pct")
-    ent_nd = cents(max(ent_total, ZERO) * ent_pct)
-    trace.append(
-        TraceLine(
-            key="1120s.m1_entertainment",
-            label="M-1: entertainment not deductible",
-            value=ent_nd,
-            rule="Projected entertainment x disallowed percentage",
-            authority=ent_auth,
-            inputs={"entertainment_projected": str(ent_total), "disallowed_pct": str(ent_pct)},
-        )
+    btt = book_to_tax("1120s", "Form 1120-S", inp.lines, inp.tax_year, rates)
+    trace = list(btt.trace)
+    book_income, meals_nd, ent_nd = (
+        btt.book_income,
+        btt.meals_nondeductible,
+        btt.entertainment_nondeductible,
     )
 
     obi = cents(book_income + meals_nd + ent_nd)
@@ -124,12 +72,10 @@ def compute_1120s(inp: Form1120SInput, rates: RateTable) -> Form1120SResult:
         "(Sec. 1366(a)(1)(A)) are not split out yet."
     )
 
-    total_pct = sum((o.profit_pct for o in inp.owners), ZERO)
     k1s: list[K1] = []
-    if not inp.owners:
-        flags.append("No owner on file: K-1 not issued.")
-    elif total_pct != Decimal("100"):
-        flags.append(f"Ownership totals {total_pct}%, not 100%. K-1 not issued.")
+    blocked = ownership_flag(inp.owners)
+    if blocked:
+        flags.append(blocked)
     else:
         for o in inp.owners:
             amt = cents(obi * o.profit_pct / Decimal("100"))

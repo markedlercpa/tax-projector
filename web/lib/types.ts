@@ -113,8 +113,18 @@ export type EntityResult = {
   book_income: string;
   meals_nondeductible: string;
   entertainment_nondeductible: string;
-  ordinary_business_income: string;
-  k1s: { owner_id: string; owner_name: string; profit_pct: string; ordinary_income: string }[];
+  ordinary_business_income?: string;
+  guaranteed_payments?: string;
+  taxable_income?: string;
+  income_tax?: string;
+  k1s: {
+    owner_id: string;
+    owner_name: string;
+    profit_pct: string;
+    ordinary_income: string;
+    guaranteed_payments?: string;
+    se_earnings?: string;
+  }[];
   trace: TraceLine[];
   flags: string[];
 };
@@ -124,6 +134,9 @@ export type TaxpayerResult = {
   filing_status: string;
   w2_wages: string;
   k1_income: string;
+  guaranteed_payments?: string;
+  se_tax?: string;
+  se_tax_deduction?: string;
   agi: string;
   standard_deduction: string;
   qbi_deduction: string;
@@ -143,6 +156,8 @@ export type CalcRun = {
     entities: EntityResult[];
     taxpayers: TaxpayerResult[];
     projected_federal_tax: string;
+    individual_federal_tax?: string;
+    corporate_federal_tax?: string;
     rates_verified: boolean;
   };
 };

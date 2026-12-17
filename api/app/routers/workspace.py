@@ -14,6 +14,7 @@ from app.routers.common import get_or_404, parse_id
 from app.routers.firm import tenant_out
 from app.schemas import (
     EntityCreate,
+    EntityUpdate,
     MemberCreate,
     OwnershipCreate,
     PlanCreate,
@@ -140,6 +141,19 @@ def add_entity(body: EntityCreate, ctx: TenantContext = Depends(tenant_context))
     ctx.db.add(e)
     ctx.db.flush()
     ctx.audit("entity.create", "entity", e.id, after=entity_out(e))
+    return entity_out(e)
+
+
+@router.patch("/entities/{entity_id}")
+def update_entity(
+    entity_id: str, body: EntityUpdate, ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    ctx.require(Action.CREATE_WORKSPACE)
+    e = get_or_404(ctx, Entity, entity_id)
+    before = entity_out(e)
+    e.return_form = body.return_form
+    ctx.db.flush()
+    ctx.audit("entity.update", "entity", e.id, before=before, after=entity_out(e))
     return entity_out(e)
 
 

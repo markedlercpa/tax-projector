@@ -7,7 +7,7 @@ export const STEP_HELP: Record<StepKey, string> = {
   books: "Pull trial balances and check they balance",
   mapping: "Map accounts to tax categories and commit",
   projections: "Project the full year and add overrides",
-  results: "Run the S corp to 1040 calculation",
+  results: "Run the entity returns and the 1040s",
   deliverable: "Generate and download the Draft PDF",
 };
 
