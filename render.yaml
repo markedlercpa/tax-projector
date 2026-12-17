@@ -58,7 +58,7 @@ services:
       - key: INTUIT_CLIENT_SECRET
         sync: false
       - key: INTUIT_ENV
-        value: sandbox
+        value: production
       - key: INTUIT_REDIRECT_URI
         sync: false
       - key: TOKEN_ENC_KEY
@@ -95,7 +95,7 @@ services:
       - key: INTUIT_CLIENT_SECRET
         sync: false
       - key: INTUIT_ENV
-        value: sandbox
+        value: production
       - key: TOKEN_ENC_KEY
         fromService:
           type: web

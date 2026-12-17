@@ -89,3 +89,6 @@ picks the simplest option that keeps the rules in CLAUDE.md.
     repo. Templates fall back to system sans and neutral colors, marked TODO.
 29. **File name** of the PDF download follows SPEC: "[Client] [Year] Tax Plan [YYYY-MM-DD].pdf".
     The Draft status shows as a watermark on every page, not in the file name.
+30. **Production QuickBooks (12/17/26):** the app runs against the production Intuit app
+    "EZ Tax Planning" (private app) with `INTUIT_ENV=production` and live client QBO data.
+    Live data stays in the production database only; repo seeds and tests remain synthetic.
