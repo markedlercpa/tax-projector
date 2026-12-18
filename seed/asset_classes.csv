@@ -1,0 +1,12 @@
+key,label,recovery_years,method,convention,property_type,bonus_eligible,sec179_eligible,sort_order,authority,verified
+mach_3,"3-year property (tractor units, special tools)",3,200DB,HY,personal,true,true,10,"Sec. 168(c), (e)(3)(A); Rev. Proc. 87-56",false
+comp_5,"5-year property (computers, office machines, autos, light trucks)",5,200DB,HY,personal,true,true,20,"Sec. 168(c), (e)(3)(B); Rev. Proc. 87-56 asset classes 00.12, 00.22, 00.241",false
+furn_7,"7-year property (furniture, fixtures, most machinery and equipment)",7,200DB,HY,personal,true,true,30,"Sec. 168(c), (e)(1); Rev. Proc. 87-56 asset class 00.11",false
+prop_10,"10-year property (vessels, single-purpose agricultural structures)",10,200DB,HY,personal,true,true,40,"Sec. 168(c), (e)(3)(C); Rev. Proc. 87-56",false
+land_imp_15,"15-year land improvements (paving, fences, landscaping)",15,150DB,HY,personal,true,false,50,"Sec. 168(b)(2)(A), (c); Rev. Proc. 87-56 asset class 00.3",false
+qip_15,Qualified improvement property (interior of nonresidential building),15,SL,HY,personal,true,true,60,"Sec. 168(b)(3)(G), (e)(3)(E)(vii), (e)(6); Sec. 179(f)(1)",false
+prop_20,"20-year property (farm buildings, municipal sewers)",20,150DB,HY,personal,true,false,70,"Sec. 168(b)(2)(A), (c), (e)(3)(F); Rev. Proc. 87-56",false
+res_27_5,Residential rental property,27.5,SL,MM,real,false,false,80,"Sec. 168(b)(3)(B), (c), (d)(2), (e)(2)(A)",false
+nonres_39,Nonresidential real property,39,SL,MM,real,false,false,90,"Sec. 168(b)(3)(A), (c), (d)(2), (e)(2)(B)",false
+intang_197,"Section 197 intangibles (purchased goodwill, covenants, customer lists)",15,AMORT,AM,intangible,false,false,100,"Sec. 197(a), (d), (f)(7)",false
+land,Land (not depreciable),0,NONE,NONE,land,false,false,110,Reg. 1.167(a)-2,false

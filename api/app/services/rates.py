@@ -7,8 +7,13 @@ from app.models import TaxRate
 from ez_engine import RateRow, RateTable
 
 
-def load_rate_table(db: Session, tax_year: int) -> RateTable:
-    rows = db.scalars(select(TaxRate).where(TaxRate.tax_year == tax_year)).all()
+def load_rate_table(db: Session, tax_year: int, all_years: bool = False) -> RateTable:
+    """Rows for one tax year, or every year on file (fixed assets placed in service in earlier
+    years and the multi-year projector need the other years)."""
+    q = select(TaxRate)
+    if not all_years:
+        q = q.where(TaxRate.tax_year == tax_year)
+    rows = db.scalars(q).all()
     return RateTable(
         [
             RateRow(

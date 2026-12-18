@@ -18,6 +18,7 @@ from app.config import get_settings
 from app.db import DbScope, scoped_session
 from app.models import (
     Account,
+    AssetClassRow,
     Entity,
     ImportBatch,
     ManualAdjustment,
@@ -62,6 +63,25 @@ def seed_firm(db: Session) -> None:
                         "sort_order": int(r["sort_order"]),
                     },
                 )
+            )
+    with (SEED_DIR / "asset_classes.csv").open() as f:
+        for r in csv.DictReader(f):
+            vals = {
+                "label": r["label"],
+                "recovery_years": Decimal(r["recovery_years"]),
+                "method": r["method"],
+                "convention": r["convention"],
+                "property_type": r["property_type"],
+                "bonus_eligible": r["bonus_eligible"] == "true",
+                "sec179_eligible": r["sec179_eligible"] == "true",
+                "sort_order": int(r["sort_order"]),
+                "authority": r["authority"],
+            }
+            # Like the rate table: refresh the law columns, never reset a Partner's verification.
+            db.execute(
+                insert(AssetClassRow)
+                .values(key=r["key"], verified=False, **vals)
+                .on_conflict_do_update(index_elements=["key"], set_=vals)
             )
     for path in sorted(SEED_DIR.glob("tax_rates_*.csv")):
         with path.open() as f:

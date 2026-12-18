@@ -62,8 +62,14 @@ corporation that owns part of a client entity. Their share stops at the K-1 or d
 they get no return or estimates here.
 - You can work in every planning section: structure (entities, people, outside owners, \
 shares), plan dates and basis, planning inputs, projection methods, overrides, books \
-(trial balance entry, account mapping, commit) and the calculation. Group a whole task into \
-one proposal, in order, using refs for records you add.
+(trial balance entry, account mapping, commit), the fixed asset register (add, edit and \
+remove assets; a depreciation schedule from a file is a good source), owner basis inputs \
+(beginning stock and debt basis, contributions, distributions, loans, liability changes), \
+the multi-year projector (growth, rate index, an exit in one year) and the calculation. \
+Group a whole task into one proposal, in order, using refs for records you add.
+- The multi-year projector and exit results are planning estimates under stated \
+assumptions, not a valuation or a guaranteed result. QSBS treatment needs a Partner's \
+review of the Sec. 1202 facts.
 - You cannot delete entities, people or plans, change EINs, invite people, connect or pull \
 QuickBooks, build the PDF or send email. Say so when asked, and point to the screen that \
 does it.
@@ -159,6 +165,20 @@ TOOLS: list[dict[str, Any]] = [
         ["entity_id"],
     ),
     _tool(
+        "get_fixed_assets",
+        "Fixed asset registers for every entity with depreciation by year (Sec. 179, bonus, "
+        "MACRS, disposals) for the plan year and the next four, plus the asset class keys.",
+        {},
+        [],
+    ),
+    _tool(
+        "get_multiyear",
+        "The multi-year projector: saved settings (growth, rate index, exit) and the last "
+        "result by year, with the exit detail and the no-exit baseline.",
+        {},
+        [],
+    ),
+    _tool(
         "get_tax_categories",
         "Tax category codes and names, for account mapping, projections and overrides.",
         {},
@@ -205,6 +225,8 @@ INPUT_MODELS: dict[str, type[_In]] = {
     "get_projections": _EntityArg,
     "get_books": _EntityArg,
     "get_tax_categories": _NoArgs,
+    "get_fixed_assets": _NoArgs,
+    "get_multiyear": _NoArgs,
     "run_compensation_scenario": _Comp,
     "run_entity_choice_scenario": _Choice,
     "propose_changes": _Changes,
@@ -334,6 +356,17 @@ def _read(ctx: TenantContext, plan: Plan, name: str, a: _In) -> Any:
             "loaded": loaded,
             "accounts": books_api.accounts(a.entity_id, ctx),
         }
+    if name == "get_fixed_assets":
+        from app.routers import assets as assets_api
+
+        return {
+            "classes": assets_api.asset_classes(ctx),
+            "schedules": assets_api.plan_fixed_assets(pid, 5, ctx),
+        }
+    if name == "get_multiyear":
+        from app.routers import assets as assets_api
+
+        return assets_api.get_multiyear(pid, ctx)
     if name == "get_tax_categories":
         return [
             {"code": c.code, "name": c.name, "section": c.pl_section}
@@ -554,6 +587,8 @@ ACTIVITY = {
     "get_projections": "Reading projections",
     "get_books": "Reading books",
     "get_tax_categories": "Reading tax categories",
+    "get_fixed_assets": "Reading fixed assets",
+    "get_multiyear": "Reading the multi-year projection",
     "run_compensation_scenario": "Running compensation scenarios",
     "run_entity_choice_scenario": "Running entity choice scenarios",
 }

@@ -100,3 +100,56 @@ class RateTable:
         if out[0].floor != 0:
             raise RateTableError(f"{rate_key} {filing_status}: first bracket must start at 0")
         return out
+
+
+# Rows whose threshold or amount is a count, ratio or holding period, not dollars.
+UNINDEXED_KEYS = frozenset(
+    {"qsbs_exclusion_pct", "sec68_numerator", "sec68_denominator", "ctc_phaseout_per_step"}
+)
+
+
+def project_rates(
+    table: RateTable, years: list[int], index: Decimal
+) -> tuple[RateTable, list[str]]:
+    """Extend the table to later years that have no rows of their own: the latest year's rows
+    carried forward, with dollar thresholds and amounts grown by ``index`` a year (a planning
+    assumption, unverified). Rows whose authority says "not indexed" keep their amounts."""
+    rows = list(table._rows)
+    have = {r.tax_year for r in rows}
+    notes: list[str] = []
+    if not have:
+        return table, notes
+    for y in sorted(years):
+        if y in have:
+            continue
+        src = max(h for h in have if h < y) if any(h < y for h in have) else min(have)
+        n = y - src
+        factor = (Decimal(1) + index) ** n
+
+        def grow(v: Decimal | None, fixed: bool, factor: Decimal = factor) -> Decimal | None:
+            if v is None or fixed or not index:
+                return v
+            return (v * factor).quantize(Decimal(1))
+
+        note = f"planning assumption: {src} value carried to {y}" + (
+            f", grown {index * 100:.2f}% a year" if index else ", not indexed"
+        )
+        for r in [r for r in rows if r.tax_year == src]:
+            fixed = "not indexed" in r.authority.lower() or r.rate_key in UNINDEXED_KEYS
+            rows.append(
+                RateRow(
+                    y,
+                    r.jurisdiction,
+                    r.rate_key,
+                    r.filing_status,
+                    r.seq,
+                    grow(r.threshold, fixed),
+                    r.rate,
+                    grow(r.amount, fixed),
+                    f"{r.authority}; {note}",
+                    False,
+                )
+            )
+        have.add(y)
+        notes.append(f"{y} uses {src} rates and thresholds ({note}).")
+    return RateTable(rows), notes

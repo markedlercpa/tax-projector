@@ -230,6 +230,7 @@ export type CalcResults = {
   projected_total_tax: string;
   structure: { order: string[]; folded: string[]; warnings: string[] };
   rates_verified: boolean;
+  basis?: BasisRow[];
 };
 export type CalcRun = {
   id: string;
@@ -376,4 +377,201 @@ export type AssistantThread = {
   error: string;
   messages: AssistantItem[];
   pending_files: AssistantFileRef[];
+};
+
+/* ---------- Fixed assets, basis and the multi-year projector ---------- */
+export type AssetClass = {
+  key: string;
+  label: string;
+  recovery_years: string;
+  method: string;
+  convention: string;
+  property_type: string;
+  bonus_eligible: boolean;
+  sec179_eligible: boolean;
+  authority: string;
+  verified: boolean;
+};
+export type FixedAsset = {
+  id: string;
+  entity_id: string;
+  description: string;
+  class_key: string;
+  cost: string;
+  placed_in_service: string;
+  sec179: string;
+  bonus_pct: string | null;
+  bonus_elect_out: boolean;
+  disposed_on: string | null;
+  sale_price: string;
+  note: string;
+};
+export type AssetYearRow = {
+  asset_id: string;
+  description: string;
+  class_key: string;
+  cost: string;
+  convention: string;
+  beginning_basis: string;
+  sec179: string;
+  bonus: string;
+  depreciation: string;
+  total_deduction: string;
+  accumulated: string;
+  ending_basis: string;
+  disposed: boolean;
+  amount_realized: string;
+  gain: string;
+  recapture_1245: string;
+  sec1231: string;
+  unrecaptured_1250: string;
+};
+export type DepreciationYear = {
+  tax_year: number;
+  rows: AssetYearRow[];
+  sec179: string;
+  bonus: string;
+  regular: string;
+  total: string;
+  ordinary_gain: string;
+  sec1231_gain: string;
+  unrecaptured_1250: string;
+  trace: TraceLine[];
+  flags: string[];
+};
+export type FixedAssetSchedules = {
+  years: number[];
+  entities: {
+    entity_id: string;
+    name: string;
+    return_form: string;
+    assets: FixedAsset[];
+    years: Record<string, DepreciationYear>;
+  }[];
+  notes: string[];
+};
+export type BasisRow = {
+  taxpayer_id: string;
+  taxpayer_name: string;
+  entity_id: string;
+  entity_name: string;
+  return_form: string;
+  beginning_stock: string;
+  beginning_debt: string;
+  contributions: string;
+  liabilities_change: string;
+  income_increases: string;
+  distributions: string;
+  distribution_gain: string;
+  nondeductible: string;
+  losses_current: string;
+  prior_suspended: string;
+  loss_allowed_stock: string;
+  loss_allowed_debt: string;
+  loss_suspended: string;
+  loans_made: string;
+  loan_repayments: string;
+  ending_stock: string;
+  ending_debt: string;
+  loss_limit: string;
+  flags: string[];
+};
+export type GrowthRow = { revenue_pct: string; expense_pct: string; wage_pct: string };
+export type ExitSettings = {
+  enabled: boolean;
+  year: number;
+  entity_id: string;
+  kind: "asset" | "stock";
+  price: string;
+  selling_costs: string;
+  equipment_value: string | null;
+  real_property_value: string | null;
+  other_asset_basis: string;
+  apply_qsbs: boolean;
+};
+export type MultiYearSettings = {
+  years: number;
+  growth: GrowthRow[];
+  entity_growth: { entity_id: string; years: GrowthRow[] }[];
+  rate_index_pct: string;
+  exit: ExitSettings | null;
+};
+export type YearSummary = {
+  tax_year: number;
+  individual_federal_tax: string;
+  individual_state_tax: string;
+  corporate_federal_tax: string;
+  entity_state_tax: string;
+  total_tax: string;
+  entities: {
+    entity_id: string;
+    name: string;
+    return_form: string;
+    book_income: string;
+    ordinary_business_income: string;
+    federal_tax: string;
+    state_tax: string;
+    depreciation: string | null;
+  }[];
+  taxpayers: { taxpayer_id: string; agi: string; total_federal_tax: string; state_tax: string; total_tax: string }[];
+  basis: {
+    taxpayer_id: string;
+    entity_id: string;
+    entity_name: string;
+    ending_stock: string;
+    ending_debt: string;
+    loss_suspended: string;
+    distribution_gain: string;
+  }[];
+  flags: string[];
+};
+export type ExitOwnerResult = {
+  taxpayer_id: string;
+  name: string;
+  pct: string;
+  proceeds: string;
+  basis: string;
+  ordinary_gain: string;
+  capital_gain: string;
+  qsbs_excluded: string;
+  niit_excluded: string;
+  tax_on_exit: string;
+  after_tax: string;
+};
+export type ExitResultOut = {
+  year: number;
+  entity_id: string;
+  entity_name: string;
+  return_form: string;
+  kind: string;
+  price: string;
+  selling_costs: string;
+  recapture_1245: string;
+  sec1231_gain: string;
+  goodwill_gain: string;
+  unrecaptured_1250: string;
+  corporate_tax: string;
+  owners: ExitOwnerResult[];
+  outside_pct: string;
+  tax_on_exit: string;
+  lines: { label: string; value: string }[];
+  flags: string[];
+};
+export type MultiYearResultOut = {
+  years: YearSummary[];
+  baseline: YearSummary[];
+  total_tax: string;
+  baseline_total_tax: string;
+  exit: ExitResultOut | null;
+  notes: string[];
+  names: Record<string, string>;
+  rates_verified: boolean;
+  computed_at: string;
+};
+export type MultiYearOut = {
+  plan_id: string;
+  settings: MultiYearSettings;
+  result: MultiYearResultOut | null;
+  computed_at: string | null;
+  snapshot_hash: string;
 };

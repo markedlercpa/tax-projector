@@ -316,3 +316,124 @@ class EntityScenario(Strict):
         if v is not None and _money(v) < 0:
             raise ValueError("amounts cannot be negative")
         return v
+
+
+# Fixed assets ----------------------------------------------------------------------------
+
+
+def _nonneg_money(v: str | None) -> str | None:
+    if v is None:
+        return v
+    d = _money(v)
+    if d < 0:
+        raise ValueError("amount cannot be negative")
+    return str(d)
+
+
+def _pct_0_100(v: str | None) -> str | None:
+    if v is None or v == "":
+        return None
+    try:
+        d = Decimal(v)
+    except Exception as e:
+        raise ValueError("not a valid percent") from e
+    if not Decimal(0) <= d <= Decimal(100):
+        raise ValueError("percent must be 0 to 100")
+    return str(d)
+
+
+class AssetCreate(Strict):
+    description: str = Field(min_length=1, max_length=200)
+    class_key: str = Field(min_length=1, max_length=40)
+    cost: MoneyStr
+    placed_in_service: date
+    sec179: MoneyStr = "0"
+    bonus_pct: str | None = None  # 0-100; blank uses the rate table for the year
+    bonus_elect_out: bool = False
+    disposed_on: date | None = None
+    sale_price: MoneyStr = "0"
+    note: str = Field(default="", max_length=500)
+
+    _m = field_validator("cost", "sec179", "sale_price")(_nonneg_money)
+    _b = field_validator("bonus_pct")(_pct_0_100)
+
+
+class AssetUpdate(Strict):
+    description: str | None = Field(default=None, min_length=1, max_length=200)
+    class_key: str | None = Field(default=None, min_length=1, max_length=40)
+    cost: MoneyStr | None = None
+    placed_in_service: date | None = None
+    sec179: MoneyStr | None = None
+    bonus_pct: str | None = None
+    clear_bonus_pct: bool = False
+    bonus_elect_out: bool | None = None
+    disposed_on: date | None = None
+    clear_disposal: bool = False
+    sale_price: MoneyStr | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+    _m = field_validator("cost", "sec179", "sale_price")(_nonneg_money)
+    _b = field_validator("bonus_pct")(_pct_0_100)
+
+
+class AssetImport(Strict):
+    csv: str = Field(min_length=1, max_length=2_000_000)
+
+
+# Multi-year projector --------------------------------------------------------------------
+
+
+def _growth_pct(v: str) -> str:
+    try:
+        d = Decimal(v or "0")
+    except Exception as e:
+        raise ValueError("not a valid percent") from e
+    if not Decimal(-100) < d <= Decimal(1000):
+        raise ValueError("growth must be over -100% and at most 1000%")
+    return str(d)
+
+
+class GrowthIn(Strict):
+    revenue_pct: str = "0"
+    expense_pct: str = "0"
+    wage_pct: str = "0"
+
+    _g = field_validator("revenue_pct", "expense_pct", "wage_pct")(_growth_pct)
+
+
+class EntityGrowthIn(Strict):
+    entity_id: str
+    years: list[GrowthIn] = Field(max_length=9)
+
+
+class ExitIn(Strict):
+    enabled: bool = False
+    year: int
+    entity_id: str
+    kind: Literal["asset", "stock"] = "stock"
+    price: MoneyStr = "0"
+    selling_costs: MoneyStr = "0"
+    equipment_value: MoneyStr | None = None
+    real_property_value: MoneyStr | None = None
+    other_asset_basis: MoneyStr = "0"
+    apply_qsbs: bool = False
+
+    _m = field_validator(
+        "price", "selling_costs", "equipment_value", "real_property_value", "other_asset_basis"
+    )(_nonneg_money)
+
+
+class MultiYearSettings(Strict):
+    years: int = Field(default=5, ge=2, le=10)
+    growth: list[GrowthIn] = Field(default_factory=list, max_length=9)
+    entity_growth: list[EntityGrowthIn] = Field(default_factory=list, max_length=100)
+    rate_index_pct: str = "0"
+    exit: ExitIn | None = None
+
+    @field_validator("rate_index_pct")
+    @classmethod
+    def _idx(cls, v: str) -> str:
+        d = Decimal(v or "0")
+        if not Decimal(-10) <= d <= Decimal(20):
+            raise ValueError("rate index must be -10% to 20%")
+        return str(d)

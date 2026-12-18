@@ -389,6 +389,54 @@ class AssistantFile(Base):
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
+class AssetClassRow(Base):
+    """MACRS class parameters (seed/asset_classes.csv), firm-wide like the rate table."""
+
+    __tablename__ = "asset_class"
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    label: Mapped[str] = mapped_column(Text)
+    recovery_years: Mapped[Decimal] = mapped_column(Numeric(6, 2))
+    method: Mapped[str] = mapped_column(Text)
+    convention: Mapped[str] = mapped_column(Text)
+    property_type: Mapped[str] = mapped_column(Text)
+    bonus_eligible: Mapped[bool]
+    sec179_eligible: Mapped[bool]
+    sort_order: Mapped[int] = mapped_column(default=0)
+    authority: Mapped[str] = mapped_column(Text)
+    verified: Mapped[bool] = mapped_column(default=False)
+
+
+class FixedAsset(Base):
+    __tablename__ = "fixed_asset"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
+    description: Mapped[str] = mapped_column(Text)
+    class_key: Mapped[str] = mapped_column(Text, ForeignKey("asset_class.key"))
+    cost: Mapped[Decimal] = mapped_column(Money)
+    placed_in_service: Mapped[date]
+    sec179: Mapped[Decimal] = mapped_column(Money, default=Decimal(0))
+    bonus_pct: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
+    bonus_elect_out: Mapped[bool] = mapped_column(default=False)
+    disposed_on: Mapped[date | None]
+    sale_price: Mapped[Decimal] = mapped_column(Money, default=Decimal(0))
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class MultiYearProjection(Base):
+    __tablename__ = "multiyear_projection"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id", ondelete="CASCADE"))
+    settings: Mapped[Any] = mapped_column(JSONB, default=dict)
+    result: Mapped[Any | None] = mapped_column(JSONB)
+    snapshot_hash: Mapped[str] = mapped_column(Text, default="")
+    computed_at: Mapped[datetime | None]
+    computed_by: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(default=_now)
+
+
 def owner_kind(o: Ownership) -> str:
     """Which owner column a share row uses: taxpayer, entity or outside."""
     if o.owner_taxpayer_id:

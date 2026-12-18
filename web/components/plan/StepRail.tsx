@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Check, GitCompare, Loader2, Lock, Network, SlidersHorizontal } from "lucide-react";
+import { AlertCircle, CalendarRange, Check, GitCompare, Layers, Loader2, Lock, Network, SlidersHorizontal, Truck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/components/ui";
@@ -78,6 +78,9 @@ export default function StepRail() {
         {[
           { href: `/t/${tenantId}/plans/${planId}/inputs`, label: "Planning inputs", Icon: SlidersHorizontal },
           { href: `/t/${tenantId}/plans/${planId}/scenarios`, label: "Scenarios", Icon: GitCompare },
+          { href: `/t/${tenantId}/plans/${planId}/multiyear`, label: "Multi-year and exit", Icon: CalendarRange },
+          { href: `/t/${tenantId}/plans/${planId}/assets`, label: "Fixed assets", Icon: Truck },
+          { href: `/t/${tenantId}/plans/${planId}/basis`, label: "Basis tracking", Icon: Layers },
           { href: `/t/${tenantId}/structure`, label: "Entity structure", Icon: Network },
         ].map(({ href, label, Icon }) => (
           <li key={href}>

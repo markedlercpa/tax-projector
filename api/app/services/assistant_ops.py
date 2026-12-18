@@ -21,7 +21,9 @@ from sqlalchemy import select
 
 from app.models import (
     Account,
+    AssetClassRow,
     Entity,
+    FixedAsset,
     ImportBatch,
     ManualAdjustment,
     OutsideOwner,
@@ -35,12 +37,15 @@ from app.permissions import Action
 from app.schemas import (
     AdjustmentCreate,
     AdjustmentUpdate,
+    AssetCreate,
+    AssetUpdate,
     BooksSource,
     BulkMapping,
     EntityCreate,
     EntityUpdate,
     FilingStatus,
     MappingUpdate,
+    MultiYearSettings,
     OutsideOwnerCreate,
     OutsideOwnerUpdate,
     OutsideType,
@@ -235,6 +240,46 @@ class NoArgs(_A):
     pass
 
 
+class AddAsset(_A):
+    entity_id: str = _Id
+    description: str = Field(min_length=1, max_length=200)
+    class_key: str = Field(description="Asset class key; see get_fixed_assets classes.")
+    cost: str
+    placed_in_service: date
+    sec179: str = "0"
+    bonus_pct: str | None = Field(
+        default=None, description="0 to 100; leave out to use the rate table for the year."
+    )
+    bonus_elect_out: bool = False
+    disposed_on: date | None = None
+    sale_price: str = "0"
+    note: str = ""
+
+
+class UpdAsset(_A):
+    asset_id: str = _Id
+    description: str | None = None
+    class_key: str | None = None
+    cost: str | None = None
+    placed_in_service: date | None = None
+    sec179: str | None = None
+    bonus_pct: str | None = None
+    clear_bonus_pct: bool | None = None
+    bonus_elect_out: bool | None = None
+    disposed_on: date | None = None
+    clear_disposal: bool | None = None
+    sale_price: str | None = None
+    note: str | None = None
+
+
+class AssetRef(_A):
+    asset_id: str = _Id
+
+
+class SetMultiYear(MultiYearSettings, _A):
+    """The whole projector setup (it replaces the saved settings)."""
+
+
 # Helpers ------------------------------------------------------------------------------------
 
 
@@ -257,7 +302,7 @@ def _get(ctx: TenantContext, model: Any, id_: str | None, names: Names) -> tuple
 
 
 def _display(obj: Any) -> str:
-    for attr in ("legal_name", "display_name", "name"):
+    for attr in ("legal_name", "display_name", "name", "description"):
         v = getattr(obj, attr, None)
         if v:
             return str(v)
@@ -306,6 +351,61 @@ def _owner(ctx: TenantContext, a: AddShare | Ownership, names: Names) -> str:
 
 
 # Describe -----------------------------------------------------------------------------------
+
+
+def _class(ctx: TenantContext, key: str | None) -> None:
+    if key is not None and ctx.db.get(AssetClassRow, key) is None:
+        raise OpError(f"Unknown asset class {key}; see get_fixed_assets classes")
+
+
+def _d_add_asset(ctx: TenantContext, plan: Plan, a: Any, names: Names) -> list[Line]:
+    _, ent = _get(ctx, Entity, a.entity_id, names)
+    _class(ctx, a.class_key)
+    return _added(f"Add asset {a.description} to {ent}", _fields(a, "entity_id", "description"))
+
+
+def _d_upd_asset(ctx: TenantContext, plan: Plan, a: Any, names: Names) -> list[Line]:
+    obj, nm = _get(ctx, FixedAsset, a.asset_id, names)
+    _class(ctx, a.class_key)
+    return _diff(nm, obj, _fields(a, "asset_id"))
+
+
+def _d_del_asset(ctx: TenantContext, plan: Plan, a: Any, names: Names) -> list[Line]:
+    obj, nm = _get(ctx, FixedAsset, a.asset_id, names)
+    return [{"label": f"Remove asset {nm}", "before": str(getattr(obj, "cost", "")), "after": None}]
+
+
+def _d_multiyear(ctx: TenantContext, plan: Plan, a: Any, names: Names) -> list[Line]:
+    lines: list[Line] = [
+        {"label": "Multi-year: years", "before": None, "after": str(a.years)},
+        {
+            "label": "Multi-year: growth by year (revenue / expense / wages %)",
+            "before": None,
+            "after": "; ".join(f"{g.revenue_pct}/{g.expense_pct}/{g.wage_pct}" for g in a.growth)
+            or "none",
+        },
+        {"label": "Multi-year: rate index %", "before": None, "after": a.rate_index_pct},
+    ]
+    ex = a.exit
+    if ex and ex.enabled:
+        _, ent = _get(ctx, Entity, ex.entity_id, names)
+        if not plan.tax_year <= ex.year < plan.tax_year + a.years:
+            raise OpError("The exit year must be one of the projected years")
+        lines.append(
+            {
+                "label": "Multi-year: exit",
+                "before": None,
+                "after": f"{ex.kind} sale of {ent} in {ex.year} for {ex.price} "
+                f"(selling costs {ex.selling_costs})",
+            }
+        )
+    else:
+        lines.append({"label": "Multi-year: exit", "before": None, "after": "none"})
+    return lines
+
+
+def _d_run_multiyear(ctx: TenantContext, plan: Plan, a: Any, names: Names) -> list[Line]:
+    return [{"label": "Run the multi-year projection", "before": None, "after": "run"}]
 
 
 def _d_add_entity(ctx: TenantContext, plan: Plan, a: Any, names: Names) -> list[Line]:
@@ -644,6 +744,35 @@ def _a_calc(ctx: TenantContext, plan: Plan, a: dict[str, Any]) -> Any:
     return {"calc_run_id": r["id"]}
 
 
+def _as() -> Any:
+    from app.routers import assets
+
+    return assets
+
+
+def _a_add_asset(ctx: TenantContext, plan: Plan, a: dict[str, Any]) -> Any:
+    eid = a.pop("entity_id")
+    return _as().add_asset(eid, AssetCreate.model_validate(a), ctx)
+
+
+def _a_upd_asset(ctx: TenantContext, plan: Plan, a: dict[str, Any]) -> Any:
+    aid = a.pop("asset_id")
+    return _as().update_asset(aid, AssetUpdate.model_validate(a), ctx)
+
+
+def _a_del_asset(ctx: TenantContext, plan: Plan, a: dict[str, Any]) -> Any:
+    return _as().delete_asset(a["asset_id"], ctx)
+
+
+def _a_multiyear(ctx: TenantContext, plan: Plan, a: dict[str, Any]) -> Any:
+    return _as().save_multiyear(str(plan.id), MultiYearSettings.model_validate(a), ctx)
+
+
+def _a_run_multiyear(ctx: TenantContext, plan: Plan, a: dict[str, Any]) -> Any:
+    r = _as().run_multiyear(str(plan.id), ctx)
+    return {"total_tax": r["result"]["total_tax"]}
+
+
 # Registry -----------------------------------------------------------------------------------
 
 Describe = Callable[[TenantContext, Plan, Any, Names], list[Line]]
@@ -716,6 +845,22 @@ OPS: dict[str, Op] = {
            BatchRef, P, _d_commit, _a_commit),
         Op("discard_books", "Discard loaded books that are not committed.",
            BatchRef, P, _d_discard, _a_discard),
+        Op("add_asset", "Add a fixed asset to an entity's register (cost, class key, "
+           "placed-in-service date; optional Sec. 179, bonus percent or election out, "
+           "disposal date and sale price).", AddAsset, P, _d_add_asset, _a_add_asset,
+           "description"),
+        Op("update_asset", "Change a fixed asset. clear_bonus_pct returns to the rate table "
+           "bonus; clear_disposal removes a disposal.", UpdAsset, P, _d_upd_asset,
+           _a_upd_asset),
+        Op("delete_asset", "Remove a fixed asset from the register.", AssetRef, P,
+           _d_del_asset, _a_del_asset),
+        Op("set_multiyear", "Replace the multi-year projector setup: years (2-10, default "
+           "5), growth per year after the plan year (percent), optional per-entity growth, "
+           "rate index percent, and an optional exit (enabled, year, entity_id, kind asset or "
+           "stock, price, selling costs, equipment and real property values, other asset "
+           "basis, apply_qsbs).", SetMultiYear, P, _d_multiyear, _a_multiyear),
+        Op("run_multiyear", "Run the multi-year projection. Put it after set_multiyear.",
+           NoArgs, P, _d_run_multiyear, _a_run_multiyear),
         Op("run_calculation", "Run the plan calculation. Put it last.",
            NoArgs, P, _d_calc, _a_calc),
     ]
@@ -782,6 +927,7 @@ def apply_ops(ctx: TenantContext, plan: Plan, ops: list[dict[str, Any]]) -> list
             "update_entity",
             "update_outside_owner",
             "update_override",
+            "update_asset",
         ):
             # Optional fields left out stay unchanged; never send them as null.
             args = {k: v for k, v in args.items() if v is not None}

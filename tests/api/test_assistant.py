@@ -644,3 +644,61 @@ def test_files_are_private_to_the_chat(
     other = make_user("Partner", "Admin")
     assert other.get(f"{url}/files/{f['id']}").status_code == 404
     assert other.delete(f"{url}/files/{f['id']}").status_code == 404
+
+
+def test_assets_and_multiyear_from_chat(
+    partner: Any, workspace: dict[str, Any], claude: Any
+) -> None:
+    base, plan = workspace["base"], workspace["plan"]["id"]
+    url = f"{base}/plans/{plan}/assistant"
+    eid = partner.post(
+        f"{base}/entities",
+        {"legal_name": "Lambda Tools LLC", "return_form": "1120-S", "fye_month": 12,
+         "books_source": "manual"},
+    ).json()["id"]  # fmt: skip
+    fake = _propose(
+        claude,
+        [
+            {
+                "op": "add_asset",
+                "ref": "truck",
+                "args": {
+                    "entity_id": eid,
+                    "description": "Box truck",
+                    "class_key": "comp_5",
+                    "cost": "60000",
+                    "placed_in_service": "2026-02-01",
+                },
+            },
+            {"op": "update_asset", "args": {"asset_id": "ref:truck", "sec179": "20000"}},
+            {
+                "op": "set_multiyear",
+                "args": {
+                    "years": 5,
+                    "growth": [{"revenue_pct": "4"}] * 4,
+                    "exit": {
+                        "enabled": True,
+                        "year": 2029,
+                        "entity_id": eid,
+                        "kind": "asset",
+                        "price": "900000",
+                    },
+                },
+            },
+            {"op": "run_multiyear", "args": {}},
+        ],
+    )
+    partner.post(f"{url}/messages", {"text": "Add the truck and model a 2029 sale"})
+    res = _tool_results(fake.requests[1])["c1"]
+    assert not res.get("is_error"), res["content"]
+    prop = _last_proposal(partner, url)
+    out = partner.post(f"{url}/proposals/{prop['id']}/apply").json()
+    assert out["status"] == "applied", out
+    a = partner.get(f"{base}/entities/{eid}/assets").json()
+    assert a[0]["description"] == "Box truck" and a[0]["sec179"] == "20000.00"
+    my = partner.get(f"{base}/plans/{plan}/multiyear").json()
+    assert my["result"]["exit"]["year"] == 2029 and my["result"]["exit"]["kind"] == "asset"
+    bad = _propose(claude, [{"op": "add_asset", "args": {"entity_id": eid, "description": "X",
+        "class_key": "nope", "cost": "1", "placed_in_service": "2026-01-01"}}])  # fmt: skip
+    partner.post(f"{url}/messages", {"text": "Add X"})
+    assert _tool_results(bad.requests[1])["c1"]["is_error"]

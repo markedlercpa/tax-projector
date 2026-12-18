@@ -152,7 +152,10 @@ def compute_1040(inp: Form1040Input, rates: RateTable) -> Form1040Result:
             income_items = max(amount, ZERO) + max(
                 f.interest + f.ordinary_dividends + f.lt_capital_gain + f.st_capital_gain, ZERO
             )
-            if basis is not None:
+            basis_limit = oi.get("basis_loss_limit")
+            if basis_limit is not None:
+                allowed_loss = min(allowed_loss, max(basis_limit, ZERO))
+            elif basis is not None:
                 allowed_loss = min(allowed_loss, max(basis + income_items, ZERO))
             if at_risk is not None:
                 allowed_loss = min(allowed_loss, max(at_risk + income_items, ZERO))
@@ -616,7 +619,8 @@ def compute_1040(inp: Form1040Input, rates: RateTable) -> Form1040Result:
     )
 
     # NIIT.
-    nii = cents(interest + ord_div + max(cap_included, ZERO) + passive_included)
+    excluded_gain = min(max(i("niit_excluded_gain"), ZERO), max(cap_included, ZERO))
+    nii = cents(interest + ord_div + max(cap_included, ZERO) - excluded_gain + passive_included)
     n_rate, nra = rates.rate(y, "niit_rate")
     n_thr, nta = rates.amount(y, "niit_threshold", fs)
     niit = t.add(
@@ -624,8 +628,9 @@ def compute_1040(inp: Form1040Input, rates: RateTable) -> Form1040Result:
         "Net investment income tax",
         min(nii, max(agi - n_thr, ZERO)) * n_rate,
         "Rate x lesser of net investment income or MAGI over the threshold",
-        f"Sec. 1411; {nra}; {nta}",
+        f"Sec. 1411; Sec. 1411(c)(4); {nra}; {nta}",
         net_investment_income=nii,
+        excluded_active_gain=excluded_gain,
         agi=agi,
         threshold=n_thr,
     )

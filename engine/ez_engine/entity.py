@@ -321,12 +321,50 @@ def _compute_entity(inp: EntityInput, rates: RateTable) -> EntityResult:
         **({} if is_c else {f"sep_{k}": v for k, v in sep.items()}),
     )
 
-    # Depreciation: Sec. 179 then bonus on the rest, less book depreciation already booked.
+    # Dispositions from the fixed asset register: Sec. 1245 recapture (and a net Sec. 1231
+    # loss) is ordinary; a net Sec. 1231 gain is separately stated as long-term gain.
+    reg_ordinary = _in(inp.inputs, "register_ordinary_gain")
+    reg_1231 = _in(inp.inputs, "register_1231_gain")
+    if reg_ordinary or reg_1231:
+        t.add(
+            "asset_dispositions",
+            "Gain (loss) on sale of business property (Form 4797)",
+            reg_ordinary + reg_1231,
+            "Ordinary: Sec. 1245 recapture and net Sec. 1231 loss; net Sec. 1231 gain "
+            + ("is taxable income" if is_c else "is separately stated"),
+            "Sec. 1245(a); Sec. 1231(a); Sec. 1001",
+            ordinary=reg_ordinary,
+            sec1231=reg_1231,
+        )
+        own_ordinary = cents(own_ordinary + reg_ordinary + (reg_1231 if is_c else ZERO))
+        if not is_c:
+            sep["capital_gain"] = cents(sep["capital_gain"] + reg_1231)
+
+    # Depreciation: from the fixed asset register when the entity has one; otherwise
+    # Sec. 179 then bonus on the planning inputs, less book depreciation already booked.
     additions = _in(inp.inputs, "qualified_property_additions")
     elected_179 = _in(inp.inputs, "sec179_elected")
     book_dep = _in(inp.inputs, "book_depreciation_on_additions")
     dep_adj = ZERO
-    if additions or elected_179 or book_dep:
+    if "register_tax_depreciation" in inp.inputs:
+        reg_dep = inp.inputs["register_tax_depreciation"]
+        booked = _sum_code(inp.lines, "EXP_DEPRECIATION")
+        dep_adj = t.add(
+            "depreciation_adjustment",
+            "Tax depreciation over book (fixed asset register)",
+            reg_dep - booked,
+            "Register Sec. 179 + bonus + MACRS + amortization - book depreciation expense",
+            "Sec. 167(a); Sec. 168; Sec. 179; Sec. 197",
+            register_tax_depreciation=reg_dep,
+            book_depreciation=booked,
+        )
+        if additions or elected_179 or book_dep:
+            flags.append(
+                "The fixed asset register replaces the depreciation planning inputs "
+                "(qualified property, Sec. 179 elected, book depreciation on additions); "
+                "those inputs are ignored."
+            )
+    elif additions or elected_179 or book_dep:
         limit, lim_auth = rates.amount(y, "sec179_limit")
         phase, ph_auth = rates.amount(y, "sec179_phaseout")
         reduced_limit = max(limit - max(additions - phase, ZERO), ZERO)
@@ -640,10 +678,11 @@ def _compute_entity(inp: EntityInput, rates: RateTable) -> EntityResult:
             s = o.profit_pct / HUNDRED
             ordinary = cents(obi * s)
             gp = cents(gp_total * s)
+            not_se = cents(reg_ordinary * s)  # Sec. 1402(a)(3): property gains are not SE
             if form == "1065":
-                se = gp if o.limited_partner else cents(ordinary + gp)
+                se = gp if o.limited_partner else cents(ordinary - not_se + gp)
             elif form == "Schedule C":
-                se = ordinary
+                se = cents(ordinary - not_se)
             else:
                 se = ZERO
             ptet: tuple[tuple[str, Decimal], ...] = ()

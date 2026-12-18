@@ -12,7 +12,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
+from ez_engine.basis import BasisResult, compute_basis
 from ez_engine.book_to_tax import PLLine
+from ez_engine.depreciation import Asset, AssetClass, DepreciationResult, compute_depreciation
 from ez_engine.entity import EntityInput, EntityResult, Flow, OwnerEdge, compute_entity
 from ez_engine.individual import Form1040Input, Form1040Result, compute_1040
 from ez_engine.money import ZERO, cents
@@ -37,6 +39,7 @@ class PlanEntity:
     ptet_elected: bool = False
     inputs: Mapping[str, Decimal] = field(default_factory=dict)
     has_books: bool = True
+    assets: tuple[Asset, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,7 @@ class PlanInput:
     entities: tuple[PlanEntity, ...]
     taxpayers: tuple[PlanTaxpayer, ...]
     ownership: tuple[PlanOwnership, ...]
+    asset_classes: Mapping[str, AssetClass] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,8 @@ class PlanResult:
     order: list[str]
     folded: dict[str, str]  # disregarded entity id -> where it was reported
     warnings: list[str]
+    depreciation: dict[str, DepreciationResult] = field(default_factory=dict)
+    basis: list[BasisResult] = field(default_factory=list)
 
     @property
     def individual_federal(self) -> Decimal:
@@ -267,7 +273,31 @@ def build_entity_inputs(
     return inputs, order, folded, warnings
 
 
+def apply_registers(
+    pi: PlanInput, rates: RateTable
+) -> tuple[PlanInput, dict[str, DepreciationResult]]:
+    """Compute each entity's fixed asset register for the plan year and pass the totals to
+    the entity return as inputs (before disregarded entities fold into their owners)."""
+    dep: dict[str, DepreciationResult] = {}
+    ents: list[PlanEntity] = []
+    for e in pi.entities:
+        if not e.assets:
+            ents.append(e)
+            continue
+        r = compute_depreciation(list(e.assets), pi.asset_classes, pi.tax_year, rates)
+        dep[e.id] = r
+        merged = dict(e.inputs)
+        merged["register_tax_depreciation"] = r.total
+        merged["register_ordinary_gain"] = merged.get("register_ordinary_gain", ZERO) + (
+            r.ordinary_gain
+        )
+        merged["register_1231_gain"] = merged.get("register_1231_gain", ZERO) + r.sec1231_gain
+        ents.append(replace(e, inputs=merged))
+    return replace(pi, entities=tuple(ents)), dep
+
+
 def compute_plan(pi: PlanInput, rates: RateTable, marginal: bool = True) -> PlanResult:
+    pi, depreciation = apply_registers(pi, rates)
     inputs, order, folded, warnings = build_entity_inputs(pi)
     inbound: dict[str, list[Flow]] = {}
     to_people: dict[str, list[Flow]] = {}
@@ -285,7 +315,24 @@ def compute_plan(pi: PlanInput, rates: RateTable, marginal: bool = True) -> Plan
                 to_people.setdefault(f.owner_id, []).append(f)
     people: list[Form1040Result] = []
     marg: dict[str, Decimal] = {}
+    by_entity = {r.entity_id: r for r in results}
+    basis_rows: list[BasisResult] = []
     for tp in pi.taxpayers:
+        owner_inputs = {k: dict(v) for k, v in tp.owner_inputs.items()}
+        tp_inputs = dict(tp.inputs)
+        for f in to_people.get(tp.id, []):
+            oi = owner_inputs.get(f.source_id, {})
+            b = compute_basis(f, by_entity[f.source_id], tp.name, oi)
+            if b is None:
+                continue
+            basis_rows.append(b)
+            if b.return_form != "1120":
+                oi["basis_loss_limit"] = b.loss_limit
+                owner_inputs[f.source_id] = oi
+            if b.distribution_gain:
+                tp_inputs["lt_capital_gain"] = (
+                    tp_inputs.get("lt_capital_gain", ZERO) + b.distribution_gain
+                )
         fi = Form1040Input(
             taxpayer_id=tp.id,
             taxpayer_name=tp.name,
@@ -294,19 +341,19 @@ def compute_plan(pi: PlanInput, rates: RateTable, marginal: bool = True) -> Plan
             w2_wages=tp.w2_wages,
             flows=tuple(to_people.get(tp.id, [])),
             state=tp.state,
-            inputs=tp.inputs,
-            owner_inputs=tp.owner_inputs,
+            inputs=tp_inputs,
+            owner_inputs=owner_inputs,
         )
         res = compute_1040(fi, rates)
         people.append(res)
         if marginal:
-            bumped = dict(tp.inputs)
+            bumped = dict(tp_inputs)
             bumped["other_income"] = bumped.get("other_income", ZERO) + MARGINAL_STEP
             r2 = compute_1040(replace(fi, inputs=bumped), rates)
             marg[tp.id] = ((r2.total_tax - res.total_tax) / MARGINAL_STEP).quantize(
                 Decimal("0.0001")
             )
-    return PlanResult(results, people, marg, order, folded, warnings)
+    return PlanResult(results, people, marg, order, folded, warnings, depreciation, basis_rows)
 
 
 def plan_result_dict(pr: PlanResult, rates_verified: bool) -> dict[str, object]:
@@ -323,5 +370,7 @@ def plan_result_dict(pr: PlanResult, rates_verified: bool) -> dict[str, object]:
         "projected_federal_tax": str(cents(pr.individual_federal + pr.corporate_federal)),
         "projected_total_tax": str(pr.total),
         "structure": {"order": pr.order, "folded": pr.folded, "warnings": pr.warnings},
+        "depreciation": {k: v.as_dict() for k, v in pr.depreciation.items()},
+        "basis": [b.as_dict() for b in pr.basis],
         "rates_verified": rates_verified,
     }

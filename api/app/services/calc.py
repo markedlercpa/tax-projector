@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     CalcRun,
     Entity,
+    FixedAsset,
     ManualAdjustment,
     OutsideOwner,
     Ownership,
@@ -23,6 +24,13 @@ from app.models import (
     PlanInput,
     Taxpayer,
     owner_kind,
+)
+from app.services.assets import (
+    class_snapshot,
+    classes_from_snapshot,
+    engine_asset,
+    load_classes,
+    snapshot_asset,
 )
 from app.services.projections import build_grid
 from app.services.rates import load_rate_table
@@ -63,6 +71,11 @@ def build_snapshot(db: Session, plan: Plan) -> dict[str, Any]:
     owners = db.scalars(select(Ownership)).all()
     outside = {x.id: x for x in db.scalars(select(OutsideOwner))}
     inputs = _inputs(list(db.scalars(select(PlanInput).where(PlanInput.plan_id == plan.id))))
+    assets: dict[str, list[dict[str, Any]]] = {}
+    for fa in db.scalars(
+        select(FixedAsset).order_by(FixedAsset.placed_in_service, FixedAsset.description)
+    ):
+        assets.setdefault(str(fa.entity_id), []).append(snapshot_asset(fa))
     snap_entities = []
     for e in entities:
         grid = build_grid(db, plan, e)
@@ -87,6 +100,7 @@ def build_snapshot(db: Session, plan: Plan) -> dict[str, Any]:
                     for r in grid.rows
                 ],
                 "inputs": inputs["entity"].get(str(e.id), {}),
+                "assets": assets.get(str(e.id), []),
             }
         )
     wages: dict[str, Decimal] = {}
@@ -102,6 +116,7 @@ def build_snapshot(db: Session, plan: Plan) -> dict[str, Any]:
         "tax_year": plan.tax_year,
         "ytd_period_end": plan.ytd_period_end.isoformat(),
         "entities": snap_entities,
+        "asset_classes": class_snapshot(load_classes(db)) if assets else {},
         "taxpayers": [
             {
                 "id": str(t.id),
@@ -167,6 +182,7 @@ def engine_input(snapshot: dict[str, Any]) -> EnginePlan:
                 ptet_elected=bool(e.get("ptet_elected")),
                 inputs=_dec(e.get("inputs", {})),
                 has_books=e["batch_id"] is not None,
+                assets=tuple(engine_asset(a) for a in e.get("assets", [])),
             )
             for e in snapshot["entities"]
         ),
@@ -195,6 +211,7 @@ def engine_input(snapshot: dict[str, Any]) -> EnginePlan:
             )
             for o in snapshot["ownership"]
         ),
+        asset_classes=classes_from_snapshot(snapshot.get("asset_classes", {})),
     )
 
 

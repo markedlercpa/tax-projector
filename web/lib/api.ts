@@ -5,6 +5,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public details: string[] = [],
   ) {
     super(message);
   }
@@ -35,14 +36,20 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
   });
   if (!r.ok) {
     let msg = `${r.status} ${r.statusText}`;
+    let details: string[] = [];
     try {
       const j = (await r.json()) as { detail?: unknown };
       if (typeof j.detail === "string") msg = j.detail;
       else if (Array.isArray(j.detail)) msg = j.detail.map((d: { msg?: string }) => d.msg).join("; ");
+      else if (j.detail && typeof j.detail === "object") {
+        const d = j.detail as { message?: string; errors?: unknown };
+        if (d.message) msg = d.message;
+        if (Array.isArray(d.errors)) details = d.errors.map(String);
+      }
     } catch {
       /* not JSON */
     }
-    throw new ApiError(r.status, msg);
+    throw new ApiError(r.status, msg, details);
   }
   return r;
 }

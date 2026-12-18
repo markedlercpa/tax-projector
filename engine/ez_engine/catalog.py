@@ -48,6 +48,14 @@ TAXPAYER_INPUTS: tuple[InputDef, ...] = (
     ),
     InputDef("other_income", "taxpayer", "Investment income", "Other ordinary income"),
     InputDef(
+        "niit_excluded_gain",
+        "taxpayer",
+        "Investment income",
+        "Gain on sale of an active business interest (excluded from NIIT)",
+        help="Part of capital gain from a trade or business you materially participate in "
+        "(Sec. 1411(c)(4)).",
+    ),
+    InputDef(
         "iso_bargain_element",
         "taxpayer",
         "Investment income",
@@ -261,6 +269,39 @@ OWNER_INPUTS: tuple[InputDef, ...] = (
         "Basis",
         "Prior-year losses suspended by basis",
         help="Enter as a positive amount.",
+    ),
+    InputDef(
+        "beginning_debt_basis",
+        "owner",
+        "Basis",
+        "Beginning debt basis (S corporation loans from the shareholder)",
+    ),
+    InputDef("capital_contributions", "owner", "Basis", "Capital contributions this year"),
+    InputDef(
+        "distributions",
+        "owner",
+        "Basis",
+        "Distributions this year",
+        help="Money distributed. Over basis is capital gain (Sec. 1368(b)(2); Sec. 731(a)).",
+    ),
+    InputDef(
+        "shareholder_loans_made",
+        "owner",
+        "Basis",
+        "New loans from the shareholder to the S corporation",
+    ),
+    InputDef(
+        "shareholder_loan_repayments",
+        "owner",
+        "Basis",
+        "Shareholder loans repaid by the S corporation",
+    ),
+    InputDef(
+        "liabilities_share_change",
+        "owner",
+        "Basis",
+        "Change in share of partnership liabilities",
+        help="Increase positive, decrease negative (Sec. 752).",
     ),
     InputDef(
         "qsbs_years_held",
