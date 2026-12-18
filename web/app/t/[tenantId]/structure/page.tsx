@@ -17,7 +17,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Building2, LayoutGrid, Trash2, User } from "lucide-react";
+import { Briefcase, Building2, LayoutGrid, PieChart, Trash2, User } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -26,7 +26,7 @@ import ConfirmDialog, { type ConfirmRequest } from "@/components/ConfirmDialog";
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Spinner, cx } from "@/components/ui";
 import { del, get, patch, post, put } from "@/lib/api";
 import { BOOKS_SOURCES, FILING_STATUS, RETURN_FORMS, STATES, friendly, pct } from "@/lib/format";
-import type { Entity, Ownership, Structure, Taxpayer, Workspace } from "@/lib/types";
+import type { Entity, OutsideOwner, OutsideType, Ownership, Structure, Taxpayer, Workspace } from "@/lib/types";
 
 /* ---------- Layout ---------- */
 
@@ -39,6 +39,7 @@ function autoLayout(s: Structure): Record<string, { x: number; y: number }> {
   for (const o of s.ownership) owners.set(o.owned_entity_id, [...(owners.get(o.owned_entity_id) ?? []), o.owner_id]);
   const rank = new Map<string, number>();
   for (const t of s.taxpayers) rank.set(t.id, 0);
+  for (const x of s.outside_owners) rank.set(x.id, 0);
   const visiting = new Set<string>();
   const depth = (id: string): number => {
     if (rank.has(id)) return rank.get(id)!;
@@ -122,14 +123,52 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
   );
 }
 
-const nodeTypes = { entity: EntityNode, person: PersonNode };
+const OUTSIDE_TYPES: { value: OutsideType; label: string }[] = [
+  { value: "corporation", label: "Corporation" },
+  { value: "individual", label: "Individual" },
+  { value: "partnership", label: "Partnership or LLC" },
+  { value: "trust", label: "Trust or estate" },
+  { value: "tax_exempt", label: "Tax-exempt organization" },
+  { value: "foreign", label: "Foreign person or entity" },
+  { value: "other", label: "Other or mixed" },
+];
+const outsideLabel = (t: string) => OUTSIDE_TYPES.find((x) => x.value === t)?.label ?? t;
+
+type OutsideData = { outside: OutsideOwner };
+
+function OutsideNode({ data, selected }: NodeProps<Node<OutsideData>>) {
+  const x = data.outside;
+  return (
+    <div
+      className={cx(
+        "w-[190px] rounded-lg border-2 border-dashed bg-slate-50 px-3 py-2",
+        selected ? "border-brand-500 ring-2 ring-brand-200" : "border-slate-300",
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-slate-700" title={x.name}>
+            {x.name}
+          </p>
+          <p className="text-xs text-slate-500">{outsideLabel(x.owner_type)}</p>
+          <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-400">Outside, not modeled</p>
+        </div>
+      </div>
+      <Handle type="source" position={Position.Bottom} className="!h-2.5 !w-2.5 !bg-slate-500" />
+    </div>
+  );
+}
+
+const nodeTypes = { entity: EntityNode, person: PersonNode, outside: OutsideNode };
 
 /* ---------- Page ---------- */
 
 type Draft =
   | { kind: "entity"; editing: Entity | null; x: number; y: number }
-  | { kind: "person"; editing: Taxpayer | null; x: number; y: number };
-type ShareDraft = { owner_id: string; owner_kind: "taxpayer" | "entity"; owned_entity_id: string; editing: Ownership | null };
+  | { kind: "person"; editing: Taxpayer | null; x: number; y: number }
+  | { kind: "outside"; editing: OutsideOwner | null; x: number; y: number };
+type ShareDraft = { owner_id: string; owner_kind: Ownership["owner_kind"]; owned_entity_id: string; editing: Ownership | null };
 
 function Designer() {
   const { tenantId } = useParams<{ tenantId: string }>();
@@ -160,6 +199,7 @@ function Designer() {
     const m = new Map<string, string>();
     s?.entities.forEach((e) => m.set(e.id, e.legal_name));
     s?.taxpayers.forEach((t) => m.set(t.id, t.display_name));
+    s?.outside_owners.forEach((x) => m.set(x.id, x.name));
     return m;
   }, [s]);
 
@@ -177,6 +217,12 @@ function Designer() {
         type: "person",
         position: t.diagram_x != null && t.diagram_y != null ? { x: t.diagram_x, y: t.diagram_y } : auto[t.id]!,
         data: { person: t },
+      })),
+      ...s.outside_owners.map((x) => ({
+        id: x.id,
+        type: "outside",
+        position: x.diagram_x != null && x.diagram_y != null ? { x: x.diagram_x, y: x.diagram_y } : auto[x.id]!,
+        data: { outside: x },
       })),
       ...s.entities.map((e) => ({
         id: e.id,
@@ -206,10 +252,12 @@ function Designer() {
 
   async function savePositions(list: { id: string; x: number; y: number }[]) {
     if (!s || !canEdit || list.length === 0) return;
-    const kinds = new Set(s.entities.map((e) => e.id));
+    const ents = new Set(s.entities.map((e) => e.id));
+    const outs = new Set(s.outside_owners.map((x) => x.id));
+    const kindOf = (id: string) => (ents.has(id) ? "entity" : outs.has(id) ? "outside" : "taxpayer");
     try {
       await put(`${base}/structure/positions`, {
-        nodes: list.map((n) => ({ kind: kinds.has(n.id) ? "entity" : "taxpayer", id: n.id, x: n.x, y: n.y })),
+        nodes: list.map((n) => ({ kind: kindOf(n.id), id: n.id, x: n.x, y: n.y })),
       });
     } catch (e) {
       toast.error(friendly(e));
@@ -227,17 +275,21 @@ function Designer() {
   function onConnect(c: Connection) {
     if (!s || !c.source || !c.target) return;
     if (!s.entities.some((e) => e.id === c.target)) {
-      toast.error("Connect an owner to an entity. People cannot be owned.");
+      toast.error("Connect an owner to an entity. People and outside owners cannot be owned.");
       return;
     }
-    const kind = s.taxpayers.some((t) => t.id === c.source) ? "taxpayer" : "entity";
+    const kind = s.taxpayers.some((t) => t.id === c.source)
+      ? "taxpayer"
+      : s.outside_owners.some((x) => x.id === c.source)
+        ? "outside"
+        : "entity";
     setShare({ owner_id: c.source, owner_kind: kind, owned_entity_id: c.target, editing: null });
   }
 
   function onDrop(ev: React.DragEvent) {
     ev.preventDefault();
     const kind = ev.dataTransfer.getData("application/ez-node");
-    if (kind !== "entity" && kind !== "person") return;
+    if (kind !== "entity" && kind !== "person" && kind !== "outside") return;
     const p = flow.screenToFlowPosition({ x: ev.clientX, y: ev.clientY });
     setDraft({ kind, editing: null, x: Math.round(p.x), y: Math.round(p.y) } as Draft);
   }
@@ -255,6 +307,7 @@ function Designer() {
             [
               ["entity", "Entity", Building2, "S corp, partnership, C corp, Schedule C or disregarded LLC"],
               ["person", "Person", User, "An individual or couple filing a 1040"],
+              ["outside", "Outside owner", Briefcase, "An investor outside this plan, such as another company. No owner needed above it."],
             ] as const
           ).map(([kind, label, Icon, help]) => (
             <div
@@ -282,6 +335,7 @@ function Designer() {
           <p>Drag from an owner&apos;s bottom dot to an entity to add a share.</p>
           <p>Click a line to change the percent or remove it. Click a box to edit it.</p>
           <p>Dashed lines are passive owners.</p>
+          <p>Outside owners get their K-1 or dividend only. Their own taxes are not modeled.</p>
         </div>
       </Card>
 
@@ -309,6 +363,7 @@ function Designer() {
           onNodeClick={(_, n) => {
             if (!canEdit) return;
             if (n.type === "entity") setDraft({ kind: "entity", editing: (n.data as EntityData).entity, x: 0, y: 0 });
+            else if (n.type === "outside") setDraft({ kind: "outside", editing: (n.data as OutsideData).outside, x: 0, y: 0 });
             else setDraft({ kind: "person", editing: (n.data as PersonData).person, x: 0, y: 0 });
           }}
           nodesDraggable={canEdit}
@@ -380,6 +435,7 @@ function Designer() {
         <EntityEditor
           base={base}
           draft={draft}
+          owned={draft.editing ? s.ownership.filter((o) => o.owned_entity_id === draft.editing!.id).reduce((a, o) => a + Number(o.profit_pct), 0) : 0}
           onClose={() => setDraft(null)}
           onSaved={load}
           onDelete={(e) =>
@@ -411,6 +467,26 @@ function Designer() {
               confirmLabel: "Delete person",
               run: async () => {
                 await del(`${base}/taxpayers/${t.id}`);
+                setDraft(null);
+                await load();
+              },
+            })
+          }
+        />
+      )}
+      {draft?.kind === "outside" && (
+        <OutsideEditor
+          base={base}
+          draft={draft}
+          onClose={() => setDraft(null)}
+          onSaved={load}
+          onDelete={(x) =>
+            setConfirmReq({
+              title: `Delete ${x.name}?`,
+              body: "This removes the outside owner and its ownership lines. The entities it owned will be under 100% until you reassign the shares.",
+              confirmLabel: "Delete outside owner",
+              run: async () => {
+                await del(`${base}/outside-owners/${x.id}`);
                 setDraft(null);
                 await load();
               },
@@ -476,12 +552,14 @@ function Footer({ form, saving, onClose, label, onDelete }: { form: string; savi
 function EntityEditor({
   base,
   draft,
+  owned,
   onClose,
   onSaved,
   onDelete,
 }: {
   base: string;
   draft: Extract<Draft, { kind: "entity" }>;
+  owned: number;
   onClose: () => void;
   onSaved: () => Promise<void>;
   onDelete: (e: Entity) => void;
@@ -568,6 +646,23 @@ function EntityEditor({
             <span>Pass-through entity tax elected for this year</span>
           </label>
         )}
+        {e && owned < 100 && (
+          <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-3">
+            <p className="text-sm text-slate-700">
+              {pct(owned)} is assigned. Give the other {pct(100 - owned)} to owners you are not modeling?
+            </p>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-2"
+              icon={<PieChart className="h-4 w-4" />}
+              loading={saving}
+              onClick={() => void save(() => post(`${base}/entities/${e.id}/other-owners`, {}), "Other owners added.")}
+            >
+              Other owners (not modeled)
+            </Button>
+          </div>
+        )}
         {error && <Alert tone="bad">{error}</Alert>}
       </form>
     </Modal>
@@ -643,6 +738,66 @@ function PersonEditor({
   );
 }
 
+function OutsideEditor({
+  base,
+  draft,
+  onClose,
+  onSaved,
+  onDelete,
+}: {
+  base: string;
+  draft: Extract<Draft, { kind: "outside" }>;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+  onDelete: (x: OutsideOwner) => void;
+}) {
+  const x = draft.editing;
+  const [f, setF] = useState({
+    name: x?.name ?? "",
+    owner_type: x?.owner_type ?? ("corporation" as OutsideType),
+    note: x?.note ?? "",
+  });
+  const { saving, error, save } = useSaver(onSaved, onClose);
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={x ? `Edit ${x.name}` : "Add outside owner"}
+      description="An investor outside this plan. It needs no owner above it. The entity is still computed in full; this owner's share stops at its K-1 or dividend and reaches no one's 1040."
+      footer={<Footer form="f-so" saving={saving} onClose={onClose} label={x ? "Save" : "Add outside owner"} onDelete={x ? () => onDelete(x) : undefined} />}
+    >
+      <form
+        id="f-so"
+        className="space-y-4"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          void save(
+            () => (x ? patch(`${base}/outside-owners/${x.id}`, f) : post(`${base}/outside-owners`, { ...f, diagram_x: draft.x, diagram_y: draft.y })),
+            x ? "Outside owner updated." : "Outside owner added.",
+          );
+        }}
+      >
+        <Field label="Name" htmlFor="son">
+          <Input id="son" autoFocus required maxLength={200} value={f.name} onChange={(v) => setF({ ...f, name: v.target.value })} />
+        </Field>
+        <Field label="Type" htmlFor="sot" hint="Used to check S corporation eligibility, Sec. 1361(b).">
+          <Select id="sot" value={f.owner_type} onChange={(v) => setF({ ...f, owner_type: v.target.value as OutsideType })}>
+            {OUTSIDE_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Note" htmlFor="sonote">
+          <Input id="sonote" value={f.note} onChange={(v) => setF({ ...f, note: v.target.value })} />
+        </Field>
+        {error && <Alert tone="bad">{error}</Alert>}
+      </form>
+    </Modal>
+  );
+}
+
 function ShareEditor({
   base,
   draft,
@@ -693,7 +848,11 @@ function ShareEditor({
                 : post(`${base}/ownership`, {
                     ...f,
                     owned_entity_id: draft.owned_entity_id,
-                    ...(draft.owner_kind === "taxpayer" ? { owner_taxpayer_id: draft.owner_id } : { owner_entity_id: draft.owner_id }),
+                    ...(draft.owner_kind === "taxpayer"
+                      ? { owner_taxpayer_id: draft.owner_id }
+                      : draft.owner_kind === "outside"
+                        ? { owner_outside_id: draft.owner_id }
+                        : { owner_entity_id: draft.owner_id }),
                   }),
             o ? "Share updated." : "Share added.",
           );
@@ -740,7 +899,7 @@ export default function StructurePage() {
         <div className="mb-4">
           <h2 className="text-lg font-semibold">Entity structure</h2>
           <p className="text-sm text-slate-500">
-            People and entities shared by every plan for this client. Arrows point from owner to owned entity; income flows back up to the owners, tier by tier.
+            People, entities and outside owners shared by every plan for this client. Arrows point from owner to owned entity; income flows back up to the owners, tier by tier.
           </p>
         </div>
         <ReactFlowProvider>

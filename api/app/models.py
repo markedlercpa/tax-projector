@@ -133,12 +133,27 @@ class Taxpayer(Base):
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
+class OutsideOwner(Base):
+    """A party that owns part of a client entity but is not modeled in the plan."""
+
+    __tablename__ = "outside_owner"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    name: Mapped[str] = mapped_column(Text)
+    owner_type: Mapped[str] = mapped_column(Text, default="other")
+    note: Mapped[str] = mapped_column(Text, default="")
+    diagram_x: Mapped[float | None]
+    diagram_y: Mapped[float | None]
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
 class Ownership(Base):
     __tablename__ = "ownership"
     id: Mapped[uuid.UUID] = _uuid_pk()
     tenant_id: Mapped[uuid.UUID] = _tenant_fk()
     owner_taxpayer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("taxpayer.id"))
     owner_entity_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("entity.id"))
+    owner_outside_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("outside_owner.id"))
     owned_entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id"))
     profit_pct: Mapped[Decimal] = mapped_column(Numeric(9, 4))
     material_participation: Mapped[bool] = mapped_column(default=True)
@@ -356,3 +371,10 @@ class AssistantProposal(Base):
     created_at: Mapped[datetime] = mapped_column(default=_now)
     decided_at: Mapped[datetime | None]
     decided_by: Mapped[str | None] = mapped_column(Text)
+
+
+def owner_kind(o: Ownership) -> str:
+    """Which owner column a share row uses: taxpayer, entity or outside."""
+    if o.owner_taxpayer_id:
+        return "taxpayer"
+    return "outside" if o.owner_outside_id else "entity"

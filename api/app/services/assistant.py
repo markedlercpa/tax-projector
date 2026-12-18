@@ -25,6 +25,7 @@ from app.models import (
     AssistantProposal,
     AssistantThread,
     Entity,
+    OutsideOwner,
     Ownership,
     Plan,
     PlanInput,
@@ -65,6 +66,9 @@ applied. After proposing, say in one line what you proposed and that it waits fo
 - After changes are applied, the results are stale until the calculation runs again. Offer \
 propose_run_calculation when that matters.
 - Use ids exactly as the read tools return them. Amounts are decimal strings like "1500.00".
+- Outside owners (structure.outside_owners) are investors outside the plan, such as a \
+corporation that owns part of a client entity. Their share stops at the K-1 or dividend; \
+they get no return or estimates here.
 - You cannot delete records, change EINs, invite people, connect QuickBooks or send email. \
 Say so when asked, and point to the screen that does it.
 
@@ -504,11 +508,12 @@ def _build(
         if o is None or o.tenant_id != ctx.tenant_id:
             raise ToolError(f"No such ownership id {a.ownership_id}")
         OwnershipUpdate.model_validate(fields)
-        owner = (
-            _name(ctx, Taxpayer, str(o.owner_taxpayer_id))
-            if o.owner_taxpayer_id
-            else _name(ctx, Entity, str(o.owner_entity_id))
-        )
+        if o.owner_taxpayer_id:
+            owner = _name(ctx, Taxpayer, str(o.owner_taxpayer_id))
+        elif o.owner_outside_id:
+            owner = _name(ctx, OutsideOwner, str(o.owner_outside_id))
+        else:
+            owner = _name(ctx, Entity, str(o.owner_entity_id))
         owned = _name(ctx, Entity, str(o.owned_entity_id))
         lines = [
             {"label": f"{owner} in {owned}: {k}", "before": str(getattr(o, k)), "after": str(v)}

@@ -46,7 +46,7 @@ import {
   friendly,
   pct,
 } from "@/lib/format";
-import type { Entity, Ownership, Taxpayer } from "@/lib/types";
+import type { Entity, OutsideOwner, Ownership, Taxpayer } from "@/lib/types";
 
 const QBO_RESULTS: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "QuickBooks connected." },
@@ -76,6 +76,7 @@ function Setup() {
   const [entities, setEntities] = useState<Entity[]>([]);
   const [taxpayers, setTaxpayers] = useState<Taxpayer[]>([]);
   const [owners, setOwners] = useState<Ownership[]>([]);
+  const [outside, setOutside] = useState<OutsideOwner[]>([]);
   const [busy, setBusy] = useState("");
   const [modal, setModal] = useState<"" | "entity" | "owner" | "share">("");
   const [editEntity, setEditEntity] = useState<Entity | null>(null);
@@ -87,14 +88,16 @@ function Setup() {
   } | null>(null);
 
   const load = useCallback(async () => {
-    const [e, t, o] = await Promise.all([
+    const [e, t, o, x] = await Promise.all([
       get<Entity[]>(`${base}/entities`),
       get<Taxpayer[]>(`${base}/taxpayers`),
       get<Ownership[]>(`${base}/ownership`),
+      get<OutsideOwner[]>(`${base}/outside-owners`),
     ]);
     setEntities(e);
     setTaxpayers(t);
     setOwners(o);
+    setOutside(x);
   }, [base]);
   useEffect(() => {
     load().catch((e: unknown) => toast.error(friendly(e)));
@@ -143,6 +146,7 @@ function Setup() {
   const name = (id: string) =>
     taxpayers.find((t) => t.id === id)?.display_name ??
     entities.find((e) => e.id === id)?.legal_name ??
+    outside.find((x) => x.id === id)?.name ??
     "Owner";
   const statusEnt = (id: string) => status.entities.find((e) => e.id === id);
   const allOwned =
@@ -737,6 +741,7 @@ function Setup() {
         onSaved={reload}
         entities={entities}
         taxpayers={taxpayers}
+        outside={outside}
         totals={Object.fromEntries(
           status.entities.map((e) => [e.id, Number(e.ownership_pct)]),
         )}
@@ -1137,6 +1142,7 @@ function ShareModal({
   onSaved,
   entities,
   taxpayers,
+  outside,
   totals,
 }: {
   open: boolean;
@@ -1144,6 +1150,7 @@ function ShareModal({
   onSaved: () => Promise<void>;
   entities: Entity[];
   taxpayers: Taxpayer[];
+  outside: OutsideOwner[];
   totals: Record<string, number>;
 }) {
   const { base } = usePlan();
@@ -1227,6 +1234,15 @@ function ShareModal({
                   </option>
                 ))}
             </optgroup>
+            {outside.length > 0 && (
+              <optgroup label="Outside owners (not modeled)">
+                {outside.map((x) => (
+                  <option key={x.id} value={`o:${x.id}`}>
+                    {x.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </Select>
         </Field>
         <Field
@@ -1275,7 +1291,9 @@ function ShareModal({
 
 function ownerBody(v: string): Record<string, string> {
   const [kind, id = ""] = v.split(":");
-  return kind === "e" ? { owner_entity_id: id } : { owner_taxpayer_id: id };
+  if (kind === "e") return { owner_entity_id: id };
+  if (kind === "o") return { owner_outside_id: id };
+  return { owner_taxpayer_id: id };
 }
 
 export default function SetupPage() {

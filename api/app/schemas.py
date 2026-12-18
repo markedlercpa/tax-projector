@@ -56,6 +56,9 @@ FilingStatus = Literal["mfj", "single", "mfs", "hoh"]
 
 
 BooksSource = Literal["qbo", "import", "manual"]
+OutsideType = Literal[
+    "corporation", "individual", "partnership", "trust", "tax_exempt", "foreign", "other"
+]
 
 
 class EntityUpdate(Strict):
@@ -125,9 +128,24 @@ class TaxpayerCreate(Strict):
     diagram_y: float | None = None
 
 
+class OutsideOwnerCreate(Strict):
+    name: str = Field(min_length=1, max_length=200)
+    owner_type: OutsideType = "other"
+    note: str = Field(default="", max_length=500)
+    diagram_x: float | None = None
+    diagram_y: float | None = None
+
+
+class OutsideOwnerUpdate(Strict):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    owner_type: OutsideType | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+
 class OwnershipCreate(Strict):
     owner_taxpayer_id: str | None = None
     owner_entity_id: str | None = None
+    owner_outside_id: str | None = None
     owned_entity_id: str
     profit_pct: str
     material_participation: bool = True
@@ -243,7 +261,7 @@ class TbEntry(Strict):
 
 
 class NodePosition(Strict):
-    kind: Literal["entity", "taxpayer"]
+    kind: Literal["entity", "taxpayer", "outside"]
     id: str
     x: float
     y: float

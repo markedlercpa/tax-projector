@@ -42,11 +42,13 @@ class PlanEntity:
 @dataclass(frozen=True)
 class PlanOwnership:
     owner_id: str
-    owner_kind: str  # taxpayer or entity
+    owner_kind: str  # taxpayer, entity, or outside (not modeled; its share stops there)
     owned_id: str
     profit_pct: Decimal
     material_participation: bool = True
     limited_partner: bool = False
+    owner_type: str = ""  # outside owners only
+    owner_name: str = ""  # outside owners only
 
 
 @dataclass(frozen=True)
@@ -125,6 +127,11 @@ def _resolve_disregarded(
                     f"{cur.name} is disregarded and needs exactly one owner at 100%."
                 )
             o = ow[0]
+            if o.owner_kind == "outside":
+                raise StructureError(
+                    f"{cur.name} is disregarded into an outside owner, so it is not part of this "
+                    "plan. Remove it, or give it a return form."
+                )
             if o.owner_kind == "taxpayer":
                 target[e.id] = ("taxpayer", o.owner_id)
                 break
@@ -226,11 +233,12 @@ def build_entity_inputs(
         owner_edges[owned].append(
             OwnerEdge(
                 oid,
-                names.get(oid, ""),
+                names.get(oid, o.owner_name),
                 kind,
                 o.profit_pct,
                 o.material_participation,
                 o.limited_partner,
+                o.owner_type,
             )
         )
         if kind == "entity":
@@ -271,6 +279,8 @@ def compute_plan(pi: PlanInput, rates: RateTable, marginal: bool = True) -> Plan
         for f in r.flows:
             if f.owner_kind == "entity":
                 inbound.setdefault(f.owner_id, []).append(f)
+            elif f.owner_kind == "outside":
+                continue  # an outside owner's share is reported on the K-1 and stops there
             else:
                 to_people.setdefault(f.owner_id, []).append(f)
     people: list[Form1040Result] = []

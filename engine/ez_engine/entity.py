@@ -37,10 +37,51 @@ SEP_RULES = ("sep_interest", "sep_dividends", "sep_capital_gain", "sep_rental", 
 class OwnerEdge:
     owner_id: str
     owner_name: str
-    owner_kind: str  # taxpayer or entity
+    owner_kind: str  # taxpayer, entity, or outside (an owner not modeled in this plan)
     profit_pct: Decimal  # 100 = 100%
     material_participation: bool = True
     limited_partner: bool = False
+    owner_type: str = ""  # outside owners: corporation, individual, partnership, trust, ...
+
+
+OUTSIDE_TYPES = (
+    "corporation",
+    "individual",
+    "partnership",
+    "trust",
+    "tax_exempt",
+    "foreign",
+    "other",
+)
+
+
+def _individual_owner(o: OwnerEdge) -> bool:
+    """Owners whose share a state PTET covers: plan people and outside individuals or trusts."""
+    return o.owner_kind == "taxpayer" or (
+        o.owner_kind == "outside" and o.owner_type in ("individual", "trust")
+    )
+
+
+def s_corp_outside_owner_issue(owner_type: str) -> str:
+    """Why an outside owner of this type may not hold S corporation stock ('' when eligible)."""
+    if owner_type in ("corporation", "partnership"):
+        return (
+            "a corporation or partnership is not an eligible S shareholder, so the S election "
+            "terminates (Sec. 1361(b)(1)(B); Sec. 1362(d)(2)). Treat the company as a "
+            "partnership or C corporation, or confirm the facts."
+        )
+    if owner_type == "foreign":
+        return (
+            "a nonresident alien is not an eligible S shareholder, so the S election terminates "
+            "(Sec. 1361(b)(1)(C); Sec. 1362(d)(2))."
+        )
+    if owner_type in ("trust", "tax_exempt", "other"):
+        return (
+            "confirm it is an eligible S shareholder: a grantor, QSST or ESBT trust "
+            "(Sec. 1361(c)(2), (d), (e)) or a Sec. 401(a) plan or 501(c)(3) organization "
+            "(Sec. 1361(c)(6))."
+        )
+    return ""
 
 
 @dataclass(frozen=True)
@@ -401,9 +442,7 @@ def _compute_entity(inp: EntityInput, rates: RateTable) -> EntityResult:
 
     # State entity-level tax.
     state_tax, state_kind = ZERO, ""
-    individual_pct = (
-        sum((o.profit_pct for o in inp.owners if o.owner_kind == "taxpayer"), ZERO) / HUNDRED
-    )
+    individual_pct = sum((o.profit_pct for o in inp.owners if _individual_owner(o)), ZERO) / HUNDRED
     base_for_state = max(
         ordinary_pre_state
         + (
@@ -565,6 +604,10 @@ def _compute_entity(inp: EntityInput, rates: RateTable) -> EntityResult:
                 "(Sec. 1361(b)(1)(B)). Confirm the owner is a qualifying trust, estate or a "
                 "disregarded entity of an individual."
             )
+        for o in inp.owners:
+            note = s_corp_outside_owner_issue(o.owner_type) if o.owner_kind == "outside" else ""
+            if note:
+                flags.append(f"{o.owner_name}: {note}")
         if obi > 0 and officer <= 0:
             flags.append(
                 "No officer compensation is projected while the S corporation has income. "
@@ -604,7 +647,11 @@ def _compute_entity(inp: EntityInput, rates: RateTable) -> EntityResult:
             else:
                 se = ZERO
             ptet: tuple[tuple[str, Decimal], ...] = ()
-            if state_kind.endswith("pass-through entity tax") and o.owner_kind == "taxpayer":
+            if (
+                state_kind.endswith("pass-through entity tax")
+                and o.owner_kind == "taxpayer"
+                and individual_pct
+            ):
                 ptet = ((st, cents(state_tax * o.profit_pct / HUNDRED / individual_pct)),)
             inbound_items = tuple(
                 q.scaled(o.profit_pct, o.material_participation)

@@ -327,3 +327,42 @@ def test_separately_stated_items_flow(rates: RateTable) -> None:
     f = e.flows[0]
     assert f.interest == D("10000.00") and f.charitable == D("5000.00")
     assert p_of(res).lines["interest"] == D("10000.00")
+
+
+def outside(owner: str, owned: str, pct: str, otype: str = "corporation") -> PlanOwnership:
+    return PlanOwnership(owner, "outside", owned, D(pct), owner_type=otype, owner_name="Cocomedia")
+
+
+def test_outside_owner_share_stops_at_the_k1(rates: RateTable) -> None:
+    op = PlanEntity("op", "OpCo", "1065", (revenue("100000"),))
+    res = run(rates, [op], [person()], [own("p1", "op", "40"), outside("cm", "op", "60")])
+    e = ent(res, "op")
+    shares = {f.owner_id: f.ordinary_income for f in e.flows}
+    assert shares == {"p1": D("40000.00"), "cm": D("60000.00")}
+    assert next(f for f in e.flows if f.owner_id == "cm").owner_kind == "outside"
+    assert p_of(res).lines["k1_income"] == D("40000.00")
+    assert not any("has no owner" in w for w in res.warnings)
+
+
+def test_outside_corporation_breaks_s_election(rates: RateTable) -> None:
+    res = run(rates, [scorp()], [person()], [own("p1", "s1", "70"), outside("cm", "s1", "30")])
+    assert any("Cocomedia" in f and "1362(d)(2)" in f for f in ent(res, "s1").flags)
+    ok = run(
+        rates,
+        [scorp()],
+        [person()],
+        [own("p1", "s1", "70"), outside("x", "s1", "30", "individual")],
+    )
+    assert not any("eligible S shareholder" in f for f in ent(ok, "s1").flags)
+
+
+def test_outside_dividends_do_not_reach_people(rates: RateTable) -> None:
+    c = PlanEntity("c", "C", "1120", (revenue("200000"),), inputs={"dividends_paid": D("10000")})
+    res = run(rates, [c], [person()], [own("p1", "c", "25"), outside("cm", "c", "75")])
+    assert p_of(res).lines["qualified_dividends"] == D("2500.00")
+
+
+def test_disregarded_into_outside_owner_is_an_error(rates: RateTable) -> None:
+    d = PlanEntity("d", "D", "Disregarded", (revenue("1000"),))
+    with pytest.raises(StructureError, match="outside owner"):
+        run(rates, [d], [], [outside("cm", "d", "100")])

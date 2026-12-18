@@ -34,7 +34,7 @@ def web(partner: Any, sample: dict[str, Any]) -> Iterator[dict[str, Any]]:  # no
 
     hold = entity("Zeta Holdings LLC", "1065", state="MD")
     opco = entity("Zeta Operating LLC", "Disregarded")
-    yield {"base": base, "hold": hold, "opco": opco, "entity": entity, **sample}
+    yield {"base": base, "hold": hold, "opco": opco, "make_entity": entity, **sample}
     for eid in reversed(made):
         partner.delete(f"{base}/entities/{eid}")
 
@@ -283,3 +283,102 @@ def test_entity_choice(partner: Any, sample: dict[str, Any]) -> None:  # noqa: F
     assert out["qsbs"] is not None and out["qsbs"]["exclusion_cap"]
     s_corp = next(x for x in out["rows"] if x["return_form"] == "1120-S")
     assert s_corp["is_current"] is True
+
+
+def _outside(partner: Any, base: str, name: str, owner_type: str) -> str:
+    r = partner.post(f"{base}/outside-owners", json={"name": name, "owner_type": owner_type})
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+def test_outside_owner_crud_and_share(partner: Any, web: dict[str, Any]) -> None:
+    base = web["base"]
+    xo = _outside(partner, base, "Kappa Media Inc", "corporation")
+    assert partner.post(f"{base}/outside-owners", json={"name": ""}).status_code == 422
+    bad = partner.post(f"{base}/outside-owners", json={"name": "X", "owner_type": "alien"})
+    assert bad.status_code == 422
+    r = partner.patch(f"{base}/outside-owners/{xo}", json={"note": "Investor since 2024"})
+    assert r.status_code == 200 and r.json()["note"] == "Investor since 2024"
+    r = _own(partner, base, owner_outside_id=xo, owned_entity_id=web["hold"], profit_pct="40")
+    assert r.status_code == 201, r.text
+    assert r.json()["owner_kind"] == "outside" and r.json()["owner_id"] == xo
+    s = partner.get(f"{base}/structure").json()
+    assert [x["name"] for x in s["outside_owners"]] == ["Kappa Media Inc"]
+    r = partner.put(
+        f"{base}/structure/positions",
+        json={"nodes": [{"kind": "outside", "id": xo, "x": 10, "y": -200}]},
+    )
+    assert r.status_code == 204, r.text
+    r = partner.delete(f"{base}/outside-owners/{xo}")
+    assert r.status_code == 204
+    s = partner.get(f"{base}/structure").json()
+    assert s["outside_owners"] == []
+    assert not any(o["owned_entity_id"] == web["hold"] for o in s["ownership"])
+
+
+def test_other_owners_fill(partner: Any, web: dict[str, Any]) -> None:
+    base = web["base"]
+    _own(
+        partner,
+        base,
+        owner_taxpayer_id=web["taxpayer"],
+        owned_entity_id=web["hold"],
+        profit_pct="70",
+    )
+    r = partner.post(f"{base}/entities/{web['hold']}/other-owners")
+    assert r.status_code == 200, r.text
+    assert Decimal(r.json()["profit_pct"]) == Decimal("30")
+    s = partner.get(f"{base}/structure").json()
+    other = [x for x in s["outside_owners"] if x["name"] == "Other owners"]
+    assert len(other) == 1 and other[0]["owner_type"] == "other"
+    again = partner.post(f"{base}/entities/{web['hold']}/other-owners")
+    assert again.status_code == 200 and Decimal(again.json()["profit_pct"]) == Decimal("30")
+    full = partner.post(f"{base}/entities/{web['entity']}/other-owners")
+    assert full.status_code == 422 and "100%" in full.json()["detail"]
+    partner.delete(f"{base}/outside-owners/{other[0]['id']}")
+
+
+def test_outside_owner_breaks_s_election(partner: Any, web: dict[str, Any]) -> None:
+    base = web["base"]
+    scorp = web["make_entity"]("Zeta Services Inc", "1120-S", state="MD")
+    xo = _outside(partner, base, "Kappa Media Inc", "corporation")
+    tr = _outside(partner, base, "Lambda Family Trust", "trust")
+    _own(partner, base, owner_taxpayer_id=web["taxpayer"], owned_entity_id=scorp, profit_pct="80")
+    _own(partner, base, owner_outside_id=xo, owned_entity_id=scorp, profit_pct="10")
+    _own(partner, base, owner_outside_id=tr, owned_entity_id=scorp, profit_pct="10")
+    issues = partner.get(f"{base}/structure").json()["issues"]
+    errs = [i for i in issues if "Kappa Media Inc" in i["message"]]
+    warns = [i for i in issues if "Lambda Family Trust" in i["message"]]
+    assert errs and errs[0]["level"] == "error" and "1361(b)(1)(B)" in errs[0]["message"]
+    assert warns and warns[0]["level"] == "warning"
+    partner.delete(f"{base}/outside-owners/{xo}")
+    partner.delete(f"{base}/outside-owners/{tr}")
+
+
+def test_outside_share_stays_out_of_people(partner: Any, web: dict[str, Any]) -> None:
+    base = web["base"]
+    xo = _outside(partner, base, "Kappa Media Inc", "corporation")
+    _own(
+        partner,
+        base,
+        owner_taxpayer_id=web["taxpayer"],
+        owned_entity_id=web["hold"],
+        profit_pct="60",
+    )
+    _own(partner, base, owner_outside_id=xo, owned_entity_id=web["hold"], profit_pct="40")
+    _own(partner, base, owner_entity_id=web["hold"], owned_entity_id=web["opco"], profit_pct="100")
+    r = partner.post(f"{base}/plans/{web['plan']}/calculate")
+    assert r.status_code == 200, r.text
+    res = r.json()["results"]
+    hold = next(e for e in res["entities"] if e["entity_id"] == web["hold"])
+    k1 = {k["owner_id"]: k for k in hold["k1s"]}
+    assert set(k1) == {web["taxpayer"], xo}
+    assert k1[xo]["owner_name"] == "Kappa Media Inc"
+    assert xo not in {t["taxpayer_id"] for t in res["taxpayers"]}
+    partner.delete(f"{base}/outside-owners/{xo}")
+
+
+def test_viewer_cannot_add_outside_owner(make_user: Any, web: dict[str, Any]) -> None:
+    viewer = make_user("Viewer")
+    r = viewer.post(f"{web['base']}/outside-owners", json={"name": "Kappa Media Inc"})
+    assert r.status_code in (403, 404)

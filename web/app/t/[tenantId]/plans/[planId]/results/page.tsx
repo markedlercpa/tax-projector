@@ -231,10 +231,11 @@ export default function ResultsPage() {
               lines.push({ label: "Research credit, Sec. 41", value: e.rd_credit });
             for (const k of e.k1s) {
               const who = k.owner_name || "Owner";
+              const outside = k.owner_kind === "outside" ? ", outside owner, not taxed in this plan" : "";
               lines.push({
                 label: isC
-                  ? `Dividends to ${who} (${pct(k.profit_pct)})`
-                  : `K-1 to ${who} (${pct(k.profit_pct)})`,
+                  ? `Dividends to ${who} (${pct(k.profit_pct)}${outside})`
+                  : `K-1 to ${who} (${pct(k.profit_pct)}${outside})`,
                 value: isC ? k.ordinary_dividends : k.ordinary_income,
                 indent: true,
               });

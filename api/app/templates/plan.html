@@ -107,7 +107,7 @@
     <tr><th>K-1 owner</th><th class="num">Share</th><th class="num">Ordinary income</th>
       {% if e.return_form == "1065" %}<th class="num">Guaranteed payments</th>{% endif %}</tr>
     {% for k in e.k1s %}
-    <tr><td>{{ k.owner_name }}</td><td class="num">{{ k.profit_pct }}%</td>
+    <tr><td>{{ k.owner_name }}{% if k.owner_kind == "outside" %} (outside owner, not taxed in this plan){% endif %}</td><td class="num">{{ k.profit_pct }}%</td>
         <td class="num">{{ k.ordinary_income | money }}</td>
         {% if e.return_form == "1065" %}<td class="num">{{ k.guaranteed_payments | money }}</td>{% endif %}</tr>
     {% endfor %}

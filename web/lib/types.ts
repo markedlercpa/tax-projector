@@ -248,20 +248,31 @@ export type Deliverable = {
 };
 export type Ownership = {
   id: string;
-  owner_kind: "taxpayer" | "entity";
+  owner_kind: "taxpayer" | "entity" | "outside";
   owner_id: string;
   owner_taxpayer_id: string | null;
   owner_entity_id: string | null;
+  owner_outside_id: string | null;
   owned_entity_id: string;
   profit_pct: string;
   material_participation: boolean;
   limited_partner: boolean;
+};
+export type OutsideType = "corporation" | "individual" | "partnership" | "trust" | "tax_exempt" | "foreign" | "other";
+export type OutsideOwner = {
+  id: string;
+  name: string;
+  owner_type: OutsideType;
+  note: string;
+  diagram_x: number | null;
+  diagram_y: number | null;
 };
 export type StructureIssue = { entity_id: string; level: "error" | "warning"; message: string };
 export type Structure = {
   entities: Entity[];
   taxpayers: Taxpayer[];
   ownership: Ownership[];
+  outside_owners: OutsideOwner[];
   issues: StructureIssue[];
 };
 export type InputDef = {

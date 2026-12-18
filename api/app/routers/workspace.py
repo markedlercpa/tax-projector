@@ -8,7 +8,17 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app import crypto
-from app.models import AuditEvent, Entity, Ownership, Plan, QboConnection, Taxpayer, TenantMember
+from app.models import (
+    AuditEvent,
+    Entity,
+    OutsideOwner,
+    Ownership,
+    Plan,
+    QboConnection,
+    Taxpayer,
+    TenantMember,
+    owner_kind,
+)
 from app.permissions import Action
 from app.routers.common import get_or_404, parse_id
 from app.routers.firm import tenant_out
@@ -17,6 +27,8 @@ from app.schemas import (
     EntityUpdate,
     MemberCreate,
     MemberUpdate,
+    OutsideOwnerCreate,
+    OutsideOwnerUpdate,
     OwnershipCreate,
     OwnershipUpdate,
     PlanCreate,
@@ -306,10 +318,11 @@ def delete_taxpayer(taxpayer_id: str, ctx: TenantContext = Depends(tenant_contex
 def ownership_out(o: Ownership) -> dict[str, Any]:
     return {
         "id": str(o.id),
-        "owner_kind": "taxpayer" if o.owner_taxpayer_id else "entity",
-        "owner_id": str(o.owner_taxpayer_id or o.owner_entity_id),
+        "owner_kind": owner_kind(o),
+        "owner_id": str(o.owner_taxpayer_id or o.owner_entity_id or o.owner_outside_id),
         "owner_taxpayer_id": str(o.owner_taxpayer_id) if o.owner_taxpayer_id else None,
         "owner_entity_id": str(o.owner_entity_id) if o.owner_entity_id else None,
+        "owner_outside_id": str(o.owner_outside_id) if o.owner_outside_id else None,
         "owned_entity_id": str(o.owned_entity_id),
         "profit_pct": str(o.profit_pct),
         "material_participation": o.material_participation,
@@ -354,11 +367,13 @@ def add_ownership(
     body: OwnershipCreate, ctx: TenantContext = Depends(tenant_context)
 ) -> dict[str, Any]:
     ctx.require(Action.CREATE_WORKSPACE)
-    if (body.owner_taxpayer_id is None) == (body.owner_entity_id is None):
-        raise HTTPException(422, "Choose one owner: a person or an entity")
+    picked = [body.owner_taxpayer_id, body.owner_entity_id, body.owner_outside_id]
+    if sum(x is not None for x in picked) != 1:
+        raise HTTPException(422, "Choose one owner: a person, an entity or an outside owner")
     e = get_or_404(ctx, Entity, body.owned_entity_id)
     t = get_or_404(ctx, Taxpayer, body.owner_taxpayer_id) if body.owner_taxpayer_id else None
     oe = get_or_404(ctx, Entity, body.owner_entity_id) if body.owner_entity_id else None
+    xo = get_or_404(ctx, OutsideOwner, body.owner_outside_id) if body.owner_outside_id else None
     if oe is not None:
         if oe.id == e.id:
             raise HTTPException(422, "An entity cannot own itself")
@@ -370,6 +385,7 @@ def add_ownership(
         tenant_id=ctx.tenant_id,
         owner_taxpayer_id=t.id if t else None,
         owner_entity_id=oe.id if oe else None,
+        owner_outside_id=xo.id if xo else None,
         owned_entity_id=e.id,
         profit_pct=Decimal(body.profit_pct),
         material_participation=body.material_participation,
@@ -419,21 +435,27 @@ def structure(ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
     """Entities, people and ownership edges for the structure designer, with checks."""
     ents = list(ctx.db.scalars(select(Entity).order_by(Entity.legal_name)))
     tps = list(ctx.db.scalars(select(Taxpayer).order_by(Taxpayer.display_name)))
+    outs = list(ctx.db.scalars(select(OutsideOwner).order_by(OutsideOwner.name)))
     edges = list(ctx.db.scalars(select(Ownership)))
     conns = {c.entity_id: c for c in ctx.db.scalars(select(QboConnection))}
     return {
         "entities": [entity_out(e, conns.get(e.id)) for e in ents],
         "taxpayers": [taxpayer_out(t) for t in tps],
+        "outside_owners": [outside_out(x) for x in outs],
         "ownership": [ownership_out(o) for o in edges],
-        "issues": structure_issues(ents, edges),
+        "issues": structure_issues(ents, edges, outs),
     }
 
 
-def structure_issues(ents: list[Entity], edges: list[Ownership]) -> list[dict[str, str]]:
+def structure_issues(
+    ents: list[Entity], edges: list[Ownership], outs: list[OutsideOwner] | None = None
+) -> list[dict[str, str]]:
     from ez_engine import PlanEntity, PlanOwnership, StructureError
     from ez_engine import PlanInput as EnginePlan
+    from ez_engine.entity import s_corp_outside_owner_issue
     from ez_engine.plan import build_entity_inputs
 
+    out_by_id = {x.id: x for x in outs or []}
     issues: list[dict[str, str]] = []
     by_owned: dict[Any, list[Ownership]] = {}
     for o in edges:
@@ -466,6 +488,21 @@ def structure_issues(ents: list[Entity], edges: list[Ownership]) -> list[dict[st
                     "(Sec. 1361(b)(1)(B)) unless it is disregarded into an individual.",
                 }
             )
+        if e.return_form == "1120-S":
+            for o in mine:
+                x = out_by_id.get(o.owner_outside_id) if o.owner_outside_id else None
+                note = s_corp_outside_owner_issue(x.owner_type) if x else ""
+                if x and note:
+                    issues.append(
+                        {
+                            "entity_id": str(e.id),
+                            "level": "warning"
+                            if x.owner_type in ("trust", "tax_exempt", "other")
+                            else "error",
+                            "message": f"{e.legal_name}: {x.name} is an outside "
+                            f"{x.owner_type.replace('_', '-')} owner; {note}",
+                        }
+                    )
         if e.return_form == "1065" and len(mine) == 1:
             issues.append(
                 {
@@ -485,7 +522,9 @@ def structure_issues(ents: list[Entity], edges: list[Ownership]) -> list[dict[st
                     "message": f"{e.legal_name}: {e.return_form} needs one owner at 100%.",
                 }
             )
-        if e.return_form == "Schedule C" and any(o.owner_entity_id for o in mine):
+        if e.return_form == "Schedule C" and any(
+            o.owner_entity_id or o.owner_outside_id for o in mine
+        ):
             issues.append(
                 {
                     "entity_id": str(e.id),
@@ -501,8 +540,8 @@ def structure_issues(ents: list[Entity], edges: list[Ownership]) -> list[dict[st
                 (),
                 tuple(
                     PlanOwnership(
-                        str(o.owner_taxpayer_id or o.owner_entity_id),
-                        "taxpayer" if o.owner_taxpayer_id else "entity",
+                        str(o.owner_taxpayer_id or o.owner_entity_id or o.owner_outside_id),
+                        owner_kind(o),
                         str(o.owned_entity_id),
                         o.profit_pct,
                     )
@@ -518,13 +557,126 @@ def structure_issues(ents: list[Entity], edges: list[Ownership]) -> list[dict[st
 @router.put("/structure/positions", status_code=204)
 def save_positions(body: PositionsUpdate, ctx: TenantContext = Depends(tenant_context)) -> None:
     ctx.require(Action.CREATE_WORKSPACE)
+    kinds: dict[str, Any] = {"entity": Entity, "taxpayer": Taxpayer, "outside": OutsideOwner}
     for n in body.nodes:
-        obj: Entity | Taxpayer = (
-            get_or_404(ctx, Entity, n.id) if n.kind == "entity" else get_or_404(ctx, Taxpayer, n.id)
-        )
+        obj: Entity | Taxpayer | OutsideOwner = get_or_404(ctx, kinds[n.kind], n.id)
         obj.diagram_x = n.x
         obj.diagram_y = n.y
     ctx.db.flush()
+
+
+def outside_out(x: OutsideOwner) -> dict[str, Any]:
+    return {
+        "id": str(x.id),
+        "name": x.name,
+        "owner_type": x.owner_type,
+        "note": x.note,
+        "diagram_x": x.diagram_x,
+        "diagram_y": x.diagram_y,
+    }
+
+
+@router.get("/outside-owners")
+def outside_owners(ctx: TenantContext = Depends(tenant_context)) -> list[dict[str, Any]]:
+    return [
+        outside_out(x) for x in ctx.db.scalars(select(OutsideOwner).order_by(OutsideOwner.name))
+    ]
+
+
+@router.post("/outside-owners", status_code=201)
+def add_outside_owner(
+    body: OutsideOwnerCreate, ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    ctx.require(Action.CREATE_WORKSPACE)
+    x = OutsideOwner(
+        tenant_id=ctx.tenant_id,
+        name=body.name.strip(),
+        owner_type=body.owner_type,
+        note=body.note,
+        diagram_x=body.diagram_x,
+        diagram_y=body.diagram_y,
+    )
+    ctx.db.add(x)
+    ctx.db.flush()
+    ctx.audit("outside_owner.create", "outside_owner", x.id, after=outside_out(x))
+    return outside_out(x)
+
+
+@router.patch("/outside-owners/{owner_id}")
+def update_outside_owner(
+    owner_id: str, body: OutsideOwnerUpdate, ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    ctx.require(Action.CREATE_WORKSPACE)
+    x = get_or_404(ctx, OutsideOwner, owner_id)
+    before = outside_out(x)
+    if body.name is not None:
+        x.name = body.name.strip()
+    if body.owner_type is not None:
+        x.owner_type = body.owner_type
+    if body.note is not None:
+        x.note = body.note
+    ctx.db.flush()
+    ctx.audit("outside_owner.update", "outside_owner", x.id, before, outside_out(x))
+    return outside_out(x)
+
+
+@router.delete("/outside-owners/{owner_id}", status_code=204)
+def delete_outside_owner(owner_id: str, ctx: TenantContext = Depends(tenant_context)) -> None:
+    ctx.require(Action.CREATE_WORKSPACE)
+    x = get_or_404(ctx, OutsideOwner, owner_id)
+    shares = list(ctx.db.scalars(select(Ownership).where(Ownership.owner_outside_id == x.id)))
+    ctx.audit(
+        "outside_owner.delete",
+        "outside_owner",
+        x.id,
+        before=outside_out(x) | {"removed_shares": len(shares)},
+    )
+    for o in shares:
+        ctx.db.delete(o)
+    ctx.db.flush()
+    ctx.db.delete(x)
+
+
+OTHER_OWNERS = "Other owners"
+
+
+@router.post("/entities/{entity_id}/other-owners")
+def fill_other_owners(
+    entity_id: str, ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    """Give the rest of an entity (up to 100%) to one shared "Other owners" outside owner."""
+    ctx.require(Action.CREATE_WORKSPACE)
+    e = get_or_404(ctx, Entity, entity_id)
+    x = ctx.db.scalars(select(OutsideOwner).where(OutsideOwner.name == OTHER_OWNERS)).first()
+    if x is None:
+        x = OutsideOwner(tenant_id=ctx.tenant_id, name=OTHER_OWNERS, owner_type="other")
+        ctx.db.add(x)
+        ctx.db.flush()
+        ctx.audit("outside_owner.create", "outside_owner", x.id, after=outside_out(x))
+    o = ctx.db.scalars(
+        select(Ownership).where(
+            Ownership.owner_outside_id == x.id, Ownership.owned_entity_id == e.id
+        )
+    ).first()
+    rest = 100 - _owned_total(ctx, e.id, o.id if o else None)
+    if rest <= 0:
+        raise HTTPException(422, f"{e.legal_name} is already owned 100%")
+    if o is None:
+        o = Ownership(
+            tenant_id=ctx.tenant_id,
+            owner_outside_id=x.id,
+            owned_entity_id=e.id,
+            profit_pct=rest,
+        )
+        ctx.db.add(o)
+        ctx.db.flush()
+        ctx.audit("ownership.create", "ownership", o.id, after=ownership_out(o))
+    else:
+        before = ownership_out(o)
+        o.profit_pct = rest
+        ctx.db.flush()
+        ctx.audit("ownership.update", "ownership", o.id, before, ownership_out(o))
+    return ownership_out(o)
 
 
 @router.get("/plans")

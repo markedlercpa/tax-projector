@@ -17,10 +17,12 @@ from app.models import (
     CalcRun,
     Entity,
     ManualAdjustment,
+    OutsideOwner,
     Ownership,
     Plan,
     PlanInput,
     Taxpayer,
+    owner_kind,
 )
 from app.services.projections import build_grid
 from app.services.rates import load_rate_table
@@ -59,6 +61,7 @@ def build_snapshot(db: Session, plan: Plan) -> dict[str, Any]:
     entities = db.scalars(select(Entity).order_by(Entity.legal_name)).all()
     taxpayers = db.scalars(select(Taxpayer).order_by(Taxpayer.display_name)).all()
     owners = db.scalars(select(Ownership)).all()
+    outside = {x.id: x for x in db.scalars(select(OutsideOwner))}
     inputs = _inputs(list(db.scalars(select(PlanInput).where(PlanInput.plan_id == plan.id))))
     snap_entities = []
     for e in entities:
@@ -113,13 +116,21 @@ def build_snapshot(db: Session, plan: Plan) -> dict[str, Any]:
         ],
         "ownership": [
             {
-                "owner_id": str(o.owner_taxpayer_id or o.owner_entity_id),
-                "owner_kind": "taxpayer" if o.owner_taxpayer_id else "entity",
+                "owner_id": str(o.owner_taxpayer_id or o.owner_entity_id or o.owner_outside_id),
+                "owner_kind": owner_kind(o),
                 "owned_id": str(o.owned_entity_id),
                 "profit_pct": str(o.profit_pct),
                 "material_participation": o.material_participation,
                 "limited_partner": o.limited_partner,
             }
+            | (
+                {
+                    "owner_type": outside[o.owner_outside_id].owner_type,
+                    "owner_name": outside[o.owner_outside_id].name,
+                }
+                if o.owner_outside_id
+                else {}
+            )
             for o in sorted(owners, key=lambda o: str(o.id))
         ],
     }
@@ -179,6 +190,8 @@ def engine_input(snapshot: dict[str, Any]) -> EnginePlan:
                 Decimal(o["profit_pct"]),
                 bool(o["material_participation"]),
                 bool(o["limited_partner"]),
+                o.get("owner_type", ""),
+                o.get("owner_name", ""),
             )
             for o in snapshot["ownership"]
         ),
@@ -190,9 +203,11 @@ def compute_with(
 ) -> dict[str, Any]:
     pr = compute_plan(engine_input(snapshot), rates, marginal=marginal)
     out: dict[str, Any] = plan_result_dict(pr, rates.verified)
-    names = {e["id"]: e["name"] for e in snapshot["entities"]} | {
-        t["id"]: t["name"] for t in snapshot["taxpayers"]
-    }
+    names = (
+        {o["owner_id"]: o.get("owner_name", "") for o in snapshot["ownership"]}
+        | {e["id"]: e["name"] for e in snapshot["entities"]}
+        | {t["id"]: t["name"] for t in snapshot["taxpayers"]}
+    )
     tps = {t["id"]: t for t in snapshot["taxpayers"]}
     for e in out["entities"]:
         for k in e["k1s"]:
