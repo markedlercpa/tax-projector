@@ -335,3 +335,30 @@ export type PlanStatus = {
   calculation_current: boolean;
   rates_verified: boolean;
 };
+
+export type AssistantChange = { label: string; before: string | null; after: string | null };
+
+export type AssistantProposal = {
+  id: string;
+  number: number;
+  kind: string;
+  summary: string;
+  changes: AssistantChange[];
+  status: "pending" | "applied" | "rejected" | "failed";
+  error: string;
+  decided_at: string | null;
+};
+
+export type AssistantItem =
+  | { role: "user" | "assistant"; type: "text"; text: string }
+  | ({ role: "assistant"; type: "proposal" } & AssistantProposal);
+
+export type AssistantThread = {
+  configured: boolean;
+  can_edit: boolean;
+  model_note: string;
+  status: "idle" | "running" | "error";
+  activity: string;
+  error: string;
+  messages: AssistantItem[];
+};

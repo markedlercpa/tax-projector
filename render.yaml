@@ -67,6 +67,8 @@ services:
         generateValue: true
       - key: STATE_SIGNING_KEY
         generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false
 
   - type: worker
     name: ez-taxplan-worker

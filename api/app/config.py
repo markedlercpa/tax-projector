@@ -21,6 +21,8 @@ class Settings:
     token_enc_key: str = field(default_factory=lambda: _env("TOKEN_ENC_KEY"))
     state_signing_key: str = field(default_factory=lambda: _env("STATE_SIGNING_KEY"))
     web_origin: str = field(default_factory=lambda: _env("WEB_ORIGIN", "").rstrip("/"))
+    anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))
+    assistant_model: str = field(default_factory=lambda: _env("ASSISTANT_MODEL", "claude-opus-5-5"))
     job_mode: str = field(default_factory=lambda: _env("JOB_MODE", "rq"))  # rq or inline
 
     @property

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     Account,
+    AssistantThread,
     BookTaxItem,
     CalcRun,
     Deliverable,
@@ -44,6 +45,8 @@ def delete_plan(db: Session, plan: Plan) -> dict[str, int]:
     db.execute(delete(ManualAdjustment).where(ManualAdjustment.plan_id == plan.id))
     db.execute(delete(BookTaxItem).where(BookTaxItem.plan_id == plan.id))
     db.execute(delete(PlanInput).where(PlanInput.plan_id == plan.id))
+    # Messages and proposals go with the thread (ON DELETE CASCADE).
+    db.execute(delete(AssistantThread).where(AssistantThread.plan_id == plan.id))
     db.delete(plan)
     db.flush()
     return counts

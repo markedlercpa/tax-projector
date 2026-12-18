@@ -313,3 +313,46 @@ class PlanInput(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     updated_by: Mapped[str] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class AssistantThread(Base):
+    __tablename__ = "assistant_thread"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    user_oid: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="idle")
+    activity: Mapped[str] = mapped_column(Text, default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    updated_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class AssistantMessage(Base):
+    __tablename__ = "assistant_message"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    thread_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assistant_thread.id"))
+    seq: Mapped[int]
+    role: Mapped[str] = mapped_column(Text)
+    content: Mapped[Any] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class AssistantProposal(Base):
+    __tablename__ = "assistant_proposal"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    thread_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assistant_thread.id"))
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    number: Mapped[int]
+    kind: Mapped[str] = mapped_column(Text)
+    args: Mapped[Any] = mapped_column(JSONB)
+    summary: Mapped[str] = mapped_column(Text)
+    changes: Mapped[Any] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(Text, default="pending")
+    error: Mapped[str] = mapped_column(Text, default="")
+    reported: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    decided_at: Mapped[datetime | None]
+    decided_by: Mapped[str | None] = mapped_column(Text)

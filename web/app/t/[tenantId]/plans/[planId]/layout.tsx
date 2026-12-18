@@ -1,15 +1,19 @@
 "use client";
 
 import { ChevronRight, ShieldAlert } from "lucide-react";
+import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PlanProvider, usePlan } from "@/components/plan/PlanContext";
 import StepRail from "@/components/plan/StepRail";
+import AssistantPanel from "@/components/plan/AssistantPanel";
 import { Alert, Badge, Spinner } from "@/components/ui";
 import { dateOnly } from "@/lib/format";
 
 function PlanFrame({ children }: { children: React.ReactNode }) {
   const { ws, plan, status, base } = usePlan();
+  // Bumped when the assistant applies a change, so the open page reloads its data.
+  const [version, setVersion] = useState(0);
   return (
     <div>
       <div className="border-b border-slate-200 bg-white">
@@ -52,8 +56,11 @@ function PlanFrame({ children }: { children: React.ReactNode }) {
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <StepRail />
         </aside>
-        <main className="min-w-0">{children}</main>
+        <main key={version} className="min-w-0">
+          {children}
+        </main>
       </div>
+      <AssistantPanel onApplied={() => setVersion((v) => v + 1)} />
     </div>
   );
 }
