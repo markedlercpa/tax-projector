@@ -373,6 +373,22 @@ class AssistantProposal(Base):
     decided_by: Mapped[str | None] = mapped_column(Text)
 
 
+class AssistantFile(Base):
+    __tablename__ = "assistant_file"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    thread_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assistant_thread.id"))
+    name: Mapped[str] = mapped_column(Text)
+    media_type: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    size: Mapped[int]
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    text_content: Mapped[str] = mapped_column(Text, default="")
+    sent: Mapped[bool] = mapped_column(default=False)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
 def owner_kind(o: Ownership) -> str:
     """Which owner column a share row uses: taxpayer, entity or outside."""
     if o.owner_taxpayer_id:

@@ -5,17 +5,25 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from app.auth import Principal
 from app.db import new_session
-from app.models import AssistantMessage, AssistantProposal, AssistantThread, Plan, Tenant
+from app.models import (
+    AssistantFile,
+    AssistantMessage,
+    AssistantProposal,
+    AssistantThread,
+    Plan,
+    Tenant,
+)
 from app.permissions import Action
 from app.routers.common import get_or_404, parse_id
 from app.schemas import Strict
 from app.services import assistant
+from app.services import assistant_files as files
 from app.tenancy import NOT_FOUND, TenantContext, principal_scope, tenant_context
 
 router = APIRouter(prefix="/t/{tenant_id}/plans/{plan_id}/assistant")
@@ -25,7 +33,8 @@ STALE = timedelta(minutes=10)
 
 
 class ChatMessage(Strict):
-    text: str = Field(min_length=1, max_length=8000)
+    text: str = Field(default="", max_length=8000)
+    file_ids: list[str] = Field(default_factory=list, max_length=files.MAX_PER_MESSAGE)
 
 
 def _thread(ctx: TenantContext, plan: Plan, create: bool = False) -> AssistantThread | None:
@@ -72,6 +81,13 @@ def _messages(ctx: TenantContext, t: AssistantThread) -> list[dict[str, Any]]:
         .where(AssistantMessage.thread_id == t.id)
         .order_by(AssistantMessage.seq)
     ):
+        attached = [
+            {"id": str(b.get("file_id")), "name": b.get("name", ""), "size": b.get("size", 0)}
+            for b in m.content
+            if b.get("type") == "ez_file"
+        ]
+        if attached:
+            out.append({"role": "user", "type": "files", "files": attached})
         for b in m.content:
             kind = b.get("type")
             if kind == "text" and b.get("text", "").strip():
@@ -99,8 +115,20 @@ def thread_out(ctx: TenantContext, plan: Plan) -> dict[str, Any]:
         "model_note": "AI draft. A team member reviews every number and citation.",
     }
     if t is None:
-        return base | {"status": "idle", "activity": "", "error": "", "messages": []}
+        return base | {
+            "status": "idle",
+            "activity": "",
+            "error": "",
+            "messages": [],
+            "pending_files": [],
+        }
+    pending = ctx.db.scalars(
+        select(AssistantFile)
+        .where(AssistantFile.thread_id == t.id, AssistantFile.sent.is_(False))
+        .order_by(AssistantFile.created_at)
+    )
     return base | {
+        "pending_files": [files.file_out(f) for f in pending],
         "status": "running" if _running(t) else ("error" if t.error else "idle"),
         "activity": t.activity if _running(t) else "",
         "error": t.error,
@@ -189,11 +217,25 @@ def send(
     assert t is not None
     if _running(t):
         raise HTTPException(409, "The assistant is still working on your last message")
+    attach = []
+    for fid in dict.fromkeys(body.file_ids):
+        f = ctx.db.get(AssistantFile, parse_id(fid))
+        if f is None or f.thread_id != t.id:
+            raise NOT_FOUND
+        if f.sent:
+            raise HTTPException(409, f"{f.name} was already sent")
+        attach.append(f)
+    text = body.text.strip()
+    if not text and not attach:
+        raise HTTPException(422, "Type a message or attach a file")
     content: list[dict[str, Any]] = []
     updates = assistant.status_updates(ctx, t)
     if updates:
         content.append({"type": "text", "text": updates})
-    content.append({"type": "text", "text": body.text.strip()})
+    for f in attach:
+        f.sent = True
+        content.append({"type": "ez_file", "file_id": str(f.id), "name": f.name, "size": f.size})
+    content.append({"type": "text", "text": text or "Please review the attached file."})
     assistant._append(ctx, t, "user", content)
     t.status = "running"
     t.activity = "Thinking"
@@ -265,3 +307,79 @@ def clear(plan_id: str, ctx: TenantContext = Depends(tenant_context)) -> None:
         raise HTTPException(409, "Wait for the assistant to finish first")
     ctx.audit("assistant.clear", "assistant_thread", t.id)
     ctx.db.execute(delete(AssistantThread).where(AssistantThread.id == t.id))
+
+
+@router.post("/files", status_code=201)
+async def upload_file(
+    plan_id: str, request: Request, name: str = "", ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    """Attach a file to the next message. The body is the file itself; name is a query value."""
+    plan = get_or_404(ctx, Plan, plan_id)
+    if request.headers.get("content-length", "").isdigit() and (
+        int(request.headers["content-length"]) > files.MAX_FILE
+    ):
+        raise HTTPException(413, "Files can be up to 10 MB")
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf.extend(chunk)
+        if len(buf) > files.MAX_FILE:
+            raise HTTPException(413, "Files can be up to 10 MB")
+    if not buf:
+        raise HTTPException(422, "The file is empty")
+    data = bytes(buf)
+    clean = files.clean_name(name)
+    kind, media_type, text = files.sniff(clean, data)
+    t = _thread(ctx, plan, create=True)
+    assert t is not None
+    used = ctx.db.scalar(
+        select(func.coalesce(func.sum(AssistantFile.size), 0)).where(
+            AssistantFile.thread_id == t.id
+        )
+    )
+    if int(used or 0) + len(data) > files.MAX_THREAD:
+        raise HTTPException(413, "This chat has 30 MB of files. Start a new chat to attach more.")
+    f = AssistantFile(
+        tenant_id=ctx.tenant_id,
+        thread_id=t.id,
+        name=clean,
+        media_type=media_type,
+        kind=kind,
+        size=len(data),
+        data=data,
+        text_content=text,
+        created_by=ctx.principal.oid,
+    )
+    ctx.db.add(f)
+    ctx.db.flush()
+    ctx.audit("assistant.file", "assistant_file", f.id, after=files.file_out(f))
+    return files.file_out(f)
+
+
+def _file(ctx: TenantContext, plan: Plan, file_id: str) -> AssistantFile:
+    f = ctx.db.get(AssistantFile, parse_id(file_id))
+    t = _thread(ctx, plan)
+    if f is None or t is None or f.thread_id != t.id:
+        raise NOT_FOUND
+    return f
+
+
+@router.get("/files/{file_id}")
+def download_file(
+    plan_id: str, file_id: str, ctx: TenantContext = Depends(tenant_context)
+) -> Response:
+    f = _file(ctx, get_or_404(ctx, Plan, plan_id), file_id)
+    safe = f.name.replace('"', "'").encode("ascii", "replace").decode()
+    return Response(
+        content=f.data,
+        media_type=f.media_type,
+        headers={"Content-Disposition": f'attachment; filename="{safe}"'},
+    )
+
+
+@router.delete("/files/{file_id}", status_code=204)
+def remove_file(plan_id: str, file_id: str, ctx: TenantContext = Depends(tenant_context)) -> None:
+    """Remove a file that has not been sent yet."""
+    f = _file(ctx, get_or_404(ctx, Plan, plan_id), file_id)
+    if f.sent:
+        raise HTTPException(409, "Sent files stay with the chat; start a new chat to remove them")
+    ctx.db.delete(f)

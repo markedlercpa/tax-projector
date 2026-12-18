@@ -1,19 +1,55 @@
 "use client";
 
-import { Check, Loader2, MessageSquare, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { Check, FileText, Loader2, MessageSquare, Paperclip, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert, Badge, Button, cx } from "@/components/ui";
-import { del, get, post } from "@/lib/api";
+import { del, download, get, post, upload } from "@/lib/api";
 import { friendly } from "@/lib/format";
-import type { AssistantItem, AssistantProposal, AssistantThread } from "@/lib/types";
+import type { AssistantFileRef, AssistantItem, AssistantProposal, AssistantThread } from "@/lib/types";
 import { usePlan } from "./PlanContext";
 
 const STARTERS = [
   "Summarize this plan and the biggest open items.",
   "What planning inputs are missing for the owners?",
   "Compare reasonable compensation of $120,000, $150,000 and $180,000.",
+  "Add an outside owner that holds part of one of the entities.",
 ];
+
+const ACCEPT = ".pdf,.png,.jpg,.jpeg,.gif,.webp,.xlsx,.xlsm,.csv,.tsv,.txt,.md,.json";
+const MAX_MB = 10;
+
+function size(n: number) {
+  return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+}
+
+function FileChip({ f, onOpen, onRemove, dark }: { f: AssistantFileRef; onOpen?: () => void; onRemove?: () => void; dark?: boolean }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-xs",
+        dark ? "border-brand-400 bg-brand-700 text-white" : "border-slate-200 bg-white text-slate-700",
+      )}
+    >
+      <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      {onOpen ? (
+        <button type="button" onClick={onOpen} className="truncate underline-offset-2 hover:underline" title={`Download ${f.name}`}>
+          {f.name}
+        </button>
+      ) : (
+        <span className="truncate" title={f.name}>
+          {f.name}
+        </span>
+      )}
+      <span className={dark ? "text-brand-200" : "text-slate-400"}>{size(f.size)}</span>
+      {onRemove && (
+        <button type="button" onClick={onRemove} aria-label={`Remove ${f.name}`} className="rounded p-0.5 text-slate-400 hover:text-slate-700">
+          <X className="h-3 w-3" />
+        </button>
+      )}
+    </span>
+  );
+}
 
 /** Light formatting: paragraphs, "- " bullets and **bold**. No HTML from the model. */
 function Rich({ text }: { text: string }) {
@@ -68,6 +104,8 @@ function ProposalCard({
   busy: boolean;
   onDecide: (p: AssistantProposal, action: "apply" | "reject") => void;
 }) {
+  const [all, setAll] = useState(false);
+  const rows = all ? p.changes : p.changes.slice(0, 15);
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
       <div className="flex items-start justify-between gap-2">
@@ -78,7 +116,7 @@ function ProposalCard({
       </div>
       <table className="mt-2 w-full text-xs">
         <tbody>
-          {p.changes.map((c, i) => (
+          {rows.map((c, i) => (
             <tr key={i} className="border-t border-slate-100 align-top">
               <td className="py-1 pr-2 text-slate-600">{c.label}</td>
               {(c.before !== null || c.after !== null) && (
@@ -92,6 +130,11 @@ function ProposalCard({
           ))}
         </tbody>
       </table>
+      {p.changes.length > rows.length && (
+        <button type="button" className="mt-1 text-xs font-medium text-brand-700 hover:underline" onClick={() => setAll(true)}>
+          Show all {p.changes.length} changes
+        </button>
+      )}
       {p.status === "failed" && <p className="mt-2 text-xs text-rose-700">{p.error}</p>}
       {p.status === "pending" && (
         <div className="mt-3 flex gap-2">
@@ -122,11 +165,17 @@ export default function AssistantPanel({ onApplied }: { onApplied: () => void })
   const [sending, setSending] = useState(false);
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState("");
+  const [files, setFiles] = useState<AssistantFileRef[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const end = useRef<HTMLDivElement | null>(null);
+  const picker = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setThread(await get<AssistantThread>(url));
+      const t = await get<AssistantThread>(url);
+      setThread(t);
+      setFiles(t.pending_files ?? []);
       setError("");
     } catch (e) {
       setError(friendly(e));
@@ -148,12 +197,41 @@ export default function AssistantPanel({ onApplied }: { onApplied: () => void })
     end.current?.scrollIntoView({ block: "end" });
   }, [thread?.messages.length, thread?.status]);
 
+  async function attach(list: FileList | File[]) {
+    for (const f of Array.from(list)) {
+      if (f.size > MAX_MB * 1024 * 1024) {
+        toast.error(`${f.name} is over ${MAX_MB} MB.`);
+        continue;
+      }
+      setUploading((n) => n + 1);
+      try {
+        const made = await upload<AssistantFileRef>(`${url}/files`, f);
+        setFiles((fs) => [...fs, made]);
+      } catch (e) {
+        toast.error(`${f.name}: ${friendly(e)}`);
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  }
+
+  async function removeFile(f: AssistantFileRef) {
+    try {
+      await del(`${url}/files/${f.id}`);
+      setFiles((fs) => fs.filter((x) => x.id !== f.id));
+    } catch (e) {
+      toast.error(friendly(e));
+    }
+  }
+
   async function send(message: string) {
     const m = message.trim();
-    if (!m) return;
+    if (!m && files.length === 0) return;
     setSending(true);
     try {
-      setThread(await post<AssistantThread>(`${url}/messages`, { text: m }));
+      const t = await post<AssistantThread>(`${url}/messages`, { text: m, file_ids: files.map((f) => f.id) });
+      setThread(t);
+      setFiles(t.pending_files ?? []);
       setText("");
     } catch (e) {
       toast.error(friendly(e));
@@ -205,7 +283,21 @@ export default function AssistantPanel({ onApplied }: { onApplied: () => void })
   return (
     <aside
       aria-label="Plan assistant"
-      className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-slate-200 bg-slate-50 shadow-2xl"
+      className={cx(
+        "fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l bg-slate-50 shadow-2xl",
+        dragging ? "border-brand-500 ring-2 ring-inset ring-brand-300" : "border-slate-200",
+      )}
+      onDragOver={(e) => {
+        if (!thread?.configured || running) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        if (thread?.configured && !running && e.dataTransfer.files.length) void attach(e.dataTransfer.files);
+      }}
     >
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
         <div>
@@ -248,8 +340,10 @@ export default function AssistantPanel({ onApplied }: { onApplied: () => void })
         {thread?.configured && thread.messages.length === 0 && (
           <div className="space-y-3">
             <p className="text-slate-600">
-              Ask about this plan, or ask for changes. Changes show up here as proposals, and
-              nothing changes until you click Apply.
+              Ask about this plan, or ask for changes to any section: structure, inputs,
+              projections, overrides and books. Attach a return, K-1 or trial balance to work
+              from it. Changes show up here as proposals, and nothing changes until you click
+              Apply.
             </p>
             <div className="space-y-2">
               {STARTERS.map((s) => (
@@ -268,7 +362,13 @@ export default function AssistantPanel({ onApplied }: { onApplied: () => void })
           </div>
         )}
         {thread?.messages.map((m: AssistantItem, i) =>
-          m.type === "proposal" ? (
+          m.type === "files" ? (
+            <div key={i} className="flex flex-wrap justify-end gap-1.5">
+              {m.files.map((f) => (
+                <FileChip key={f.id} f={f} onOpen={() => void download(`${url}/files/${f.id}`, f.name)} />
+              ))}
+            </div>
+          ) : m.type === "proposal" ? (
             <ProposalCard
               key={m.id}
               p={m}
@@ -307,7 +407,40 @@ export default function AssistantPanel({ onApplied }: { onApplied: () => void })
           void send(text);
         }}
       >
+        {(files.length > 0 || uploading > 0) && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {files.map((f) => (
+              <FileChip key={f.id} f={f} onRemove={() => void removeFile(f)} />
+            ))}
+            {uploading > 0 && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Uploading
+              </span>
+            )}
+          </div>
+        )}
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          accept={ACCEPT}
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files?.length) void attach(e.target.files);
+            e.target.value = "";
+          }}
+        />
         <div className="flex items-end gap-2">
+          <button
+            type="button"
+            onClick={() => picker.current?.click()}
+            disabled={!thread?.configured || running}
+            className="mb-1 rounded p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
+            title="Attach files (PDF, image, Excel, CSV or text, up to 10 MB each)"
+            aria-label="Attach files"
+          >
+            <Paperclip className="h-4 w-4" />
+          </button>
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -328,12 +461,13 @@ export default function AssistantPanel({ onApplied }: { onApplied: () => void })
             type="submit"
             icon={<Send className="h-4 w-4" aria-hidden />}
             loading={sending}
-            disabled={!thread?.configured || running || !text.trim()}
+            disabled={!thread?.configured || running || uploading > 0 || (!text.trim() && files.length === 0)}
             aria-label="Send"
           />
         </div>
         <p className="mt-1.5 text-[11px] text-slate-400">
-          Client data is sent to Anthropic to answer. Never paste SSNs or EINs.
+          Client data and attached files are sent to Anthropic to answer. Don&apos;t type SSNs or
+          EINs, and attach only what the plan needs.
         </p>
       </form>
     </aside>

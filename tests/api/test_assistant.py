@@ -104,15 +104,22 @@ def test_read_propose_apply(partner: Any, sample: dict[str, Any], claude: Any) -
                     tool_use("t1", "get_plan_overview", {}),
                     tool_use(
                         "t2",
-                        "propose_set_inputs",
+                        "propose_changes",
                         {
                             "summary": "Add interest income",
-                            "values": [
+                            "changes": [
                                 {
-                                    "scope": "taxpayer",
-                                    "taxpayer_id": tp,
-                                    "key": "interest_income",
-                                    "amount": "4321.00",
+                                    "op": "set_inputs",
+                                    "args": {
+                                        "values": [
+                                            {
+                                                "scope": "taxpayer",
+                                                "taxpayer_id": tp,
+                                                "key": "interest_income",
+                                                "amount": "4321.00",
+                                            }
+                                        ]
+                                    },
                                 }
                             ],
                         },
@@ -192,8 +199,21 @@ def test_bad_input_and_unknown_ids_are_tool_errors(
             lambda kw: {
                 "content": [
                     tool_use("a", "get_projections", {"entity_id": "not-an-id"}),
-                    tool_use("b", "propose_update_entity", {"summary": "x", "entity_id": "x"}),
-                    tool_use("c", "propose_override", {"summary": "x"}),
+                    tool_use(
+                        "b",
+                        "propose_changes",
+                        {
+                            "summary": "x",
+                            "changes": [
+                                {"op": "update_entity", "args": {"entity_id": "x", "sstb": True}}
+                            ],
+                        },
+                    ),
+                    tool_use(
+                        "c",
+                        "propose_changes",
+                        {"summary": "x", "changes": [{"op": "add_override", "args": {}}]},
+                    ),
                     tool_use("d", "delete_everything", {}),
                 ],
                 "stop_reason": "tool_use",
@@ -221,13 +241,12 @@ def test_viewer_cannot_propose_and_others_cannot_apply(
     partner.post(f"{sample['base']}/members", {"email": viewer.email, "plan_role": "viewer"})
     proposal = {
         "summary": "Mark SSTB",
-        "entity_id": sample["entity"],
-        "sstb": True,
+        "changes": [{"op": "update_entity", "args": {"entity_id": sample["entity"], "sstb": True}}],
     }
     fake = claude(
         [
             lambda kw: {
-                "content": [tool_use("v1", "propose_update_entity", proposal)],
+                "content": [tool_use("v1", "propose_changes", proposal)],
                 "stop_reason": "tool_use",
             },
             say("You cannot change that."),
@@ -243,7 +262,7 @@ def test_viewer_cannot_propose_and_others_cannot_apply(
     claude(
         [
             lambda kw: {
-                "content": [tool_use("p1", "propose_update_entity", proposal)],
+                "content": [tool_use("p1", "propose_changes", proposal)],
                 "stop_reason": "tool_use",
             },
             say("Proposed."),
@@ -275,7 +294,14 @@ def test_failed_apply_is_recorded(partner: Any, workspace: dict[str, Any], claud
         [
             lambda kw: {
                 "content": [
-                    tool_use("o1", "propose_set_inputs", {"summary": "Basis", "values": [value]})
+                    tool_use(
+                        "o1",
+                        "propose_changes",
+                        {
+                            "summary": "Basis",
+                            "changes": [{"op": "set_inputs", "args": {"values": [value]}}],
+                        },
+                    )
                 ],
                 "stop_reason": "tool_use",
             },
@@ -322,3 +348,299 @@ def test_thread_goes_with_plan(partner: Any, workspace: dict[str, Any], claude: 
     partner.post(f"{url}/messages", {"text": "hi"})
     assert len(partner.get(url).json()["messages"]) == 2
     assert partner.delete(f"{workspace['base']}/plans/{workspace['plan']['id']}").status_code == 204
+
+
+def _propose(claude: Any, changes: list[dict[str, Any]], summary: str = "Batch") -> Any:
+    return claude(
+        [
+            lambda kw: {
+                "content": [
+                    tool_use("c1", "propose_changes", {"summary": summary, "changes": changes})
+                ],
+                "stop_reason": "tool_use",
+            },
+            say("Proposed."),
+        ]
+    )
+
+
+def _last_proposal(user: Any, url: str) -> dict[str, Any]:
+    msgs = user.get(url).json()["messages"]
+    return next(m for m in reversed(msgs) if m["type"] == "proposal")
+
+
+def test_batch_with_refs_builds_structure(
+    partner: Any, workspace: dict[str, Any], claude: Any
+) -> None:
+    base, plan = workspace["base"], workspace["plan"]["id"]
+    url = f"{base}/plans/{plan}/assistant"
+    tp = workspace["taxpayer"]["id"]
+    fake = _propose(
+        claude,
+        [
+            {
+                "op": "add_entity",
+                "ref": "hold",
+                "args": {"legal_name": "Zeta Holdings LLC", "return_form": "1065"},
+            },
+            {
+                "op": "add_outside_owner",
+                "ref": "inv",
+                "args": {"name": "Kappa Media Inc", "owner_type": "corporation"},
+            },
+            {
+                "op": "add_ownership",
+                "args": {
+                    "owner_taxpayer_id": tp,
+                    "owned_entity_id": "ref:hold",
+                    "profit_pct": "60",
+                },
+            },
+            {
+                "op": "add_ownership",
+                "args": {
+                    "owner_outside_id": "ref:inv",
+                    "owned_entity_id": "ref:hold",
+                    "profit_pct": "40",
+                },
+            },
+            {
+                "op": "set_inputs",
+                "args": {
+                    "values": [
+                        {
+                            "scope": "entity",
+                            "entity_id": "ref:hold",
+                            "key": "sec179_elected",
+                            "amount": "1000.00",
+                        }
+                    ]
+                },
+            },
+        ],
+    )
+    partner.post(f"{url}/messages", {"text": "Add the holding company"})
+    res = _tool_results(fake.requests[1])["c1"]
+    assert not res.get("is_error"), res["content"]
+    prop = _last_proposal(partner, url)
+    labels = [c["label"] for c in prop["changes"]]
+    assert "Add entity Zeta Holdings LLC" in labels
+    assert "Kappa Media Inc owns Zeta Holdings LLC" in labels
+    s = partner.get(f"{base}/structure").json()
+    assert not any(e["legal_name"] == "Zeta Holdings LLC" for e in s["entities"])
+    out = partner.post(f"{url}/proposals/{prop['id']}/apply").json()
+    assert out["status"] == "applied", out
+    s = partner.get(f"{base}/structure").json()
+    hold = next(e for e in s["entities"] if e["legal_name"] == "Zeta Holdings LLC")
+    inv = next(x for x in s["outside_owners"] if x["name"] == "Kappa Media Inc")
+    shares = {
+        o["owner_id"]: o["profit_pct"] for o in s["ownership"] if o["owned_entity_id"] == hold["id"]
+    }
+    assert set(shares) == {tp, inv["id"]}
+
+
+def test_failed_batch_changes_nothing(partner: Any, workspace: dict[str, Any], claude: Any) -> None:
+    base, plan = workspace["base"], workspace["plan"]["id"]
+    url = f"{base}/plans/{plan}/assistant"
+    _propose(
+        claude,
+        [
+            {"op": "add_outside_owner", "ref": "x", "args": {"name": "Lambda Partners LP"}},
+            # The entity is already 100% owned, so this share fails and the whole batch rolls back.
+            {
+                "op": "add_ownership",
+                "args": {
+                    "owner_outside_id": "ref:x",
+                    "owned_entity_id": workspace["entity"]["id"],
+                    "profit_pct": "10",
+                },
+            },
+        ],
+    )
+    partner.post(f"{url}/messages", {"text": "x"})
+    prop = _last_proposal(partner, url)
+    out = partner.post(f"{url}/proposals/{prop['id']}/apply").json()
+    assert out["status"] == "failed" and "100%" in out["error"]
+    assert partner.get(f"{base}/structure").json()["outside_owners"] == []
+
+
+def test_unknown_ref_and_op_are_tool_errors(
+    partner: Any, workspace: dict[str, Any], claude: Any
+) -> None:
+    url = f"{workspace['base']}/plans/{workspace['plan']['id']}/assistant"
+    fake = claude(
+        [
+            lambda kw: {
+                "content": [
+                    tool_use(
+                        "a",
+                        "propose_changes",
+                        {
+                            "summary": "x",
+                            "changes": [
+                                {
+                                    "op": "add_ownership",
+                                    "args": {
+                                        "owner_outside_id": "ref:nope",
+                                        "owned_entity_id": workspace["entity"]["id"],
+                                        "profit_pct": "1",
+                                    },
+                                }
+                            ],
+                        },
+                    ),
+                    tool_use(
+                        "b",
+                        "propose_changes",
+                        {"summary": "x", "changes": [{"op": "delete_entity", "args": {}}]},
+                    ),
+                    tool_use(
+                        "c",
+                        "propose_changes",
+                        {
+                            "summary": "x",
+                            "changes": [
+                                {"op": "update_plan", "ref": "p", "args": {"basis": "Cash"}}
+                            ],
+                        },
+                    ),
+                ],
+                "stop_reason": "tool_use",
+            },
+            say("Failed."),
+        ]
+    )
+    partner.post(f"{url}/messages", {"text": "x"})
+    res = _tool_results(fake.requests[1])
+    assert "Unknown ref" in res["a"]["content"]
+    assert "unknown op" in res["b"]["content"]
+    assert "ref" in res["c"]["content"] and all(res[k]["is_error"] for k in "abc")
+
+
+def test_books_from_trial_balance(partner: Any, workspace: dict[str, Any], claude: Any) -> None:
+    base, plan = workspace["base"], workspace["plan"]["id"]
+    url = f"{base}/plans/{plan}/assistant"
+    eid = workspace["entity"]["id"]
+
+    def side(dr: str = "0", cr: str = "0") -> dict[str, str]:
+        return {"debit": dr, "credit": cr}
+
+    rows = [
+        {
+            "account": "Checking",
+            "acct_type": "Bank",
+            "py_fye": side("50000.00"),
+            "py_ytd": side("45000.00"),
+            "cy_ytd": side("60000.00"),
+        },
+        {
+            "account": "Sales",
+            "acct_type": "Income",
+            "py_fye": side(cr="50000.00"),
+            "py_ytd": side(cr="45000.00"),
+            "cy_ytd": side(cr="60000.00"),
+        },
+    ]
+    _propose(
+        claude,
+        [
+            {"op": "update_entity", "args": {"entity_id": eid, "books_source": "import"}},
+            {
+                "op": "enter_trial_balance",
+                "ref": "tb",
+                "args": {"entity_id": eid, "file_name": "Synthetic TB.xlsx", "rows": rows},
+            },
+            {"op": "accept_mapping_suggestions", "args": {"entity_id": eid}},
+            {"op": "commit_books", "args": {"batch_id": "ref:tb"}},
+            {"op": "run_calculation", "args": {}},
+        ],
+        "Load books from Synthetic TB.xlsx",
+    )
+    partner.post(f"{url}/messages", {"text": "Load the TB"})
+    prop = _last_proposal(partner, url)
+    assert any("Synthetic TB.xlsx" in c["label"] for c in prop["changes"])
+    out = partner.post(f"{url}/proposals/{prop['id']}/apply").json()
+    assert out["status"] == "applied", out
+    batches = partner.get(f"{base}/plans/{plan}/batches").json()
+    assert batches[0]["status"] == "committed" and batches[0]["source"] == "import"
+    assert partner.get(f"{base}/plans/{plan}/calculation").status_code == 200
+
+
+def _pdf() -> bytes:
+    return b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+
+
+def _xlsx() -> bytes:
+    import io
+
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "TB"
+    ws.append(["Account", "Debit", "Credit"])
+    ws.append(["Checking", 60000, None])
+    ws.append(["Sales", None, 60000])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_attach_files(partner: Any, workspace: dict[str, Any], claude: Any) -> None:
+    url = f"{workspace['base']}/plans/{workspace['plan']['id']}/assistant"
+
+    def up(name: str, data: bytes) -> Any:
+        return partner.post(f"{url}/files", params={"name": name}, content=data)
+
+    pdf = up("Synthetic Return.pdf", _pdf())
+    assert pdf.status_code == 201, pdf.text
+    assert pdf.json()["kind"] == "pdf"
+    xl = up("Synthetic TB.xlsx", _xlsx()).json()
+    assert xl["kind"] == "text"
+    png = up("shot.png", b"\x89PNG\r\n\x1a\n" + b"0" * 32).json()
+    assert png["kind"] == "image"
+    assert up("run.exe", b"MZ\x90\x00").status_code == 415
+    assert up("old.xls", b"\xd0\xcf\x11\xe0" + b"0" * 10).status_code == 415
+    assert up("big.pdf", b"%PDF-" + b"0" * (10 * 1024 * 1024)).status_code == 413
+    assert up("empty.txt", b"").status_code == 422
+
+    t = partner.get(url).json()
+    assert [f["name"] for f in t["pending_files"]] == [
+        "Synthetic Return.pdf",
+        "Synthetic TB.xlsx",
+        "shot.png",
+    ]
+    assert partner.delete(f"{url}/files/{png['id']}").status_code == 204
+
+    fake = claude([say("I read both files.")])
+    r = partner.post(
+        f"{url}/messages", {"text": "Use these", "file_ids": [pdf.json()["id"], xl["id"]]}
+    )
+    assert r.status_code == 202, r.text
+    sent = fake.requests[0]["messages"][-1]["content"]
+    doc = next(b for b in sent if b.get("type") == "document" and b["source"]["type"] == "base64")
+    assert (
+        doc["source"]["media_type"] == "application/pdf" and doc["title"] == "Synthetic Return.pdf"
+    )
+    sheet = next(b for b in sent if b.get("type") == "document" and b["source"]["type"] == "text")
+    assert "## Sheet: TB" in sheet["source"]["data"] and "Checking,60000" in sheet["source"]["data"]
+    assert sent[-1]["cache_control"] == {"type": "ephemeral"}
+
+    t = partner.get(url).json()
+    assert t["pending_files"] == []
+    assert t["messages"][0]["type"] == "files" and len(t["messages"][0]["files"]) == 2
+    got = partner.get(f"{url}/files/{xl['id']}")
+    assert got.status_code == 200 and got.content.startswith(b"PK")
+    assert partner.get(f"{url}/files/{pdf.json()['id']}").content == _pdf()
+    assert partner.delete(f"{url}/files/{xl['id']}").status_code == 409
+    assert partner.post(f"{url}/messages", {"text": "", "file_ids": []}).status_code == 422
+
+
+def test_files_are_private_to_the_chat(
+    partner: Any, make_user: Any, workspace: dict[str, Any]
+) -> None:
+    url = f"{workspace['base']}/plans/{workspace['plan']['id']}/assistant"
+    f = partner.post(f"{url}/files", params={"name": "a.csv"}, content=b"a,b\n1,2\n").json()
+    other = make_user("Partner", "Admin")
+    assert other.get(f"{url}/files/{f['id']}").status_code == 404
+    assert other.delete(f"{url}/files/{f['id']}").status_code == 404

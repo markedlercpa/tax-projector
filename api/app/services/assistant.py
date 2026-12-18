@@ -13,7 +13,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -21,30 +21,21 @@ from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.models import (
+    AssistantFile,
     AssistantMessage,
     AssistantProposal,
     AssistantThread,
     Entity,
-    OutsideOwner,
-    Ownership,
     Plan,
-    PlanInput,
     TaxCategory,
-    Taxpayer,
 )
-from app.permissions import Action
 from app.schemas import (
-    AdjustmentCreate,
     CompScenario,
     EntityScenario,
-    EntityUpdate,
-    OwnershipUpdate,
-    PlanInputsUpdate,
-    ProjectionUpdate,
-    TaxpayerUpdate,
 )
+from app.services import assistant_files as files_mod
+from app.services import assistant_ops as ops_mod
 from app.tenancy import TenantContext
-from ez_engine.catalog import BY_KEY
 
 log = logging.getLogger("assistant")
 
@@ -59,18 +50,26 @@ named below. You can read the plan and propose changes to it.
 How you work
 - Read before you answer. Use the read tools to get facts; never guess an amount, an id or \
 a rate. Rates come only from the firm's rate table; never supply a rate yourself.
-- Change data only through the propose_ tools. A proposal changes nothing until the user \
+- Change data only through propose_changes. A proposal changes nothing until the user \
 clicks Apply in the chat. Never say a change was made unless a status update says it was \
 applied. After proposing, say in one line what you proposed and that it waits for Apply.
 - Group related edits into one proposal, and give each a short plain summary.
-- After changes are applied, the results are stale until the calculation runs again. Offer \
-propose_run_calculation when that matters.
+- After changes are applied, the results are stale until the calculation runs again. End a \
+proposal with a run_calculation change when that matters.
 - Use ids exactly as the read tools return them. Amounts are decimal strings like "1500.00".
 - Outside owners (structure.outside_owners) are investors outside the plan, such as a \
 corporation that owns part of a client entity. Their share stops at the K-1 or dividend; \
 they get no return or estimates here.
-- You cannot delete records, change EINs, invite people, connect QuickBooks or send email. \
-Say so when asked, and point to the screen that does it.
+- You can work in every planning section: structure (entities, people, outside owners, \
+shares), plan dates and basis, planning inputs, projection methods, overrides, books \
+(trial balance entry, account mapping, commit) and the calculation. Group a whole task into \
+one proposal, in order, using refs for records you add.
+- You cannot delete entities, people or plans, change EINs, invite people, connect or pull \
+QuickBooks, build the PDF or send email. Say so when asked, and point to the screen that \
+does it.
+- The user can attach files (PDF, images, spreadsheets, text). Read them closely. When you \
+take numbers from a file, name the file and page or sheet in the proposal summary, and say \
+which numbers you could not read. Never copy SSNs or full account numbers into replies.
 
 Professional standards
 - Everything you produce is a draft. A qualified team member reviews every number, \
@@ -153,109 +152,17 @@ TOOLS: list[dict[str, Any]] = [
         ["entity_id"],
     ),
     _tool(
-        "propose_set_inputs",
-        "Propose planning input values. scope taxpayer needs taxpayer_id, entity needs "
-        "entity_id, owner needs both. amount null removes a value. Waits for Apply.",
-        {
-            "summary": {"type": "string", "maxLength": 300},
-            "values": {
-                "type": "array",
-                "maxItems": 50,
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "scope": {"type": "string", "enum": ["taxpayer", "entity", "owner"]},
-                        "taxpayer_id": _ID,
-                        "entity_id": _ID,
-                        "key": {"type": "string"},
-                        "amount": {"type": ["string", "null"]},
-                        "note": {"type": "string", "maxLength": 500},
-                    },
-                    "required": ["scope", "key", "amount"],
-                    "additionalProperties": False,
-                },
-            },
-        },
-        ["summary", "values"],
+        "get_books",
+        "One entity's books for this plan: loaded trial balances (id, source, status, balance "
+        "checks, unmapped count) and its accounts with their tax category mappings.",
+        {"entity_id": _ID},
+        ["entity_id"],
     ),
     _tool(
-        "propose_update_entity",
-        "Propose a change to an entity's return form, state, SSTB flag or PTET election. "
-        "Waits for Apply.",
-        {
-            "summary": {"type": "string", "maxLength": 300},
-            "entity_id": _ID,
-            "return_form": {
-                "type": "string",
-                "enum": ["1120-S", "1065", "1120", "Schedule C", "Disregarded"],
-            },
-            "state": {"type": "string", "enum": ["", "MD", "VA", "DC", "other"]},
-            "sstb": {"type": "boolean"},
-            "ptet_elected": {"type": "boolean"},
-        },
-        ["summary", "entity_id"],
-    ),
-    _tool(
-        "propose_update_person",
-        "Propose a change to a person's filing status or resident state. Waits for Apply.",
-        {
-            "summary": {"type": "string", "maxLength": 300},
-            "taxpayer_id": _ID,
-            "filing_status": {"type": "string", "enum": ["mfj", "single", "mfs", "hoh"]},
-            "state": {"type": "string", "enum": ["", "MD", "VA", "DC", "other"]},
-        },
-        ["summary", "taxpayer_id"],
-    ),
-    _tool(
-        "propose_update_ownership",
-        "Propose a change to an ownership share: percent, material participation or "
-        "limited partner. Waits for Apply.",
-        {
-            "summary": {"type": "string", "maxLength": 300},
-            "ownership_id": _ID,
-            "profit_pct": _MONEY,
-            "material_participation": {"type": "boolean"},
-            "limited_partner": {"type": "boolean"},
-        },
-        ["summary", "ownership_id"],
-    ),
-    _tool(
-        "propose_override",
-        "Propose a manual override: target_kind projection adds an amount to one entity "
-        "tax category; w2_wages adds W-2 wages for a person. Needs a reason. Waits for Apply.",
-        {
-            "summary": {"type": "string", "maxLength": 300},
-            "target_kind": {"type": "string", "enum": ["projection", "w2_wages"]},
-            "entity_id": _ID,
-            "tax_category_code": {"type": "string"},
-            "taxpayer_id": _ID,
-            "amount": _MONEY,
-            "reason": {"type": "string", "maxLength": 1000},
-            "category": {"type": "string", "enum": ["Assumption", "Estimate", "Known event"]},
-        },
-        ["summary", "target_kind", "amount", "reason"],
-    ),
-    _tool(
-        "propose_projection_method",
-        "Propose a projection method for one entity tax category: annualize, "
-        "py_seasonality, fixed (with fixed_monthly) or hold_at_py. Waits for Apply.",
-        {
-            "summary": {"type": "string", "maxLength": 300},
-            "entity_id": _ID,
-            "tax_category_code": {"type": "string"},
-            "method": {
-                "type": "string",
-                "enum": ["annualize", "py_seasonality", "fixed", "hold_at_py"],
-            },
-            "fixed_monthly": _MONEY,
-        },
-        ["summary", "entity_id", "tax_category_code", "method"],
-    ),
-    _tool(
-        "propose_run_calculation",
-        "Propose running the plan calculation so results reflect applied changes. Waits for Apply.",
-        {"summary": {"type": "string", "maxLength": 300}},
-        ["summary"],
+        "get_tax_categories",
+        "Tax category codes and names, for account mapping, projections and overrides.",
+        {},
+        [],
     ),
 ]
 
@@ -286,50 +193,9 @@ class _Choice(_In):
     dividends: str | None = None
 
 
-class _Summary(_In):
+class _Changes(_In):
     summary: str = Field(min_length=1, max_length=300)
-
-
-class _SetInputs(_Summary):
-    values: list[dict[str, Any]] = Field(min_length=1, max_length=50)
-
-
-class _UpdEntity(_Summary):
-    entity_id: str
-    return_form: Literal["1120-S", "1065", "1120", "Schedule C", "Disregarded"] | None = None
-    state: Literal["", "MD", "VA", "DC", "other"] | None = None
-    sstb: bool | None = None
-    ptet_elected: bool | None = None
-
-
-class _UpdPerson(_Summary):
-    taxpayer_id: str
-    filing_status: Literal["mfj", "single", "mfs", "hoh"] | None = None
-    state: Literal["", "MD", "VA", "DC", "other"] | None = None
-
-
-class _UpdOwnership(_Summary):
-    ownership_id: str
-    profit_pct: str | None = None
-    material_participation: bool | None = None
-    limited_partner: bool | None = None
-
-
-class _Override(_Summary):
-    target_kind: Literal["projection", "w2_wages"]
-    entity_id: str | None = None
-    tax_category_code: str | None = None
-    taxpayer_id: str | None = None
-    amount: str
-    reason: str = Field(min_length=1, max_length=1000)
-    category: Literal["Assumption", "Estimate", "Known event"] = "Assumption"
-
-
-class _Method(_Summary):
-    entity_id: str
-    tax_category_code: str
-    method: Literal["annualize", "py_seasonality", "fixed", "hold_at_py"]
-    fixed_monthly: str | None = None
+    changes: list[dict[str, Any]] = Field(min_length=1, max_length=60)
 
 
 INPUT_MODELS: dict[str, type[_In]] = {
@@ -337,27 +203,70 @@ INPUT_MODELS: dict[str, type[_In]] = {
     "get_planning_inputs": _NoArgs,
     "get_results": _NoArgs,
     "get_projections": _EntityArg,
+    "get_books": _EntityArg,
+    "get_tax_categories": _NoArgs,
     "run_compensation_scenario": _Comp,
     "run_entity_choice_scenario": _Choice,
-    "propose_set_inputs": _SetInputs,
-    "propose_update_entity": _UpdEntity,
-    "propose_update_person": _UpdPerson,
-    "propose_update_ownership": _UpdOwnership,
-    "propose_override": _Override,
-    "propose_projection_method": _Method,
-    "propose_run_calculation": _Summary,
+    "propose_changes": _Changes,
 }
 
-# Each proposal kind: the permission it needs and the request body it becomes.
-KIND_ACTION = {
-    "set_inputs": Action.EDIT_PLAN_DATA,
-    "update_entity": Action.CREATE_WORKSPACE,
-    "update_person": Action.CREATE_WORKSPACE,
-    "update_ownership": Action.CREATE_WORKSPACE,
-    "override": Action.EDIT_PLAN_DATA,
-    "projection_method": Action.EDIT_PLAN_DATA,
-    "run_calculation": Action.EDIT_PLAN_DATA,
-}
+
+def _inline(schema: dict[str, Any]) -> dict[str, Any]:
+    """Pydantic JSON schema with $defs inlined and titles dropped, for a tool input."""
+    defs = schema.pop("$defs", {})
+
+    def walk(v: Any) -> Any:
+        if isinstance(v, dict):
+            if "$ref" in v:
+                return walk(dict(defs[v["$ref"].split("/")[-1]]))
+            return {k: walk(x) for k, x in v.items() if k != "title"}
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        return v
+
+    return walk(schema)  # type: ignore[no-any-return]
+
+
+def _changes_tool() -> dict[str, Any]:
+    variants = []
+    for op in ops_mod.OPS.values():
+        props: dict[str, Any] = {
+            "op": {"type": "string", "const": op.name},
+            "args": _inline(op.model.model_json_schema()),
+        }
+        if op.creates:
+            props["ref"] = {
+                "type": "string",
+                "description": 'Short name; later changes use "ref:<name>" as this record\'s id.',
+            }
+        variants.append(
+            {
+                "type": "object",
+                "properties": props,
+                "required": ["op", "args"],
+                "additionalProperties": False,
+            }
+        )
+    menu = "\n".join(f"- {op.name}: {op.help}" for op in ops_mod.OPS.values())
+    return _tool(
+        "propose_changes",
+        "Propose one or more changes to the plan, applied together in order when the user "
+        "clicks Apply. Nothing changes before that. To use a record added in the same "
+        'proposal, give the adding change a ref and use "ref:<name>" as the id later.\n' + menu,
+        {
+            "summary": {"type": "string", "maxLength": 300},
+            "changes": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 60,
+                "items": {"anyOf": variants},
+            },
+        },
+        ["summary", "changes"],
+    )
+
+
+TOOLS.append(_changes_tool())
 
 
 class ToolError(Exception):
@@ -407,6 +316,29 @@ def _read(ctx: TenantContext, plan: Plan, name: str, a: _In) -> Any:
     if name == "get_projections":
         assert isinstance(a, _EntityArg)
         return plan_api.projections(pid, a.entity_id, ctx)
+    if name == "get_books":
+        assert isinstance(a, _EntityArg)
+        from app.routers import books as books_api
+
+        ent = ctx.db.get(Entity, uuid.UUID(a.entity_id))
+        if ent is None or ent.tenant_id != ctx.tenant_id:
+            raise ToolError("Not found in this plan")
+        loaded = [
+            books_api.batch(b["id"], ctx)
+            for b in books_api.batches(pid, ctx)
+            if b["entity_id"] == a.entity_id
+        ]
+        return {
+            "entity": ent.legal_name,
+            "books_source": ent.books_source,
+            "loaded": loaded,
+            "accounts": books_api.accounts(a.entity_id, ctx),
+        }
+    if name == "get_tax_categories":
+        return [
+            {"code": c.code, "name": c.name, "section": c.pl_section}
+            for c in ctx.db.scalars(select(TaxCategory).order_by(TaxCategory.sort_order))
+        ]
     if name == "run_compensation_scenario":
         assert isinstance(a, _Comp)
         return plan_api.comp_scenario(
@@ -424,142 +356,19 @@ def _read(ctx: TenantContext, plan: Plan, name: str, a: _In) -> Any:
 # Proposals ----------------------------------------------------------------------------------
 
 
-def _name(ctx: TenantContext, model: Any, id_: str | None) -> str:
-    if not id_:
-        return ""
-    try:
-        obj = ctx.db.get(model, uuid.UUID(id_))
-    except ValueError:
-        obj = None
-    if obj is None or obj.tenant_id != ctx.tenant_id:
-        raise ToolError(f"No such {model.__tablename__} id {id_} in this client")
-    return str(getattr(obj, "legal_name", None) or getattr(obj, "display_name", ""))
-
-
-def _build(
-    ctx: TenantContext, plan: Plan, name: str, a: _In
-) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
-    """Validate a proposal and describe it. Returns (kind, request body, change lines)."""
-    if isinstance(a, _SetInputs):
-        body = PlanInputsUpdate.model_validate({"values": a.values})
-        lines = []
-        for v in body.values:
-            d = BY_KEY.get((v.scope, v.key))
-            if d is None:
-                raise ToolError(f"Unknown input {v.scope}.{v.key}; see get_planning_inputs")
-            who = " / ".join(
-                n
-                for n in (_name(ctx, Taxpayer, v.taxpayer_id), _name(ctx, Entity, v.entity_id))
-                if n
-            )
-            row = ctx.db.scalars(
-                select(PlanInput).where(
-                    PlanInput.plan_id == plan.id,
-                    PlanInput.scope == v.scope,
-                    PlanInput.key == v.key,
-                    PlanInput.taxpayer_id == uuid.UUID(v.taxpayer_id)
-                    if v.taxpayer_id
-                    else PlanInput.taxpayer_id.is_(None),
-                    PlanInput.entity_id == uuid.UUID(v.entity_id)
-                    if v.entity_id
-                    else PlanInput.entity_id.is_(None),
-                )
-            ).first()
-            lines.append(
-                {
-                    "label": f"{who}: {d.label}",
-                    "before": str(row.amount) if row else None,
-                    "after": v.amount,
-                }
-            )
-        return "set_inputs", body.model_dump(), lines
-    if isinstance(a, _UpdEntity):
-        fields = a.model_dump(exclude={"summary", "entity_id"}, exclude_none=True)
-        if not fields:
-            raise ToolError("Nothing to change")
-        nm = _name(ctx, Entity, a.entity_id)
-        e = ctx.db.get(Entity, uuid.UUID(a.entity_id))
-        EntityUpdate.model_validate(fields)
-        lines = [
-            {"label": f"{nm}: {k}", "before": str(getattr(e, k)), "after": str(v)}
-            for k, v in fields.items()
-        ]
-        return "update_entity", {"entity_id": a.entity_id, **fields}, lines
-    if isinstance(a, _UpdPerson):
-        fields = a.model_dump(exclude={"summary", "taxpayer_id"}, exclude_none=True)
-        if not fields:
-            raise ToolError("Nothing to change")
-        nm = _name(ctx, Taxpayer, a.taxpayer_id)
-        t = ctx.db.get(Taxpayer, uuid.UUID(a.taxpayer_id))
-        TaxpayerUpdate.model_validate(fields)
-        lines = [
-            {"label": f"{nm}: {k}", "before": str(getattr(t, k)), "after": str(v)}
-            for k, v in fields.items()
-        ]
-        return "update_person", {"taxpayer_id": a.taxpayer_id, **fields}, lines
-    if isinstance(a, _UpdOwnership):
-        fields = a.model_dump(exclude={"summary", "ownership_id"}, exclude_none=True)
-        if not fields:
-            raise ToolError("Nothing to change")
-        try:
-            o = ctx.db.get(Ownership, uuid.UUID(a.ownership_id))
-        except ValueError:
-            o = None
-        if o is None or o.tenant_id != ctx.tenant_id:
-            raise ToolError(f"No such ownership id {a.ownership_id}")
-        OwnershipUpdate.model_validate(fields)
-        if o.owner_taxpayer_id:
-            owner = _name(ctx, Taxpayer, str(o.owner_taxpayer_id))
-        elif o.owner_outside_id:
-            owner = _name(ctx, OutsideOwner, str(o.owner_outside_id))
-        else:
-            owner = _name(ctx, Entity, str(o.owner_entity_id))
-        owned = _name(ctx, Entity, str(o.owned_entity_id))
-        lines = [
-            {"label": f"{owner} in {owned}: {k}", "before": str(getattr(o, k)), "after": str(v)}
-            for k, v in fields.items()
-        ]
-        return "update_ownership", {"ownership_id": a.ownership_id, **fields}, lines
-    if isinstance(a, _Override):
-        adj = AdjustmentCreate.model_validate(a.model_dump(exclude={"summary"}, exclude_none=True))
-        if adj.target_kind == "projection":
-            nm = _name(ctx, Entity, adj.entity_id)
-            cat = ctx.db.get(TaxCategory, adj.tax_category_code or "")
-            if cat is None:
-                raise ToolError("Unknown tax category code; see get_projections")
-            label = f"{nm}: override {cat.name}"
-        else:
-            label = f"{_name(ctx, Taxpayer, adj.taxpayer_id)}: add W-2 wages"
-        lines = [{"label": label, "before": None, "after": f"{adj.amount} ({adj.reason})"}]
-        return "override", adj.model_dump(), lines
-    if isinstance(a, _Method):
-        nm = _name(ctx, Entity, a.entity_id)
-        body2 = ProjectionUpdate(method=a.method, fixed_monthly=a.fixed_monthly)
-        cat = ctx.db.get(TaxCategory, a.tax_category_code)
-        if cat is None:
-            raise ToolError("Unknown tax category code; see get_projections")
-        after = a.method + (f" {a.fixed_monthly}/month" if a.fixed_monthly else "")
-        lines = [{"label": f"{nm}: {cat.name} method", "before": None, "after": after}]
-        return (
-            "projection_method",
-            {"entity_id": a.entity_id, "code": a.tax_category_code, **body2.model_dump()},
-            lines,
-        )
-    if name == "propose_run_calculation":
-        return (
-            "run_calculation",
-            {},
-            [{"label": "Run the calculation", "before": None, "after": None}],
-        )
-    raise ToolError(f"Unknown tool {name}")
+LEGACY = {"override": "add_override"}
 
 
 def _propose(
     ctx: TenantContext, plan: Plan, thread: AssistantThread, name: str, a: _In
 ) -> dict[str, Any]:
-    kind, body, lines = _build(ctx, plan, name, a)
-    if not ctx.can(KIND_ACTION[kind]):
-        raise ToolError("The signed-in user's role cannot make this change; do not propose it")
+    assert isinstance(a, _Changes)
+    try:
+        ops, lines = ops_mod.describe(ctx, plan, a.changes)
+    except ValidationError as e:
+        raise ToolError(f"Invalid change: {e.errors(include_url=False)}"[:2000]) from e
+    except ops_mod.OpError as e:
+        raise ToolError(str(e)) from e
     n = (
         ctx.db.scalar(
             select(func.max(AssistantProposal.number)).where(
@@ -568,14 +377,13 @@ def _propose(
         )
         or 0
     ) + 1
-    assert isinstance(a, _Summary)
     p = AssistantProposal(
         tenant_id=ctx.tenant_id,
         thread_id=thread.id,
         plan_id=plan.id,
         number=n,
-        kind=kind,
-        args=json.loads(json.dumps(body, default=str)),
+        kind="changes",
+        args={"ops": ops},
         summary=a.summary,
         changes=lines,
     )
@@ -589,33 +397,20 @@ def _propose(
 
 
 def apply_proposal(ctx: TenantContext, p: AssistantProposal) -> Any:
-    """Run a proposal through the same API function the screens use (checks and audit)."""
-    from app.routers import plan as plan_api
-    from app.routers import workspace as ws_api
-
-    pid = str(p.plan_id)
-    a = dict(p.args)
-    if p.kind == "set_inputs":
-        return plan_api.set_plan_inputs(pid, PlanInputsUpdate.model_validate(a), ctx)
-    if p.kind == "update_entity":
-        eid = a.pop("entity_id")
-        return ws_api.update_entity(eid, EntityUpdate.model_validate(a), ctx)
-    if p.kind == "update_person":
-        tid = a.pop("taxpayer_id")
-        return ws_api.update_taxpayer(tid, TaxpayerUpdate.model_validate(a), ctx)
-    if p.kind == "update_ownership":
-        oid = a.pop("ownership_id")
-        return ws_api.update_ownership(oid, OwnershipUpdate.model_validate(a), ctx)
-    if p.kind == "override":
-        return plan_api.add_adjustment(pid, AdjustmentCreate.model_validate(a), ctx)
-    if p.kind == "projection_method":
-        eid, code = a.pop("entity_id"), a.pop("code")
-        plan_api.set_method(pid, eid, code, ProjectionUpdate.model_validate(a), ctx)
-        return {"ok": True}
-    if p.kind == "run_calculation":
-        r = plan_api.calculate(pid, ctx)
-        return {"calc_run_id": r["id"]}
-    raise HTTPException(422, f"Unknown proposal kind {p.kind}")
+    """Run a proposal through the same API functions the screens use (checks and audit)."""
+    plan = ctx.db.get(Plan, p.plan_id)
+    assert plan is not None
+    if p.kind == "changes":
+        ops = list(p.args["ops"])
+    else:  # proposals saved before batches: one op each
+        a = dict(p.args)
+        if p.kind == "projection_method":
+            a["tax_category_code"] = a.pop("code")
+        ops = [{"op": LEGACY.get(p.kind, p.kind), "ref": None, "args": a}]
+    for o in ops:
+        if o["op"] not in ops_mod.OPS:
+            raise HTTPException(422, f"Unknown change {o['op']}")
+    return ops_mod.apply_ops(ctx, plan, ops)
 
 
 # The loop -----------------------------------------------------------------------------------
@@ -643,12 +438,35 @@ def _block_dict(b: Any) -> dict[str, Any]:
 
 
 def _history(ctx: TenantContext, thread: AssistantThread) -> list[dict[str, Any]]:
-    rows = ctx.db.scalars(
+    """Saved messages, with attached files expanded into document and image blocks."""
+    files = {
+        str(f.id): f
+        for f in ctx.db.scalars(select(AssistantFile).where(AssistantFile.thread_id == thread.id))
+    }
+    out: list[dict[str, Any]] = []
+    for m in ctx.db.scalars(
         select(AssistantMessage)
         .where(AssistantMessage.thread_id == thread.id)
         .order_by(AssistantMessage.seq)
-    )
-    return [{"role": m.role, "content": m.content} for m in rows]
+    ):
+        content: list[dict[str, Any]] = []
+        for b in m.content:
+            if b.get("type") == "ez_file":
+                f = files.get(str(b.get("file_id")))
+                if f is None:
+                    content.append({"type": "text", "text": f"[File {b.get('name')} was removed]"})
+                else:
+                    content.extend(files_mod.blocks(f))
+            else:
+                content.append(b)
+        out.append({"role": m.role, "content": content})
+    # Cache the conversation so far: files and long histories are not re-billed in full.
+    if out and out[-1]["content"]:
+        last = dict(out[-1]["content"][-1])
+        if last.get("type") in ("text", "tool_result", "document", "image"):
+            last["cache_control"] = {"type": "ephemeral"}
+            out[-1]["content"] = [*out[-1]["content"][:-1], last]
+    return out
 
 
 def _append(
@@ -734,6 +552,8 @@ ACTIVITY = {
     "get_planning_inputs": "Reading planning inputs",
     "get_results": "Reading results",
     "get_projections": "Reading projections",
+    "get_books": "Reading books",
+    "get_tax_categories": "Reading tax categories",
     "run_compensation_scenario": "Running compensation scenarios",
     "run_entity_choice_scenario": "Running entity choice scenarios",
 }

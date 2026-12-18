@@ -360,8 +360,11 @@ export type AssistantProposal = {
   decided_at: string | null;
 };
 
+export type AssistantFileRef = { id: string; name: string; size: number; kind?: string };
+
 export type AssistantItem =
   | { role: "user" | "assistant"; type: "text"; text: string }
+  | { role: "user"; type: "files"; files: AssistantFileRef[] }
   | ({ role: "assistant"; type: "proposal" } & AssistantProposal);
 
 export type AssistantThread = {
@@ -372,4 +375,5 @@ export type AssistantThread = {
   activity: string;
   error: string;
   messages: AssistantItem[];
+  pending_files: AssistantFileRef[];
 };

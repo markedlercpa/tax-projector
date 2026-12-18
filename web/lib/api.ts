@@ -70,3 +70,27 @@ export async function download(path: string, fallbackName: string): Promise<void
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+/** Send a file as the raw request body (no multipart); the name goes in the query string. */
+export async function upload<T>(path: string, file: File): Promise<T> {
+  const sep = path.includes("?") ? "&" : "?";
+  const r = await fetch(`/api${path}${sep}name=${encodeURIComponent(file.name)}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${await token()}`,
+      "Content-Type": file.type || "application/octet-stream",
+    },
+    body: file,
+  });
+  if (!r.ok) {
+    let msg = `${r.status} ${r.statusText}`;
+    try {
+      const j = (await r.json()) as { detail?: unknown };
+      if (typeof j.detail === "string") msg = j.detail;
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(r.status, msg);
+  }
+  return (await r.json()) as T;
+}
