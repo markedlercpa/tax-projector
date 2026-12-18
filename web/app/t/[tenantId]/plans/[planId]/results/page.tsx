@@ -28,7 +28,43 @@ import {
   sumCents,
   usd,
 } from "@/lib/format";
-import type { CalcRun, TraceLine } from "@/lib/types";
+import type { CalcRun, EntityResult, TaxpayerResult, TraceLine } from "@/lib/types";
+
+/**
+ * Runs saved by an older engine lack newer fields (flags, checks, estimates, K-1s). Fill the
+ * gaps so the page renders, and report that the run is outdated.
+ */
+function normalize(run: CalcRun): { run: CalcRun; outdated: boolean } {
+  const res = (run.results ?? {}) as CalcRun["results"];
+  let outdated = !run.results || !Array.isArray(res.taxpayers) || !Array.isArray(res.entities);
+  const arr = <T,>(v: T[] | undefined | null): T[] => {
+    if (!Array.isArray(v)) {
+      outdated = true;
+      return [];
+    }
+    return v;
+  };
+  const entities = arr(res.entities).map((e): EntityResult => ({
+    ...e,
+    flags: arr(e.flags),
+    k1s: arr(e.k1s),
+    trace: arr(e.trace),
+    separately_stated: e.separately_stated ?? {},
+  }));
+  const taxpayers = arr(res.taxpayers).map(
+    (t): TaxpayerResult => ({
+      ...t,
+      flags: arr(t.flags),
+      checks: arr(t.checks),
+      estimates: arr(t.estimates),
+      trace: arr(t.trace),
+      state_return: t.state_return
+        ? { ...t.state_return, flags: t.state_return.flags ?? [], trace: t.state_return.trace ?? [] }
+        : null,
+    }),
+  );
+  return { run: { ...run, results: { ...res, entities, taxpayers } }, outdated };
+}
 
 type Lines = {
   label: string;
@@ -40,7 +76,17 @@ type Lines = {
 export default function ResultsPage() {
   const { planBase, refresh, canEdit, status, plan, tenantId, planId } = usePlan();
   const planHref = `/t/${tenantId}/plans/${planId}`;
-  const [run, setRun] = useState<CalcRun | null | undefined>(undefined);
+  const [run, setRunRaw] = useState<CalcRun | null | undefined>(undefined);
+  const [outdated, setOutdated] = useState(false);
+  const setRun = useCallback((r: CalcRun | null) => {
+    if (!r) {
+      setRunRaw(r);
+      return;
+    }
+    const n = normalize(r);
+    setRunRaw(n.run);
+    setOutdated(n.outdated);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [trace, setTrace] = useState<{
     title: string;
@@ -54,7 +100,7 @@ export default function ResultsPage() {
       if (e instanceof ApiError && e.status === 404) setRun(null);
       else toast.error(friendly(e));
     }
-  }, [planBase]);
+  }, [planBase, setRun]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -101,7 +147,13 @@ export default function ResultsPage() {
       )}
       {run && res && (
         <>
-          {stale && (
+          {outdated && (
+            <Alert tone="warn" title="This run is from an older version of the app" action={runButton}>
+              Some results were not saved by that version. Run the calculation again to see
+              every line.
+            </Alert>
+          )}
+          {stale && !outdated && (
             <Alert
               tone="warn"
               title="These results are out of date"
