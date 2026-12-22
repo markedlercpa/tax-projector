@@ -1,6 +1,12 @@
 "use client";
 
-import { GitCompare, ListTree, Play, RefreshCw, SlidersHorizontal } from "lucide-react";
+import {
+  GitCompare,
+  ListTree,
+  Play,
+  RefreshCw,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePlan } from "@/components/plan/PlanContext";
@@ -28,7 +34,12 @@ import {
   sumCents,
   usd,
 } from "@/lib/format";
-import type { CalcRun, EntityResult, TaxpayerResult, TraceLine } from "@/lib/types";
+import type {
+  CalcRun,
+  EntityResult,
+  TaxpayerResult,
+  TraceLine,
+} from "@/lib/types";
 
 /**
  * Runs saved by an older engine lack newer fields (flags, checks, estimates, K-1s). Fill the
@@ -36,7 +47,10 @@ import type { CalcRun, EntityResult, TaxpayerResult, TraceLine } from "@/lib/typ
  */
 function normalize(run: CalcRun): { run: CalcRun; outdated: boolean } {
   const res = (run.results ?? {}) as CalcRun["results"];
-  let outdated = !run.results || !Array.isArray(res.taxpayers) || !Array.isArray(res.entities);
+  let outdated =
+    !run.results ||
+    !Array.isArray(res.taxpayers) ||
+    !Array.isArray(res.entities);
   const arr = <T,>(v: T[] | undefined | null): T[] => {
     if (!Array.isArray(v)) {
       outdated = true;
@@ -44,13 +58,15 @@ function normalize(run: CalcRun): { run: CalcRun; outdated: boolean } {
     }
     return v;
   };
-  const entities = arr(res.entities).map((e): EntityResult => ({
-    ...e,
-    flags: arr(e.flags),
-    k1s: arr(e.k1s),
-    trace: arr(e.trace),
-    separately_stated: e.separately_stated ?? {},
-  }));
+  const entities = arr(res.entities).map(
+    (e): EntityResult => ({
+      ...e,
+      flags: arr(e.flags),
+      k1s: arr(e.k1s),
+      trace: arr(e.trace),
+      separately_stated: e.separately_stated ?? {},
+    }),
+  );
   const taxpayers = arr(res.taxpayers).map(
     (t): TaxpayerResult => ({
       ...t,
@@ -59,11 +75,18 @@ function normalize(run: CalcRun): { run: CalcRun; outdated: boolean } {
       estimates: arr(t.estimates),
       trace: arr(t.trace),
       state_return: t.state_return
-        ? { ...t.state_return, flags: t.state_return.flags ?? [], trace: t.state_return.trace ?? [] }
+        ? {
+            ...t.state_return,
+            flags: t.state_return.flags ?? [],
+            trace: t.state_return.trace ?? [],
+          }
         : null,
     }),
   );
-  return { run: { ...run, results: { ...res, entities, taxpayers } }, outdated };
+  return {
+    run: { ...run, results: { ...res, entities, taxpayers } },
+    outdated,
+  };
 }
 
 type Lines = {
@@ -74,7 +97,8 @@ type Lines = {
 }[];
 
 export default function ResultsPage() {
-  const { planBase, refresh, canEdit, status, plan, tenantId, planId } = usePlan();
+  const { planBase, refresh, canEdit, status, plan, tenantId, planId } =
+    usePlan();
   const planHref = `/t/${tenantId}/plans/${planId}`;
   const [run, setRunRaw] = useState<CalcRun | null | undefined>(undefined);
   const [outdated, setOutdated] = useState(false);
@@ -148,9 +172,13 @@ export default function ResultsPage() {
       {run && res && (
         <>
           {outdated && (
-            <Alert tone="warn" title="This run is from an older version of the app" action={runButton}>
-              Some results were not saved by that version. Run the calculation again to see
-              every line.
+            <Alert
+              tone="warn"
+              title="This run is from an older version of the app"
+              action={runButton}
+            >
+              Some results were not saved by that version. Run the calculation
+              again to see every line.
             </Alert>
           )}
           {stale && !outdated && (
@@ -209,7 +237,9 @@ export default function ResultsPage() {
             />
             <Stat
               label="State tax"
-              value={usd(sumCents([res.individual_state_tax, res.entity_state_tax]))}
+              value={usd(
+                sumCents([res.individual_state_tax, res.entity_state_tax]),
+              )}
               hint={
                 nonZero(res.entity_state_tax)
                   ? `Includes ${usd(res.entity_state_tax)} at entity level`
@@ -220,7 +250,9 @@ export default function ResultsPage() {
               <Stat
                 key="mr"
                 label="Marginal rate"
-                value={t.marginal_rate ? pct(Number(t.marginal_rate) * 100) : "n/a"}
+                value={
+                  t.marginal_rate ? pct(Number(t.marginal_rate) * 100) : "n/a"
+                }
                 hint={`Next $1,000 of income, ${t.name}`}
               />
             ))}
@@ -280,10 +312,16 @@ export default function ResultsPage() {
                 value: e.state_tax,
               });
             if (nonZero(e.rd_credit))
-              lines.push({ label: "Research credit, Sec. 41", value: e.rd_credit });
+              lines.push({
+                label: "Research credit, Sec. 41",
+                value: e.rd_credit,
+              });
             for (const k of e.k1s) {
               const who = k.owner_name || "Owner";
-              const outside = k.owner_kind === "outside" ? ", outside owner, not taxed in this plan" : "";
+              const outside =
+                k.owner_kind === "outside"
+                  ? ", outside owner, not taxed in this plan"
+                  : "";
               lines.push({
                 label: isC
                   ? `Dividends to ${who} (${pct(k.profit_pct)}${outside})`
@@ -320,16 +358,34 @@ export default function ResultsPage() {
             const itemizing = L("itemizing") === "1";
             const lines: Lines = [
               { label: "Wages", value: L("wages") },
-              { label: "K-1 ordinary income (after loss limits)", value: L("k1_income") },
+              {
+                label: "K-1 ordinary income (after loss limits)",
+                value: L("k1_income"),
+              },
               ...opt("Guaranteed payments", "guaranteed_payments"),
               ...opt("Interest", "interest"),
               ...opt("Ordinary dividends", "ordinary_dividends"),
               ...opt("Capital gain or (loss)", "capital_gain"),
               ...opt("Passive income or (loss) allowed", "passive_income"),
-              ...opt("Deductible part of SE tax, Sec. 164(f)", "se_tax_deduction", -1, true),
-              ...opt("Self-employed health insurance, Sec. 162(l)", "se_health", -1, true),
+              ...opt(
+                "Deductible part of SE tax, Sec. 164(f)",
+                "se_tax_deduction",
+                -1,
+                true,
+              ),
+              ...opt(
+                "Self-employed health insurance, Sec. 162(l)",
+                "se_health",
+                -1,
+                true,
+              ),
               ...opt("HSA deduction, Sec. 223", "hsa", -1, true),
-              ...opt("Self-employed retirement, Sec. 404", "se_retirement", -1, true),
+              ...opt(
+                "Self-employed retirement, Sec. 404",
+                "se_retirement",
+                -1,
+                true,
+              ),
               { label: "Adjusted gross income", value: L("agi"), strong: true },
               {
                 label: itemizing
@@ -338,17 +394,32 @@ export default function ResultsPage() {
                 value: `-${L("deduction")}`,
                 indent: true,
               },
-              { label: "QBI deduction, Sec. 199A", value: `-${L("qbi_deduction")}`, indent: true },
-              { label: "Taxable income", value: L("taxable_income"), strong: true },
+              {
+                label: "QBI deduction, Sec. 199A",
+                value: `-${L("qbi_deduction")}`,
+                indent: true,
+              },
+              {
+                label: "Taxable income",
+                value: L("taxable_income"),
+                strong: true,
+              },
               { label: "Income tax, Sec. 1", value: L("income_tax") },
               ...opt("Alternative minimum tax, Sec. 55", "amt"),
               ...opt("Child tax credit, Sec. 24", "ctc", -1),
               ...opt("Research credit, Sec. 41", "rd_credit", -1),
               ...opt("Self-employment tax, Schedule SE", "se_tax"),
-              ...opt("Additional Medicare tax, Sec. 3101(b)(2)", "additional_medicare"),
+              ...opt(
+                "Additional Medicare tax, Sec. 3101(b)(2)",
+                "additional_medicare",
+              ),
               ...opt("Net investment income tax, Sec. 1411", "niit"),
               ...opt("Additional child tax credit (refundable)", "actc", -1),
-              { label: "Total federal tax", value: L("total_federal_tax"), strong: true },
+              {
+                label: "Total federal tax",
+                value: L("total_federal_tax"),
+                strong: true,
+              },
               ...(t.state_return
                 ? [
                     {
@@ -358,7 +429,12 @@ export default function ResultsPage() {
                   ]
                 : []),
               { label: "Total tax", value: L("total_tax"), strong: true },
-              ...(nonZero(sumCents([L("federal_withholding"), L("federal_estimates_paid")]))
+              ...(nonZero(
+                sumCents([
+                  L("federal_withholding"),
+                  L("federal_estimates_paid"),
+                ]),
+              )
                 ? [
                     {
                       label: "Withholding and estimates paid",
@@ -367,7 +443,10 @@ export default function ResultsPage() {
                     },
                   ]
                 : []),
-              { label: "Federal balance due (refund)", value: L("federal_balance_due") },
+              {
+                label: "Federal balance due (refund)",
+                value: L("federal_balance_due"),
+              },
             ];
             return (
               <ResultCard
@@ -391,7 +470,8 @@ export default function ResultsPage() {
                     </p>
                     {t.estimates.length === 0 ? (
                       <p className="mt-1 text-sm text-slate-600">
-                        No estimates required: withholding and credits cover the safe harbor.
+                        No estimates required: withholding and credits cover the
+                        safe harbor.
                       </p>
                     ) : (
                       <table className="mt-1 w-full text-sm">
@@ -401,7 +481,9 @@ export default function ResultsPage() {
                               <td className="py-0.5">
                                 Q{q.quarter}, due {dateOnly(q.due_date)}
                               </td>
-                              <td className="py-0.5 text-right tabular-nums">{usd(q.required)}</td>
+                              <td className="py-0.5 text-right tabular-nums">
+                                {usd(q.required)}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -409,7 +491,8 @@ export default function ResultsPage() {
                     )}
                     {nonZero(L("estimate_remaining")) && (
                       <p className="mt-1 text-xs text-slate-500">
-                        Still to pay for the year: {usd(L("estimate_remaining"))}
+                        Still to pay for the year:{" "}
+                        {usd(L("estimate_remaining"))}
                       </p>
                     )}
                   </div>
@@ -419,9 +502,14 @@ export default function ResultsPage() {
                     </p>
                     <ul className="mt-1 space-y-0.5 text-sm text-slate-700">
                       <li>401(k) deferral room: {usd(L("deferral_room"))}</li>
-                      <li>Self-employed retirement room: {usd(L("se_retirement_room"))}</li>
+                      <li>
+                        Self-employed retirement room:{" "}
+                        {usd(L("se_retirement_room"))}
+                      </li>
                       {nonZero(L("qbi_carryforward")) && (
-                        <li>QBI loss carryforward: {usd(L("qbi_carryforward"))}</li>
+                        <li>
+                          QBI loss carryforward: {usd(L("qbi_carryforward"))}
+                        </li>
                       )}
                     </ul>
                   </div>

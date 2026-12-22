@@ -5,7 +5,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import ConfirmDialog, { type ConfirmRequest } from "@/components/ConfirmDialog";
 import { usePlan } from "@/components/plan/PlanContext";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, Select, Spinner, Tabs } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  Select,
+  Spinner,
+  Tabs,
+} from "@/components/ui";
 import { ApiError, api, get, patch, post } from "@/lib/api";
 import { dateOnly, friendly, money, usd } from "@/lib/format";
 import type { AssetClass, FixedAsset, FixedAssetSchedules } from "@/lib/types";
@@ -62,7 +74,10 @@ export default function FixedAssetsPage() {
   const [entityId, setEntityId] = useState("");
   const [view, setView] = useState<"register" | "schedule">("register");
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null);
+  const [editing, setEditing] = useState<{
+    id: string | null;
+    draft: Draft;
+  } | null>(null);
   const [importing, setImporting] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
@@ -86,7 +101,10 @@ export default function FixedAssetsPage() {
   }, [load]);
 
   const ent = data?.entities.find((e) => e.entity_id === entityId);
-  const classLabel = useMemo(() => Object.fromEntries(classes.map((c) => [c.key, c.label])), [classes]);
+  const classLabel = useMemo(
+    () => Object.fromEntries(classes.map((c) => [c.key, c.label])),
+    [classes],
+  );
   const unverified = classes.some((c) => !c.verified);
 
   return (
@@ -95,18 +113,28 @@ export default function FixedAssetsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Fixed assets</h1>
           <p className="mt-0.5 text-sm text-slate-500">
-            Tax asset register by entity, with MACRS, bonus and Section 179. When an entity has assets, this register
-            replaces book depreciation in the calculation.
+            Tax asset register by entity, with MACRS, bonus and Section 179.
+            When an entity has assets, this register replaces book depreciation
+            in the calculation.
           </p>
         </div>
         {ent && canEdit && (
           <div className="flex gap-2">
-            <Button variant="secondary" icon={<FileUp className="h-4 w-4" />} onClick={() => setImporting(true)}>
+            <Button
+              variant="secondary"
+              icon={<FileUp className="h-4 w-4" />}
+              onClick={() => setImporting(true)}
+            >
               Import CSV
             </Button>
             <Button
               icon={<Plus className="h-4 w-4" />}
-              onClick={() => setEditing({ id: null, draft: emptyDraft(plan.tax_year, classes[0]?.key ?? "") })}
+              onClick={() =>
+                setEditing({
+                  id: null,
+                  draft: emptyDraft(plan.tax_year, classes[0]?.key ?? ""),
+                })
+              }
             >
               Add asset
             </Button>
@@ -116,22 +144,31 @@ export default function FixedAssetsPage() {
       {error && <Alert tone="bad">{error}</Alert>}
       {!data && !error && <Spinner />}
       {data && data.entities.length === 0 && (
-        <EmptyState title="No entities yet" description="Add entities on the setup step, then record their assets here." />
+        <EmptyState
+          title="No entities yet"
+          description="Add entities on the setup step, then record their assets here."
+        />
       )}
       {data && ent && (
         <div className="space-y-5">
           {unverified && (
             <Alert tone="warn" title="Asset classes unverified">
-              Recovery periods and methods come from the seed table and are marked unverified until a reviewer checks
-              them against Rev. Proc. 87-56 and Pub. 946.
+              Recovery periods and methods come from the seed table and are
+              marked unverified until a reviewer checks them against Rev. Proc.
+              87-56 and Pub. 946.
             </Alert>
           )}
           <div className="flex flex-wrap items-end gap-4">
             <Field label="Entity" htmlFor="fa-ent">
-              <Select id="fa-ent" value={entityId} onChange={(e) => setEntityId(e.target.value)}>
+              <Select
+                id="fa-ent"
+                value={entityId}
+                onChange={(e) => setEntityId(e.target.value)}
+              >
                 {data.entities.map((e) => (
                   <option key={e.entity_id} value={e.entity_id}>
-                    {e.name} ({e.return_form}) {e.assets.length ? `· ${e.assets.length} assets` : ""}
+                    {e.name} ({e.return_form}){" "}
+                    {e.assets.length ? `· ${e.assets.length} assets` : ""}
                   </option>
                 ))}
               </Select>
@@ -156,8 +193,9 @@ export default function FixedAssetsPage() {
                   title: "Delete asset",
                   body: (
                     <>
-                      Delete <strong>{a.description}</strong> ({usd(a.cost)}) from the register? Every plan for this
-                      client uses the register.
+                      Delete <strong>{a.description}</strong> ({usd(a.cost)})
+                      from the register? Every plan for this client uses the
+                      register.
                     </>
                   ),
                   confirmLabel: "Delete asset",
@@ -255,23 +293,49 @@ function Register({
           <tbody className="divide-y divide-slate-100">
             {assets.map((a) => (
               <tr key={a.id}>
-                <td className="px-4 py-2 font-medium text-slate-900">{a.description}</td>
-                <td className="px-4 py-2 text-slate-600">{classLabel[a.class_key] ?? a.class_key}</td>
+                <td className="px-4 py-2 font-medium text-slate-900">
+                  {a.description}
+                </td>
+                <td className="px-4 py-2 text-slate-600">
+                  {classLabel[a.class_key] ?? a.class_key}
+                </td>
                 <td className="px-4 py-2">{dateOnly(a.placed_in_service)}</td>
-                <td className="px-4 py-2 text-right tabular-nums">{money(a.cost)}</td>
-                <td className="px-4 py-2 text-right tabular-nums">{money(a.sec179)}</td>
-                <td className="px-4 py-2">
-                  {a.bonus_elect_out ? <Badge>Elected out</Badge> : a.bonus_pct !== null ? `${a.bonus_pct}%` : "Rate table"}
+                <td className="px-4 py-2 text-right tabular-nums">
+                  {money(a.cost)}
+                </td>
+                <td className="px-4 py-2 text-right tabular-nums">
+                  {money(a.sec179)}
                 </td>
                 <td className="px-4 py-2">
-                  {a.disposed_on ? `${dateOnly(a.disposed_on)} for ${usd(a.sale_price)}` : ""}
+                  {a.bonus_elect_out ? (
+                    <Badge>Elected out</Badge>
+                  ) : a.bonus_pct !== null ? (
+                    `${a.bonus_pct}%`
+                  ) : (
+                    "Rate table"
+                  )}
+                </td>
+                <td className="px-4 py-2">
+                  {a.disposed_on
+                    ? `${dateOnly(a.disposed_on)} for ${usd(a.sale_price)}`
+                    : ""}
                 </td>
                 {canEdit && (
                   <td className="whitespace-nowrap px-4 py-2 text-right">
-                    <Button variant="ghost" size="sm" aria-label={`Edit ${a.description}`} onClick={() => onEdit(a)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Edit ${a.description}`}
+                      onClick={() => onEdit(a)}
+                    >
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="sm" aria-label={`Delete ${a.description}`} onClick={() => onDelete(a)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Delete ${a.description}`}
+                      onClick={() => onDelete(a)}
+                    >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </td>
@@ -284,7 +348,9 @@ function Register({
               <td className="px-4 py-2" colSpan={3}>
                 Total ({assets.length})
               </td>
-              <td className="px-4 py-2 text-right tabular-nums">{money(total)}</td>
+              <td className="px-4 py-2 text-right tabular-nums">
+                {money(total)}
+              </td>
               <td colSpan={canEdit ? 4 : 3} />
             </tr>
           </tfoot>
@@ -294,14 +360,26 @@ function Register({
   );
 }
 
-function Schedule({ data, entityId }: { data: FixedAssetSchedules; entityId: string }) {
+function Schedule({
+  data,
+  entityId,
+}: {
+  data: FixedAssetSchedules;
+  entityId: string;
+}) {
   const ent = data.entities.find((e) => e.entity_id === entityId);
   const [year, setYear] = useState(String(data.years[0]));
   if (!ent || ent.assets.length === 0)
-    return <Alert tone="info">No assets for this entity, so there is no tax depreciation schedule.</Alert>;
+    return (
+      <Alert tone="info">
+        No assets for this entity, so there is no tax depreciation schedule.
+      </Alert>
+    );
   const yrs = data.years.map(String);
   const cur = ent.years[year];
-  const flags = Array.from(new Set(yrs.flatMap((y) => ent.years[y]?.flags ?? [])));
+  const flags = Array.from(
+    new Set(yrs.flatMap((y) => ent.years[y]?.flags ?? [])),
+  );
   return (
     <div className="space-y-5">
       <Card title="Tax depreciation by year" padded={false}>
@@ -345,7 +423,11 @@ function Schedule({ data, entityId }: { data: FixedAssetSchedules; entityId: str
       <Card
         title="By asset"
         actions={
-          <Select aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
+          <Select
+            aria-label="Year"
+            value={year}
+            onChange={(e) => setYear(e.target.value)}
+          >
             {yrs.map((y) => (
               <option key={y}>{y}</option>
             ))}
@@ -380,13 +462,27 @@ function Schedule({ data, entityId }: { data: FixedAssetSchedules; entityId: str
                     )}
                   </td>
                   <td className="px-4 py-2">{r.convention}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(r.beginning_basis)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(r.sec179)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(r.bonus)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(r.depreciation)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(r.accumulated)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(r.ending_basis)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{r.disposed ? money(r.gain) : ""}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    {money(r.beginning_basis)}
+                  </td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    {money(r.sec179)}
+                  </td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    {money(r.bonus)}
+                  </td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    {money(r.depreciation)}
+                  </td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    {money(r.accumulated)}
+                  </td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    {money(r.ending_basis)}
+                  </td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    {r.disposed ? money(r.gain) : ""}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -427,7 +523,8 @@ function AssetModal({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const cls = classes.find((c) => c.key === d.class_key);
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) =>
+    setD((x) => ({ ...x, [k]: v }));
 
   async function save() {
     setBusy(true);
@@ -477,7 +574,11 @@ function AssetModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={() => void save()} disabled={!d.description.trim() || !clean(d.cost)}>
+          <Button
+            loading={busy}
+            onClick={() => void save()}
+            disabled={!d.description.trim() || !clean(d.cost)}
+          >
             Save
           </Button>
         </>
@@ -491,16 +592,28 @@ function AssetModal({
         )}
         <div className="sm:col-span-2">
           <Field label="Description" htmlFor="a-desc">
-            <Input id="a-desc" value={d.description} onChange={(e) => set("description", e.target.value)} />
+            <Input
+              id="a-desc"
+              value={d.description}
+              onChange={(e) => set("description", e.target.value)}
+            />
           </Field>
         </div>
         <div className="sm:col-span-2">
           <Field
             label="Asset class"
             htmlFor="a-cls"
-            hint={cls ? `${cls.method} ${cls.convention} · ${cls.authority}` : undefined}
+            hint={
+              cls
+                ? `${cls.method} ${cls.convention} · ${cls.authority}`
+                : undefined
+            }
           >
-            <Select id="a-cls" value={d.class_key} onChange={(e) => set("class_key", e.target.value)}>
+            <Select
+              id="a-cls"
+              value={d.class_key}
+              onChange={(e) => set("class_key", e.target.value)}
+            >
               {classes.map((c) => (
                 <option key={c.key} value={c.key}>
                   {c.label}
@@ -510,7 +623,12 @@ function AssetModal({
           </Field>
         </div>
         <Field label="Cost" htmlFor="a-cost">
-          <Input id="a-cost" inputMode="decimal" value={d.cost} onChange={(e) => set("cost", e.target.value)} />
+          <Input
+            id="a-cost"
+            inputMode="decimal"
+            value={d.cost}
+            onChange={(e) => set("cost", e.target.value)}
+          />
         </Field>
         <Field label="Placed in service" htmlFor="a-pis">
           <Input
@@ -523,7 +641,11 @@ function AssetModal({
         <Field
           label="Section 179 expense"
           htmlFor="a-179"
-          hint={cls && !cls.sec179_eligible ? "Not eligible for this class" : "Limited by the yearly cap and phase-out"}
+          hint={
+            cls && !cls.sec179_eligible
+              ? "Not eligible for this class"
+              : "Limited by the yearly cap and phase-out"
+          }
         >
           <Input
             id="a-179"
@@ -533,7 +655,11 @@ function AssetModal({
             onChange={(e) => set("sec179", e.target.value)}
           />
         </Field>
-        <Field label="Bonus %" htmlFor="a-bonus" hint="Blank uses the rate table for the year placed in service">
+        <Field
+          label="Bonus %"
+          htmlFor="a-bonus"
+          hint="Blank uses the rate table for the year placed in service"
+        >
           <Input
             id="a-bonus"
             inputMode="decimal"
@@ -550,8 +676,17 @@ function AssetModal({
           />
           Elect out of bonus depreciation for this asset (Sec. 168(k)(7))
         </label>
-        <Field label="Disposed on" htmlFor="a-disp" hint="Leave blank if still in service">
-          <Input id="a-disp" type="date" value={d.disposed_on} onChange={(e) => set("disposed_on", e.target.value)} />
+        <Field
+          label="Disposed on"
+          htmlFor="a-disp"
+          hint="Leave blank if still in service"
+        >
+          <Input
+            id="a-disp"
+            type="date"
+            value={d.disposed_on}
+            onChange={(e) => set("disposed_on", e.target.value)}
+          />
         </Field>
         <Field label="Sale price" htmlFor="a-sale">
           <Input
@@ -564,7 +699,11 @@ function AssetModal({
         </Field>
         <div className="sm:col-span-2">
           <Field label="Note" htmlFor="a-note">
-            <Input id="a-note" value={d.note} onChange={(e) => set("note", e.target.value)} />
+            <Input
+              id="a-note"
+              value={d.note}
+              onChange={(e) => set("note", e.target.value)}
+            />
           </Field>
         </div>
       </div>
@@ -601,11 +740,16 @@ function ImportModal({
     setBusy(true);
     setErrors([]);
     try {
-      const r = await post<{ imported: number }>(`${base}/entities/${entityId}/assets/import`, { csv });
+      const r = await post<{ imported: number }>(
+        `${base}/entities/${entityId}/assets/import`,
+        { csv },
+      );
       toast.success(`Imported ${r.imported} assets`);
       await onDone();
     } catch (e) {
-      setErrors(e instanceof ApiError ? [e.message, ...e.details] : [friendly(e)]);
+      setErrors(
+        e instanceof ApiError ? [e.message, ...e.details] : [friendly(e)],
+      );
       setBusy(false);
     }
   }
@@ -621,7 +765,11 @@ function ImportModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} disabled={!csv.trim()} onClick={() => void run()}>
+          <Button
+            loading={busy}
+            disabled={!csv.trim()}
+            onClick={() => void run()}
+          >
             Import
           </Button>
         </>
@@ -629,15 +777,25 @@ function ImportModal({
     >
       <div className="space-y-4">
         <p className="text-sm text-slate-600">
-          Required columns: <strong>description, class, cost, placed in service</strong>. Optional: section 179, bonus
-          %, disposed, sale price. Class can be a class name or a recovery period (3, 5, 7, 10, 15, 20, 27.5, 39).
-          Dates as YYYY-MM-DD or MM/DD/YYYY.
+          Required columns:{" "}
+          <strong>description, class, cost, placed in service</strong>.
+          Optional: section 179, bonus %, disposed, sale price. Class can be a
+          class name or a recovery period (3, 5, 7, 10, 15, 20, 27.5, 39). Dates
+          as YYYY-MM-DD or MM/DD/YYYY.
         </p>
-        <Input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && void readFile(e.target.files[0])} />
+        <Input
+          type="file"
+          accept=".csv,text/csv"
+          onChange={(e) =>
+            e.target.files?.[0] && void readFile(e.target.files[0])
+          }
+        />
         <textarea
           aria-label="CSV text"
           className="h-48 w-full rounded-md border border-slate-300 p-2 font-mono text-xs"
-          placeholder={"description,class,cost,placed in service\nDelivery truck,5,48000,2026-03-15"}
+          placeholder={
+            "description,class,cost,placed in service\nDelivery truck,5,48000,2026-03-15"
+          }
           value={csv}
           onChange={(e) => setCsv(e.target.value)}
         />

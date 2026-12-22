@@ -35,7 +35,9 @@ function Gate({ children }: { children: React.ReactNode }) {
   return (
     <Splash>
       <h1 className="text-lg font-semibold">Sign in</h1>
-      <p className="mt-1 text-sm text-slate-500">Use your Edler Zain Microsoft account.</p>
+      <p className="mt-1 text-sm text-slate-500">
+        Use your Edler Zain Microsoft account.
+      </p>
       <Button
         className="mt-6 w-full"
         loading={inProgress !== "none"}
@@ -71,13 +73,18 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     return (
       <Splash>
         <Alert tone="bad" title="Sign-in is not configured">
-          Set NEXT_PUBLIC_ENTRA_TENANT_ID, NEXT_PUBLIC_ENTRA_CLIENT_ID and NEXT_PUBLIC_API_SCOPE on the web
-          service, then redeploy.
+          Set NEXT_PUBLIC_ENTRA_TENANT_ID, NEXT_PUBLIC_ENTRA_CLIENT_ID and
+          NEXT_PUBLIC_API_SCOPE on the web service, then redeploy.
         </Alert>
       </Splash>
     );
   }
-  if (!ready) return <Splash><Spinner /></Splash>;
+  if (!ready)
+    return (
+      <Splash>
+        <Spinner />
+      </Splash>
+    );
   return (
     <MsalProvider instance={getMsal()}>
       <Gate>{children}</Gate>

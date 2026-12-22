@@ -1,10 +1,21 @@
 "use client";
 
-import { BarChart3, BookOpen, ClipboardCheck, FileText, Gauge, Landmark, Wallet } from "lucide-react";
+import {
+  BarChart3,
+  BookOpen,
+  ClipboardCheck,
+  FileText,
+  Gauge,
+  Landmark,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import ClientHeader from "@/components/client/ClientHeader";
-import { FinanceProvider, useFinance } from "@/components/finance/FinanceContext";
+import {
+  FinanceProvider,
+  useFinance,
+} from "@/components/finance/FinanceContext";
 import { Alert, EmptyState, Select, Spinner, cx } from "@/components/ui";
 
 const TABS = [
@@ -17,7 +28,8 @@ const TABS = [
 ];
 
 function Frame({ children }: { children: React.ReactNode }) {
-  const { tenantId, ws, entities, entityId, setEntityId, overview, error } = useFinance();
+  const { tenantId, ws, entities, entityId, setEntityId, overview, error } =
+    useFinance();
   const path = usePathname();
   const root = `/t/${tenantId}/finance`;
   return (
@@ -28,7 +40,8 @@ function Frame({ children }: { children: React.ReactNode }) {
           <nav className="flex flex-wrap gap-1" aria-label="Finance sections">
             {TABS.map((t) => {
               const href = root + t.href;
-              const active = t.href === "" ? path === root : path.startsWith(href);
+              const active =
+                t.href === "" ? path === root : path.startsWith(href);
               const Icon = t.icon;
               return (
                 <Link
@@ -37,7 +50,9 @@ function Frame({ children }: { children: React.ReactNode }) {
                   aria-current={active ? "page" : undefined}
                   className={cx(
                     "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium",
-                    active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100",
+                    active
+                      ? "bg-brand-50 text-brand-700"
+                      : "text-slate-600 hover:bg-slate-100",
                   )}
                 >
                   <Icon className="h-4 w-4" aria-hidden />
@@ -50,7 +65,11 @@ function Frame({ children }: { children: React.ReactNode }) {
             <label className="flex items-center gap-2 text-sm text-slate-600">
               <BarChart3 className="h-4 w-4" aria-hidden />
               Company
-              <Select value={entityId} onChange={(e) => setEntityId(e.target.value)} className="w-64">
+              <Select
+                value={entityId}
+                onChange={(e) => setEntityId(e.target.value)}
+                className="w-64"
+              >
                 {entities.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.legal_name}
@@ -80,7 +99,11 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function FinanceLayout({ children }: { children: React.ReactNode }) {
+export default function FinanceLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { tenantId } = useParams<{ tenantId: string }>();
   return (
     <FinanceProvider tenantId={tenantId}>

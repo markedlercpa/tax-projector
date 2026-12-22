@@ -1,6 +1,12 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { get } from "@/lib/api";
 import { friendly } from "@/lib/format";
 import type { FinOverview } from "@/lib/finance";
@@ -22,7 +28,13 @@ type Ctx = {
 
 const FinanceCtx = createContext<Ctx | null>(null);
 
-export function FinanceProvider({ tenantId, children }: { tenantId: string; children: React.ReactNode }) {
+export function FinanceProvider({
+  tenantId,
+  children,
+}: {
+  tenantId: string;
+  children: React.ReactNode;
+}) {
   const base = `/t/${tenantId}`;
   const [ws, setWs] = useState<Workspace | null>(null);
   const [entities, setEntities] = useState<Entity[]>([]);
@@ -34,10 +46,16 @@ export function FinanceProvider({ tenantId, children }: { tenantId: string; chil
   useEffect(() => {
     (async () => {
       try {
-        const [w, es] = await Promise.all([get<Workspace>(base), get<Entity[]>(`${base}/entities`)]);
+        const [w, es] = await Promise.all([
+          get<Workspace>(base),
+          get<Entity[]>(`${base}/entities`),
+        ]);
         setWs(w);
         setEntities(es);
-        const saved = typeof window !== "undefined" ? window.localStorage.getItem(key) : null;
+        const saved =
+          typeof window !== "undefined"
+            ? window.localStorage.getItem(key)
+            : null;
         const pick = es.find((e) => e.id === saved) ?? es[0];
         if (pick) setEntityIdState(pick.id);
       } catch (e) {
@@ -71,7 +89,18 @@ export function FinanceProvider({ tenantId, children }: { tenantId: string; chil
 
   return (
     <FinanceCtx.Provider
-      value={{ tenantId, base, ws, entities, entityId, setEntityId, overview, eBase, reload, error }}
+      value={{
+        tenantId,
+        base,
+        ws,
+        entities,
+        entityId,
+        setEntityId,
+        overview,
+        eBase,
+        reload,
+        error,
+      }}
     >
       {children}
     </FinanceCtx.Provider>

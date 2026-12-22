@@ -15,7 +15,13 @@ export type ConfirmRequest = {
 };
 
 /** One confirmation dialog for every delete. Errors stay in the dialog so the user can act. */
-export default function ConfirmDialog({ request, onClose }: { request: ConfirmRequest | null; onClose: () => void }) {
+export default function ConfirmDialog({
+  request,
+  onClose,
+}: {
+  request: ConfirmRequest | null;
+  onClose: () => void;
+}) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -64,7 +70,12 @@ export default function ConfirmDialog({ request, onClose }: { request: ConfirmRe
       <div className="text-sm text-slate-700">{request?.body}</div>
       {needs && (
         <Field label={`Type "${needs}" to confirm`} htmlFor="confirm-text">
-          <Input id="confirm-text" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          <Input
+            id="confirm-text"
+            autoComplete="off"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+          />
         </Field>
       )}
       {error && <Alert tone="bad">{error}</Alert>}

@@ -6,7 +6,16 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useMe } from "@/components/AppShell";
-import { Alert, Badge, Button, Card, GatedButton, Modal, PageHeader, Spinner } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  GatedButton,
+  Modal,
+  PageHeader,
+  Spinner,
+} from "@/components/ui";
 import { get, post } from "@/lib/api";
 import { dateTime, friendly } from "@/lib/format";
 
@@ -31,18 +40,30 @@ const KEY_LABEL: Record<string, string> = {
   meals_disallowed_pct: "Meals disallowed share (Sec. 274(n))",
   entertainment_disallowed_pct: "Entertainment disallowed share (Sec. 274(a))",
   corp_rate: "Corporate income tax rate (Sec. 11(b))",
-  se_net_earnings_factor: "Net earnings from self-employment factor (Sec. 1402(a)(12))",
+  se_net_earnings_factor:
+    "Net earnings from self-employment factor (Sec. 1402(a)(12))",
   se_ss_rate: "Self-employment Social Security rate (Sec. 1401(a))",
   se_medicare_rate: "Self-employment Medicare rate (Sec. 1401(b)(1))",
   ss_wage_base: "Social Security wage base (Sec. 1402(b)(1))",
   se_minimum_net_earnings: "Minimum net earnings for SE tax (Sec. 1402(b)(2))",
   se_tax_deduction_pct: "Deductible share of SE tax (Sec. 164(f))",
 };
-const FS_LABEL: Record<string, string> = { mfj: "Married filing jointly", single: "Single", all: "All" };
+const FS_LABEL: Record<string, string> = {
+  mfj: "Married filing jointly",
+  single: "Single",
+  all: "All",
+};
 
-const label = (k: string) => KEY_LABEL[k] ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-const num = (v: string | null) => (v == null ? "" : Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }));
-const pctOf = (v: string | null) => (v == null ? "" : `${(Number(v) * 100).toLocaleString("en-US", { maximumFractionDigits: 3 })}%`);
+const label = (k: string) =>
+  KEY_LABEL[k] ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const num = (v: string | null) =>
+  v == null
+    ? ""
+    : Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const pctOf = (v: string | null) =>
+  v == null
+    ? ""
+    : `${(Number(v) * 100).toLocaleString("en-US", { maximumFractionDigits: 3 })}%`;
 
 export default function RatesPage() {
   const { year } = useParams<{ year: string }>();
@@ -103,7 +124,11 @@ export default function RatesPage() {
         actions={
           data && !data.verified ? (
             <GatedButton
-              reason={isPartner ? undefined : "Only a Partner can verify the rate table."}
+              reason={
+                isPartner
+                  ? undefined
+                  : "Only a Partner can verify the rate table."
+              }
               icon={<ShieldCheck className="h-4 w-4" />}
               onClick={() => setConfirmOpen(true)}
             >
@@ -117,14 +142,17 @@ export default function RatesPage() {
       {data &&
         (data.verified ? (
           <Alert tone="good" title="Verified">
-            Verified {verifiedAt ? dateTime(verifiedAt) : ""}. Results no longer carry the unverified warning.
+            Verified {verifiedAt ? dateTime(verifiedAt) : ""}. Results no longer
+            carry the unverified warning.
           </Alert>
         ) : (
           <Alert tone="warn" title="Unverified">
             Results show a draft warning until a Partner verifies this table.
           </Alert>
         ))}
-      {data && data.rows.length === 0 && <Alert tone="info">No rate table for {year}.</Alert>}
+      {data && data.rows.length === 0 && (
+        <Alert tone="info">No rate table for {year}.</Alert>
+      )}
       {groups.map(([k, rows]) => {
         const first = rows[0];
         if (!first) return null;
@@ -132,8 +160,13 @@ export default function RatesPage() {
           <Card key={k}>
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
               <div>
-                <h2 className="text-sm font-semibold">{label(first.rate_key)}</h2>
-                <p className="text-xs text-slate-500">{FS_LABEL[first.filing_status] ?? (first.filing_status || "All filers")}</p>
+                <h2 className="text-sm font-semibold">
+                  {label(first.rate_key)}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {FS_LABEL[first.filing_status] ??
+                    (first.filing_status || "All filers")}
+                </p>
               </div>
               <Badge tone={rows.every((r) => r.verified) ? "good" : "warn"}>
                 {rows.every((r) => r.verified) ? "Verified" : "Unverified"}
@@ -175,15 +208,27 @@ export default function RatesPage() {
             <Button variant="secondary" onClick={() => setConfirmOpen(false)}>
               Cancel
             </Button>
-            <Button disabled={!checked} loading={busy} onClick={() => void verify()}>
+            <Button
+              disabled={!checked}
+              loading={busy}
+              onClick={() => void verify()}
+            >
               Mark verified
             </Button>
           </>
         }
       >
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-          <span>I compared every value on this page to the authority shown and they match.</span>
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={checked}
+            onChange={(e) => setChecked(e.target.checked)}
+          />
+          <span>
+            I compared every value on this page to the authority shown and they
+            match.
+          </span>
         </label>
       </Modal>
     </div>

@@ -20,11 +20,23 @@ function Forward() {
     get<Plan[]>(`/t/${tenantId}/plans`)
       .then((plans) => {
         const q = qbo ? `?qbo=${encodeURIComponent(qbo)}` : "";
-        router.replace(plans[0] ? `/t/${tenantId}/plans/${plans[0].id}/setup${q}` : `/t/${tenantId}`);
+        router.replace(
+          plans[0]
+            ? `/t/${tenantId}/plans/${plans[0].id}/setup${q}`
+            : `/t/${tenantId}`,
+        );
       })
       .catch((e: unknown) => setError(friendly(e)));
   }, [tenantId, qbo, router]);
-  return <div className="mx-auto max-w-6xl px-6 py-8">{error ? <Alert tone="bad">{error}</Alert> : <Spinner label="Returning to setup" />}</div>;
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-8">
+      {error ? (
+        <Alert tone="bad">{error}</Alert>
+      ) : (
+        <Spinner label="Returning to setup" />
+      )}
+    </div>
+  );
 }
 
 export default function EntityReturn() {

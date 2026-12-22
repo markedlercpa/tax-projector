@@ -4,10 +4,27 @@ import { Play, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePlan } from "@/components/plan/PlanContext";
-import { Alert, Badge, Button, Card, Field, Input, Select, Spinner, Stat } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  Spinner,
+  Stat,
+} from "@/components/ui";
 import { get, post, put } from "@/lib/api";
 import { dateTime, friendly, money, usd } from "@/lib/format";
-import type { Entity, ExitSettings, GrowthRow, MultiYearOut, MultiYearSettings, YearSummary } from "@/lib/types";
+import type {
+  Entity,
+  ExitSettings,
+  GrowthRow,
+  MultiYearOut,
+  MultiYearSettings,
+  YearSummary,
+} from "@/lib/types";
 
 const clean = (v: string) => v.replace(/[$,%\s]/g, "");
 const ZERO_G: GrowthRow = { revenue_pct: "0", expense_pct: "0", wage_pct: "0" };
@@ -29,10 +46,16 @@ export default function MultiYearPage() {
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
-    Promise.all([get<MultiYearOut>(`${planBase}/multiyear`), get<Entity[]>(`${base}/entities`)])
+    Promise.all([
+      get<MultiYearOut>(`${planBase}/multiyear`),
+      get<Entity[]>(`${base}/entities`),
+    ])
       .then(([d, e]) => {
         setData(d);
-        setS({ ...d.settings, growth: fitGrowth(d.settings, d.settings.years) });
+        setS({
+          ...d.settings,
+          growth: fitGrowth(d.settings, d.settings.years),
+        });
         setEntities(e);
       })
       .catch((e) => setError(friendly(e)));
@@ -60,11 +83,13 @@ export default function MultiYearPage() {
     other_asset_basis: "0",
     apply_qsbs: false,
   };
-  const setEx = (patch: Partial<ExitSettings>) => update({ ...s, exit: { ...ex, ...patch } });
+  const setEx = (patch: Partial<ExitSettings>) =>
+    update({ ...s, exit: { ...ex, ...patch } });
   const exEntity = entities.find((e) => e.id === ex.entity_id);
 
   function payload(): MultiYearSettings {
-    const money0 = (v: string | null) => (v === null || clean(v) === "" ? null : clean(v));
+    const money0 = (v: string | null) =>
+      v === null || clean(v) === "" ? null : clean(v);
     return {
       ...s!,
       growth: s!.growth.map((g) => ({
@@ -81,7 +106,10 @@ export default function MultiYearPage() {
             other_asset_basis: clean(ex.other_asset_basis) || "0",
             equipment_value: money0(ex.equipment_value),
             real_property_value: money0(ex.real_property_value),
-            apply_qsbs: ex.apply_qsbs && exEntity?.return_form === "1120" && ex.kind === "stock",
+            apply_qsbs:
+              ex.apply_qsbs &&
+              exEntity?.return_form === "1120" &&
+              ex.kind === "stock",
           }
         : null,
     };
@@ -123,18 +151,31 @@ export default function MultiYearPage() {
     <>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Multi-year projection</h1>
+          <h1 className="text-xl font-semibold tracking-tight">
+            Multi-year projection
+          </h1>
           <p className="mt-0.5 text-sm text-slate-500">
-            Rolls the current plan forward {s.years} years with growth assumptions, basis and depreciation carried year
-            to year, and an optional exit in one year.
+            Rolls the current plan forward {s.years} years with growth
+            assumptions, basis and depreciation carried year to year, and an
+            optional exit in one year.
           </p>
         </div>
         {canEdit && (
           <div className="flex gap-2">
-            <Button variant="secondary" icon={<Save className="h-4 w-4" />} loading={saving} disabled={!dirty} onClick={() => void save()}>
+            <Button
+              variant="secondary"
+              icon={<Save className="h-4 w-4" />}
+              loading={saving}
+              disabled={!dirty}
+              onClick={() => void save()}
+            >
               Save settings
             </Button>
-            <Button icon={<Play className="h-4 w-4" />} loading={running} onClick={() => void run()}>
+            <Button
+              icon={<Play className="h-4 w-4" />}
+              loading={running}
+              onClick={() => void run()}
+            >
               Run projection
             </Button>
           </div>
@@ -142,7 +183,10 @@ export default function MultiYearPage() {
       </div>
       {error && <Alert tone="bad">{error}</Alert>}
       <div className="space-y-5">
-        <Card title="Assumptions" description="Growth applies to every entity, starting the year after the plan year. Revenue grows income lines; expenses grow every other line except depreciation; wages grow W-2 pay.">
+        <Card
+          title="Assumptions"
+          description="Growth applies to every entity, starting the year after the plan year. Revenue grows income lines; expenses grow every other line except depreciation; wages grow W-2 pay."
+        >
           <div className="mb-4 grid gap-4 sm:grid-cols-3">
             <Field label="Years" htmlFor="my-years">
               <Select
@@ -171,7 +215,9 @@ export default function MultiYearPage() {
                 inputMode="decimal"
                 disabled={!canEdit}
                 value={s.rate_index_pct}
-                onChange={(e) => update({ ...s, rate_index_pct: e.target.value })}
+                onChange={(e) =>
+                  update({ ...s, rate_index_pct: e.target.value })
+                }
               />
             </Field>
           </div>
@@ -208,7 +254,9 @@ export default function MultiYearPage() {
                           onChange={(e) =>
                             update({
                               ...s,
-                              growth: s.growth.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)),
+                              growth: s.growth.map((x, j) =>
+                                j === i ? { ...x, [k]: e.target.value } : x,
+                              ),
                             })
                           }
                         />
@@ -239,7 +287,12 @@ export default function MultiYearPage() {
           {ex.enabled ? (
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Entity sold" htmlFor="ex-ent">
-                <Select id="ex-ent" value={ex.entity_id} disabled={!canEdit} onChange={(e) => setEx({ entity_id: e.target.value })}>
+                <Select
+                  id="ex-ent"
+                  value={ex.entity_id}
+                  disabled={!canEdit}
+                  onChange={(e) => setEx({ entity_id: e.target.value })}
+                >
                   {sellable.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.legal_name} ({e.return_form})
@@ -248,7 +301,12 @@ export default function MultiYearPage() {
                 </Select>
               </Field>
               <Field label="Year of sale" htmlFor="ex-year">
-                <Select id="ex-year" value={ex.year} disabled={!canEdit} onChange={(e) => setEx({ year: Number(e.target.value) })}>
+                <Select
+                  id="ex-year"
+                  value={ex.year}
+                  disabled={!canEdit}
+                  onChange={(e) => setEx({ year: Number(e.target.value) })}
+                >
                   {years.map((y) => (
                     <option key={y}>{y}</option>
                   ))}
@@ -258,7 +316,8 @@ export default function MultiYearPage() {
                 label="Deal type"
                 htmlFor="ex-kind"
                 hint={
-                  exEntity && ["Schedule C", "Disregarded"].includes(exEntity.return_form)
+                  exEntity &&
+                  ["Schedule C", "Disregarded"].includes(exEntity.return_form)
                     ? "A sole proprietorship or single-member LLC sale is an asset sale."
                     : undefined
                 }
@@ -267,14 +326,22 @@ export default function MultiYearPage() {
                   id="ex-kind"
                   value={ex.kind}
                   disabled={!canEdit}
-                  onChange={(e) => setEx({ kind: e.target.value as "asset" | "stock" })}
+                  onChange={(e) =>
+                    setEx({ kind: e.target.value as "asset" | "stock" })
+                  }
                 >
                   <option value="stock">Stock or interest sale</option>
                   <option value="asset">Asset sale</option>
                 </Select>
               </Field>
               <Field label="Purchase price" htmlFor="ex-price">
-                <Input id="ex-price" inputMode="decimal" disabled={!canEdit} value={ex.price} onChange={(e) => setEx({ price: e.target.value })} />
+                <Input
+                  id="ex-price"
+                  inputMode="decimal"
+                  disabled={!canEdit}
+                  value={ex.price}
+                  onChange={(e) => setEx({ price: e.target.value })}
+                />
               </Field>
               <Field label="Selling costs" htmlFor="ex-cost">
                 <Input
@@ -285,7 +352,11 @@ export default function MultiYearPage() {
                   onChange={(e) => setEx({ selling_costs: e.target.value })}
                 />
               </Field>
-              <Field label="Other asset basis sold" htmlFor="ex-oab" hint="Working capital, inventory and other non-register assets">
+              <Field
+                label="Other asset basis sold"
+                htmlFor="ex-oab"
+                hint="Working capital, inventory and other non-register assets"
+              >
                 <Input
                   id="ex-oab"
                   inputMode="decimal"
@@ -296,22 +367,34 @@ export default function MultiYearPage() {
               </Field>
               {ex.kind === "asset" || exEntity?.return_form === "1065" ? (
                 <>
-                  <Field label="Value of equipment and intangibles" htmlFor="ex-eq" hint="Blank uses tax basis (no recapture)">
+                  <Field
+                    label="Value of equipment and intangibles"
+                    htmlFor="ex-eq"
+                    hint="Blank uses tax basis (no recapture)"
+                  >
                     <Input
                       id="ex-eq"
                       inputMode="decimal"
                       disabled={!canEdit}
                       value={ex.equipment_value ?? ""}
-                      onChange={(e) => setEx({ equipment_value: e.target.value })}
+                      onChange={(e) =>
+                        setEx({ equipment_value: e.target.value })
+                      }
                     />
                   </Field>
-                  <Field label="Value of real property" htmlFor="ex-re" hint="Blank uses tax basis">
+                  <Field
+                    label="Value of real property"
+                    htmlFor="ex-re"
+                    hint="Blank uses tax basis"
+                  >
                     <Input
                       id="ex-re"
                       inputMode="decimal"
                       disabled={!canEdit}
                       value={ex.real_property_value ?? ""}
-                      onChange={(e) => setEx({ real_property_value: e.target.value })}
+                      onChange={(e) =>
+                        setEx({ real_property_value: e.target.value })
+                      }
                     />
                   </Field>
                 </>
@@ -326,19 +409,31 @@ export default function MultiYearPage() {
                     onChange={(e) => setEx({ apply_qsbs: e.target.checked })}
                   />
                   <span>
-                    Apply the Sec. 1202 QSBS exclusion. Check only after a partner confirms the stock qualifies (original
-                    issue, active business, gross assets test). Holding period comes from the planning inputs.
+                    Apply the Sec. 1202 QSBS exclusion. Check only after a
+                    partner confirms the stock qualifies (original issue, active
+                    business, gross assets test). Holding period comes from the
+                    planning inputs.
                   </span>
                 </label>
               )}
             </div>
           ) : (
-            <p className="text-sm text-slate-500">No exit. Every entity runs through all {s.years} years.</p>
+            <p className="text-sm text-slate-500">
+              No exit. Every entity runs through all {s.years} years.
+            </p>
           )}
         </Card>
 
-        {dirty && <Alert tone="info">Settings changed. Run the projection to update the results.</Alert>}
-        {res ? <Results res={res} /> : <Alert tone="info">Run the projection to see results.</Alert>}
+        {dirty && (
+          <Alert tone="info">
+            Settings changed. Run the projection to update the results.
+          </Alert>
+        )}
+        {res ? (
+          <Results res={res} />
+        ) : (
+          <Alert tone="info">Run the projection to see results.</Alert>
+        )}
       </div>
     </>
   );
@@ -347,9 +442,21 @@ export default function MultiYearPage() {
 function Results({ res }: { res: NonNullable<MultiYearOut["result"]> }) {
   const ex = res.exit;
   const diff = Number(res.total_tax) - Number(res.baseline_total_tax);
-  const ents = Array.from(new Map(res.years.flatMap((y) => y.entities.map((e) => [e.entity_id, e.name] as const))).entries());
-  const tps = Array.from(new Set(res.years.flatMap((y) => y.taxpayers.map((t) => t.taxpayer_id))));
-  const row = (label: string, f: (y: YearSummary) => string | null | undefined, strong = false) => (
+  const ents = Array.from(
+    new Map(
+      res.years.flatMap((y) =>
+        y.entities.map((e) => [e.entity_id, e.name] as const),
+      ),
+    ).entries(),
+  );
+  const tps = Array.from(
+    new Set(res.years.flatMap((y) => y.taxpayers.map((t) => t.taxpayer_id))),
+  );
+  const row = (
+    label: string,
+    f: (y: YearSummary) => string | null | undefined,
+    strong = false,
+  ) => (
     <tr className={strong ? "bg-slate-50 font-medium" : ""}>
       <td className="px-4 py-2">{label}</td>
       {res.years.map((y) => (
@@ -365,21 +472,40 @@ function Results({ res }: { res: NonNullable<MultiYearOut["result"]> }) {
     <>
       {!res.rates_verified && (
         <Alert tone="warn" title="Rates unverified">
-          The rate table has rows not yet verified by a reviewer. Treat every number as a draft.
+          The rate table has rows not yet verified by a reviewer. Treat every
+          number as a draft.
         </Alert>
       )}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label={`Total tax, ${res.years.length} years`} value={usd(res.total_tax)} emphasis />
+        <Stat
+          label={`Total tax, ${res.years.length} years`}
+          value={usd(res.total_tax)}
+          emphasis
+        />
         {ex ? (
           <>
-            <Stat label="Without the exit" value={usd(res.baseline_total_tax)} />
-            <Stat label="Tax on the exit (owners and entity)" value={usd(ex.tax_on_exit)} hint={`Change in ${res.years.length}-year total: ${usd(diff)}`} />
+            <Stat
+              label="Without the exit"
+              value={usd(res.baseline_total_tax)}
+            />
+            <Stat
+              label="Tax on the exit (owners and entity)"
+              value={usd(ex.tax_on_exit)}
+              hint={`Change in ${res.years.length}-year total: ${usd(diff)}`}
+            />
           </>
         ) : (
-          <Stat label="Average per year" value={usd(Number(res.total_tax) / Math.max(res.years.length, 1))} />
+          <Stat
+            label="Average per year"
+            value={usd(Number(res.total_tax) / Math.max(res.years.length, 1))}
+          />
         )}
       </div>
-      <Card title="Tax by year" description={`Run ${dateTime(res.computed_at)}.`} padded={false}>
+      <Card
+        title="Tax by year"
+        description={`Run ${dateTime(res.computed_at)}.`}
+        padded={false}
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -400,12 +526,21 @@ function Results({ res }: { res: NonNullable<MultiYearOut["result"]> }) {
             <tbody className="divide-y divide-slate-100">
               {ents.map(([id, name]) => (
                 <tr key={id}>
-                  <td className="px-4 py-2 text-slate-600">{name}: taxable income</td>
+                  <td className="px-4 py-2 text-slate-600">
+                    {name}: taxable income
+                  </td>
                   {res.years.map((y) => {
                     const e = y.entities.find((x) => x.entity_id === id);
                     return (
-                      <td key={y.tax_year} className="px-4 py-2 text-right tabular-nums">
-                        {e ? money(e.ordinary_business_income) : <span className="text-slate-400">Sold</span>}
+                      <td
+                        key={y.tax_year}
+                        className="px-4 py-2 text-right tabular-nums"
+                      >
+                        {e ? (
+                          money(e.ordinary_business_income)
+                        ) : (
+                          <span className="text-slate-400">Sold</span>
+                        )}
                       </td>
                     );
                   })}
@@ -413,10 +548,18 @@ function Results({ res }: { res: NonNullable<MultiYearOut["result"]> }) {
               ))}
               {tps.map((tid) => (
                 <tr key={tid}>
-                  <td className="px-4 py-2 text-slate-600">{res.names[tid] ?? "Taxpayer"}: AGI</td>
+                  <td className="px-4 py-2 text-slate-600">
+                    {res.names[tid] ?? "Taxpayer"}: AGI
+                  </td>
                   {res.years.map((y) => (
-                    <td key={y.tax_year} className="px-4 py-2 text-right tabular-nums">
-                      {money(y.taxpayers.find((t) => t.taxpayer_id === tid)?.agi ?? "")}
+                    <td
+                      key={y.tax_year}
+                      className="px-4 py-2 text-right tabular-nums"
+                    >
+                      {money(
+                        y.taxpayers.find((t) => t.taxpayer_id === tid)?.agi ??
+                          "",
+                      )}
                     </td>
                   ))}
                 </tr>
@@ -428,9 +571,14 @@ function Results({ res }: { res: NonNullable<MultiYearOut["result"]> }) {
               {row("Total tax", (y) => y.total_tax, true)}
               {ex && (
                 <tr>
-                  <td className="px-4 py-2 text-slate-600">Total tax without the exit</td>
+                  <td className="px-4 py-2 text-slate-600">
+                    Total tax without the exit
+                  </td>
                   {res.baseline.map((y) => (
-                    <td key={y.tax_year} className="px-4 py-2 text-right tabular-nums text-slate-600">
+                    <td
+                      key={y.tax_year}
+                      className="px-4 py-2 text-right tabular-nums text-slate-600"
+                    >
                       {money(y.total_tax)}
                     </td>
                   ))}
@@ -441,14 +589,19 @@ function Results({ res }: { res: NonNullable<MultiYearOut["result"]> }) {
         </div>
       </Card>
       {ex && (
-        <Card title={`Exit: ${ex.entity_name}, ${ex.kind === "asset" ? "asset" : "stock or interest"} sale in ${ex.year}`} padded={false}>
+        <Card
+          title={`Exit: ${ex.entity_name}, ${ex.kind === "asset" ? "asset" : "stock or interest"} sale in ${ex.year}`}
+          padded={false}
+        >
           <div className="grid gap-0 lg:grid-cols-2">
             <table className="w-full text-sm">
               <tbody className="divide-y divide-slate-100">
                 {ex.lines.map((l) => (
                   <tr key={l.label}>
                     <td className="px-4 py-2">{l.label}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{money(l.value)}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">
+                      {money(l.value)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -470,24 +623,40 @@ function Results({ res }: { res: NonNullable<MultiYearOut["result"]> }) {
                   {ex.owners.map((o) => (
                     <tr key={o.taxpayer_id}>
                       <td className="px-4 py-2">
-                        {o.name} <span className="text-xs text-slate-500">{o.pct}%</span>
+                        {o.name}{" "}
+                        <span className="text-xs text-slate-500">{o.pct}%</span>
                         {Number(o.qsbs_excluded) > 0 && (
-                          <span className="block text-xs text-emerald-700">QSBS excluded {money(o.qsbs_excluded)}</span>
+                          <span className="block text-xs text-emerald-700">
+                            QSBS excluded {money(o.qsbs_excluded)}
+                          </span>
                         )}
                       </td>
-                      <td className="px-4 py-2 text-right tabular-nums">{money(o.proceeds)}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{money(o.basis)}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{money(o.ordinary_gain)}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{money(o.capital_gain)}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{money(o.tax_on_exit)}</td>
-                      <td className="px-4 py-2 text-right font-medium tabular-nums">{money(o.after_tax)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        {money(o.proceeds)}
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        {money(o.basis)}
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        {money(o.ordinary_gain)}
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        {money(o.capital_gain)}
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        {money(o.tax_on_exit)}
+                      </td>
+                      <td className="px-4 py-2 text-right font-medium tabular-nums">
+                        {money(o.after_tax)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {Number(ex.outside_pct) > 0 && (
                 <p className="px-4 py-2 text-xs text-slate-500">
-                  {ex.outside_pct}% is held by outside owners and is not modeled.
+                  {ex.outside_pct}% is held by outside owners and is not
+                  modeled.
                 </p>
               )}
             </div>
@@ -514,8 +683,8 @@ function Results({ res }: { res: NonNullable<MultiYearOut["result"]> }) {
             ))}
           </ul>
           <p className="mt-3 text-xs text-slate-500">
-            Planning estimate under the stated assumptions. A team member reviews every number before it goes to a
-            client.
+            Planning estimate under the stated assumptions. A team member
+            reviews every number before it goes to a client.
           </p>
         </Card>
       )}

@@ -853,3 +853,83 @@ def tax_model(ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
     out["results"] = results
     out["price"] = str(price)
     return out
+
+
+# Structure ------------------------------------------------------------------------------------
+
+
+@router.get("/t/{tenant_id}/deal/structure/current")
+def current_structure(ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    """Today's ownership of the client side, read from the party families' charts, as a
+    starting point for the deal's before chart."""
+    from app.models import OutsideOwner, Ownership, Taxpayer
+
+    _deal(ctx)
+    families = [
+        lk.to_tenant_id
+        for lk in _links(ctx)
+        if lk.relation == "party"
+        and (t := ctx.db.get(Tenant, lk.to_tenant_id)) is not None
+        and t.kind == "family"
+    ]
+    names: dict[str, str] = {}
+    for tp in ctx.db.scalars(select(Taxpayer).where(Taxpayer.tenant_id.in_(families))):
+        names[str(tp.id)] = tp.display_name
+    for xo in ctx.db.scalars(select(OutsideOwner).where(OutsideOwner.tenant_id.in_(families))):
+        names[str(xo.id)] = xo.name
+    for e in ctx.db.scalars(select(Entity)):
+        names[str(e.id)] = e.legal_name
+    edges = []
+    for o in ctx.db.scalars(select(Ownership).where(Ownership.tenant_id.in_(families))):
+        owner = o.owner_taxpayer_id or o.owner_entity_id or o.owner_outside_id
+        edges.append(
+            {
+                "owner": names.get(str(owner), ""),
+                "owned": names.get(str(o.owned_entity_id), ""),
+                "pct": str(o.profit_pct),
+            }
+        )
+    return {"edges": sorted(edges, key=lambda x: (x["owned"], x["owner"]))}
+
+
+class TargetSet(Strict):
+    company_id: str | None = None
+    new_target: TargetNew | None = None
+
+
+@router.put("/t/{tenant_id}/deal/target")
+def set_target(body: TargetSet, ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    """Set the target when the deal was opened without one."""
+    ctx.require(Action.CREATE_WORKSPACE)
+    d = _deal(ctx)
+    if (body.company_id is None) == (body.new_target is None):
+        raise HTTPException(422, "Choose an existing company or a new one")
+    if next((x for x in _links(ctx) if x.relation == "target"), None) is not None:
+        raise HTTPException(409, "This deal already has a target")
+    if body.company_id:
+        cid = parse_id(body.company_id)
+        company = ctx.db.get(Tenant, cid)
+        if company is None or company.kind != "company" or not _can_manage(ctx, cid):
+            raise NOT_FOUND
+        records.extend_scope(ctx, cid)
+        records.link(ctx, ctx.tenant_id, cid, "target", inherit=False)
+    else:
+        if d.side == "sell":
+            raise HTTPException(422, "A sellside target is a company the firm already serves")
+        assert body.new_target is not None
+        nt = body.new_target
+        company = records.new_record(ctx, "company", nt.name, parent_deal_id=ctx.tenant_id)
+        ctx.db.add(
+            Entity(
+                tenant_id=company.id,
+                legal_name=nt.name.strip(),
+                return_form=nt.return_form,
+                fye_month=nt.fye_month,
+                books_source="manual",
+            )
+        )
+        records.link(ctx, ctx.tenant_id, company.id, "target", inherit=True)
+    ctx.db.flush()
+    out = deal_out(ctx, d)
+    ctx.audit("deal.target_set", "deal", d.id, after={"target": out["target"]})
+    return out

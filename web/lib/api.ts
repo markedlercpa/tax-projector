@@ -26,8 +26,14 @@ async function token(): Promise<string> {
   }
 }
 
-async function request(method: string, path: string, body?: unknown): Promise<Response> {
-  const headers: Record<string, string> = { Authorization: `Bearer ${await token()}` };
+async function request(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${await token()}`,
+  };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const r = await fetch(`/api${path}`, {
     method,
@@ -40,7 +46,8 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
     try {
       const j = (await r.json()) as { detail?: unknown };
       if (typeof j.detail === "string") msg = j.detail;
-      else if (Array.isArray(j.detail)) msg = j.detail.map((d: { msg?: string }) => d.msg).join("; ");
+      else if (Array.isArray(j.detail))
+        msg = j.detail.map((d: { msg?: string }) => d.msg).join("; ");
       else if (j.detail && typeof j.detail === "object") {
         const d = j.detail as { message?: string; errors?: unknown };
         if (d.message) msg = d.message;
@@ -54,19 +61,29 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
   return r;
 }
 
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function api<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
   const r = await request(method, path, body);
   if (r.status === 204) return undefined as T;
   return (await r.json()) as T;
 }
 
-export const get = <T,>(path: string) => api<T>("GET", path);
-export const post = <T,>(path: string, body?: unknown) => api<T>("POST", path, body ?? {});
-export const put = <T,>(path: string, body: unknown) => api<T>("PUT", path, body);
-export const patch = <T,>(path: string, body: unknown) => api<T>("PATCH", path, body);
+export const get = <T>(path: string) => api<T>("GET", path);
+export const post = <T>(path: string, body?: unknown) =>
+  api<T>("POST", path, body ?? {});
+export const put = <T>(path: string, body: unknown) =>
+  api<T>("PUT", path, body);
+export const patch = <T>(path: string, body: unknown) =>
+  api<T>("PATCH", path, body);
 export const del = (path: string) => api<void>("DELETE", path);
 
-export async function download(path: string, fallbackName: string): Promise<void> {
+export async function download(
+  path: string,
+  fallbackName: string,
+): Promise<void> {
   const r = await request("GET", path);
   const blob = await r.blob();
   const disp = r.headers.get("Content-Disposition") ?? "";
@@ -81,14 +98,17 @@ export async function download(path: string, fallbackName: string): Promise<void
 /** Send a file as the raw request body (no multipart); the name goes in the query string. */
 export async function upload<T>(path: string, file: File): Promise<T> {
   const sep = path.includes("?") ? "&" : "?";
-  const r = await fetch(`/api${path}${sep}name=${encodeURIComponent(file.name)}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${await token()}`,
-      "Content-Type": file.type || "application/octet-stream",
+  const r = await fetch(
+    `/api${path}${sep}name=${encodeURIComponent(file.name)}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${await token()}`,
+        "Content-Type": file.type || "application/octet-stream",
+      },
+      body: file,
     },
-    body: file,
-  });
+  );
   if (!r.ok) {
     let msg = `${r.status} ${r.statusText}`;
     try {

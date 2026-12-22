@@ -17,6 +17,7 @@ from app.models import (
     QboConnection,
     Taxpayer,
     Tenant,
+    TenantLink,
     TenantMember,
     owner_kind,
 )
@@ -162,10 +163,14 @@ def remove_member(member_id: str, ctx: TenantContext = Depends(tenant_context)) 
 @router.get("/entities")
 def entities(ctx: TenantContext = Depends(tenant_context)) -> list[dict[str, Any]]:
     conns = {c.entity_id: c for c in ctx.db.scalars(select(QboConnection))}
-    return [
-        entity_out(e, conns.get(e.id))
-        for e in ctx.db.scalars(select(Entity).order_by(Entity.legal_name))
-    ]
+    q = select(Entity).order_by(Entity.legal_name)
+    if ctx.kind == "deal":
+        # A deal's books are its target's; client companies are read for the charts only.
+        targets = select(TenantLink.to_tenant_id).where(
+            TenantLink.from_tenant_id == ctx.tenant_id, TenantLink.relation == "target"
+        )
+        q = q.where(Entity.tenant_id.in_(targets))
+    return [entity_out(e, conns.get(e.id)) for e in ctx.db.scalars(q)]
 
 
 @router.post("/entities", status_code=201)

@@ -3,7 +3,14 @@
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePlan } from "@/components/plan/PlanContext";
-import { Alert, Badge, ButtonLink, Card, EmptyState, Spinner } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  ButtonLink,
+  Card,
+  EmptyState,
+  Spinner,
+} from "@/components/ui";
 import { ApiError, get } from "@/lib/api";
 import { dateTime, friendly, money } from "@/lib/format";
 import type { BasisRow, CalcRun, MultiYearOut } from "@/lib/types";
@@ -38,7 +45,11 @@ export default function BasisPage() {
   useEffect(() => {
     get<CalcRun>(`${planBase}/calculation`)
       .then(setRun)
-      .catch((e) => (e instanceof ApiError && e.status === 404 ? setNone(true) : setError(friendly(e))));
+      .catch((e) =>
+        e instanceof ApiError && e.status === 404
+          ? setNone(true)
+          : setError(friendly(e)),
+      );
     get<MultiYearOut>(`${planBase}/multiyear`)
       .then(setMy)
       .catch(() => setMy(null));
@@ -51,10 +62,13 @@ export default function BasisPage() {
     <>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Basis tracking</h1>
+          <h1 className="text-xl font-semibold tracking-tight">
+            Basis tracking
+          </h1>
           <p className="mt-0.5 text-sm text-slate-500">
-            Each owner&apos;s stock, capital and debt basis, rolled forward in the order of Treas. Reg. 1.1367-1(f) and
-            Sec. 705. Losses over basis are suspended and carried forward.
+            Each owner&apos;s stock, capital and debt basis, rolled forward in
+            the order of Treas. Reg. 1.1367-1(f) and Sec. 705. Losses over basis
+            are suspended and carried forward.
           </p>
         </div>
         <ButtonLink
@@ -81,7 +95,9 @@ export default function BasisPage() {
       )}
       {run && rows.length > 0 && (
         <div className="space-y-5">
-          <p className="text-xs text-slate-500">From the calculation run {dateTime(run.created_at)}.</p>
+          <p className="text-xs text-slate-500">
+            From the calculation run {dateTime(run.created_at)}.
+          </p>
           {rows.map((b) => (
             <Card
               key={`${b.taxpayer_id}-${b.entity_id}`}
@@ -91,7 +107,9 @@ export default function BasisPage() {
                 Number(b.loss_suspended) > 0 ? (
                   <Badge tone="warn">{money(b.loss_suspended)} suspended</Badge>
                 ) : Number(b.distribution_gain) > 0 ? (
-                  <Badge tone="warn">{money(b.distribution_gain)} gain on distributions</Badge>
+                  <Badge tone="warn">
+                    {money(b.distribution_gain)} gain on distributions
+                  </Badge>
                 ) : (
                   <Badge tone="good">Within basis</Badge>
                 )
@@ -100,13 +118,26 @@ export default function BasisPage() {
             >
               <table className="w-full text-sm">
                 <tbody className="divide-y divide-slate-100">
-                  {LINES.filter(([, k, kind]) => kind === "total" || Number(b[k]) !== 0).map(([label, k, kind]) => (
-                    <tr key={k} className={kind === "total" ? "bg-slate-50 font-medium" : ""}>
+                  {LINES.filter(
+                    ([, k, kind]) => kind === "total" || Number(b[k]) !== 0,
+                  ).map(([label, k, kind]) => (
+                    <tr
+                      key={k}
+                      className={
+                        kind === "total" ? "bg-slate-50 font-medium" : ""
+                      }
+                    >
                       <td className="px-4 py-2">
-                        {kind === "add" ? "Add: " : kind === "less" ? "Less: " : ""}
+                        {kind === "add"
+                          ? "Add: "
+                          : kind === "less"
+                            ? "Less: "
+                            : ""}
                         {label}
                       </td>
-                      <td className="px-4 py-2 text-right tabular-nums">{money(b[k] as string)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        {money(b[k] as string)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -144,7 +175,11 @@ export default function BasisPage() {
               <tbody className="divide-y divide-slate-100">
                 {Array.from(
                   new Map(
-                    myRes.years.flatMap((y) => y.basis.map((b) => [`${b.taxpayer_id}|${b.entity_id}`, b] as const)),
+                    myRes.years.flatMap((y) =>
+                      y.basis.map(
+                        (b) => [`${b.taxpayer_id}|${b.entity_id}`, b] as const,
+                      ),
+                    ),
                   ).values(),
                 ).map((b) => (
                   <tr key={`${b.taxpayer_id}|${b.entity_id}`}>
@@ -152,15 +187,26 @@ export default function BasisPage() {
                       {myRes.names[b.taxpayer_id] ?? "Owner"} in {b.entity_name}
                     </td>
                     {myRes.years.map((y) => {
-                      const r = y.basis.find((x) => x.taxpayer_id === b.taxpayer_id && x.entity_id === b.entity_id);
+                      const r = y.basis.find(
+                        (x) =>
+                          x.taxpayer_id === b.taxpayer_id &&
+                          x.entity_id === b.entity_id,
+                      );
                       return (
-                        <td key={y.tax_year} className="px-4 py-2 text-right tabular-nums">
+                        <td
+                          key={y.tax_year}
+                          className="px-4 py-2 text-right tabular-nums"
+                        >
                           {r ? money(r.ending_stock) : "Sold"}
                           {r && Number(r.ending_debt) > 0 && (
-                            <span className="block text-xs text-slate-500">debt {money(r.ending_debt)}</span>
+                            <span className="block text-xs text-slate-500">
+                              debt {money(r.ending_debt)}
+                            </span>
                           )}
                           {r && Number(r.loss_suspended) > 0 && (
-                            <span className="block text-xs text-amber-700">susp. {money(r.loss_suspended)}</span>
+                            <span className="block text-xs text-amber-700">
+                              susp. {money(r.loss_suspended)}
+                            </span>
                           )}
                         </td>
                       );

@@ -1,6 +1,15 @@
 "use client";
 
-import { CheckCircle2, ClipboardPaste, Download, FileUp, Plus, Save, Trash2, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  ClipboardPaste,
+  Download,
+  FileUp,
+  Plus,
+  Save,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert, Button, Select, Tabs, cx } from "@/components/ui";
@@ -14,9 +23,19 @@ type PeriodKey = "py_fye" | "py_ytd" | "cy_ytd";
 type Periods = Record<PeriodKey, string>;
 
 const PERIOD_KEYS: PeriodKey[] = ["py_fye", "py_ytd", "cy_ytd"];
-const PERIOD_LABEL: Record<PeriodKey, string> = { py_fye: "Prior year end", py_ytd: "Prior year YTD", cy_ytd: "Current YTD" };
+const PERIOD_LABEL: Record<PeriodKey, string> = {
+  py_fye: "Prior year end",
+  py_ytd: "Prior year YTD",
+  cy_ytd: "Current YTD",
+};
 const blankAmount = () => ({ debit: "", credit: "" });
-const blankRow = (): TbRow => ({ account: "", acct_type: "", py_fye: blankAmount(), py_ytd: blankAmount(), cy_ytd: blankAmount() });
+const blankRow = (): TbRow => ({
+  account: "",
+  acct_type: "",
+  py_fye: blankAmount(),
+  py_ytd: blankAmount(),
+  cy_ytd: blankAmount(),
+});
 
 function csvCell(v: string): string {
   return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
@@ -24,9 +43,19 @@ function csvCell(v: string): string {
 
 function templateCsv(periods: Periods, rows: TbRow[]): string {
   const head = ["Account", "Account type"];
-  for (const k of PERIOD_KEYS) head.push(`${PERIOD_LABEL[k]} ${periods[k]} debit`, `${PERIOD_LABEL[k]} ${periods[k]} credit`);
+  for (const k of PERIOD_KEYS)
+    head.push(
+      `${PERIOD_LABEL[k]} ${periods[k]} debit`,
+      `${PERIOD_LABEL[k]} ${periods[k]} credit`,
+    );
   const body = (rows.length ? rows : [blankRow()]).map((r) =>
-    [r.account, r.acct_type, ...PERIOD_KEYS.flatMap((k) => [r[k].debit, r[k].credit])].map(csvCell).join(","),
+    [
+      r.account,
+      r.acct_type,
+      ...PERIOD_KEYS.flatMap((k) => [r[k].debit, r[k].credit]),
+    ]
+      .map(csvCell)
+      .join(","),
   );
   return [head.map(csvCell).join(","), ...body].join("\n") + "\n";
 }
@@ -61,7 +90,9 @@ export default function TbEditor({
   onCancel: () => void;
 }) {
   const [mode, setMode] = useState<"import" | "manual">(defaultMode);
-  const [rows, setRows] = useState<TbRow[]>(() => Array.from({ length: 5 }, blankRow));
+  const [rows, setRows] = useState<TbRow[]>(() =>
+    Array.from({ length: 5 }, blankRow),
+  );
   const [source, setSource] = useState<"import" | "manual">(defaultMode);
   const [fileName, setFileName] = useState("");
   const [paste, setPaste] = useState("");
@@ -72,7 +103,9 @@ export default function TbEditor({
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    get<string[]>(`${base}/tb/account-types`).then(setTypes).catch(() => setTypes([]));
+    get<string[]>(`${base}/tb/account-types`)
+      .then(setTypes)
+      .catch(() => setTypes([]));
   }, [base]);
 
   const totals = useMemo(
@@ -91,7 +124,10 @@ export default function TbEditor({
     const { rows: parsed, errors: errs } = rowsFromCells(parseDelimited(text));
     setErrors(errs);
     if (parsed.length === 0) {
-      if (!errs.length) setErrors(["No account rows found. Check that the columns match the template."]);
+      if (!errs.length)
+        setErrors([
+          "No account rows found. Check that the columns match the template.",
+        ]);
       return;
     }
     setRows(parsed);
@@ -104,7 +140,9 @@ export default function TbEditor({
   async function onFile(f: File | undefined) {
     if (!f) return;
     if (/\.xlsx?$/i.test(f.name)) {
-      setErrors(["Excel workbooks can't be read directly. In Excel, choose File, Save As, CSV, or copy the rows and paste them below."]);
+      setErrors([
+        "Excel workbooks can't be read directly. In Excel, choose File, Save As, CSV, or copy the rows and paste them below.",
+      ]);
       return;
     }
     load(await f.text(), f.name);
@@ -115,15 +153,31 @@ export default function TbEditor({
     if (!lastBatchId) return;
     try {
       const [lines, accts] = await Promise.all([
-        get<{ as_of: string; account: string; account_id: string; debit: string; credit: string }[]>(`${base}/batches/${lastBatchId}/lines`),
+        get<
+          {
+            as_of: string;
+            account: string;
+            account_id: string;
+            debit: string;
+            credit: string;
+          }[]
+        >(`${base}/batches/${lastBatchId}/lines`),
         get<Account[]>(`${base}/entities/${entityId}/accounts`),
       ]);
       const typeOf = new Map(accts.map((a) => [a.id, a.acct_type]));
       const byAcct = new Map<string, TbRow>();
       for (const l of lines) {
-        const r = byAcct.get(l.account_id) ?? { ...blankRow(), account: l.account, acct_type: typeOf.get(l.account_id) ?? "" };
+        const r = byAcct.get(l.account_id) ?? {
+          ...blankRow(),
+          account: l.account,
+          acct_type: typeOf.get(l.account_id) ?? "",
+        };
         const k = PERIOD_KEYS.find((p) => periods[p] === l.as_of);
-        if (k) r[k] = { debit: Number(l.debit) ? l.debit : "", credit: Number(l.credit) ? l.credit : "" };
+        if (k)
+          r[k] = {
+            debit: Number(l.debit) ? l.debit : "",
+            credit: Number(l.credit) ? l.credit : "",
+          };
         byAcct.set(l.account_id, r);
       }
       setRows([...byAcct.values()]);
@@ -152,12 +206,23 @@ export default function TbEditor({
         rows: filled.map((r) => ({
           account: r.account.trim(),
           acct_type: r.acct_type,
-          py_fye: { debit: cleanAmount(r.py_fye.debit), credit: cleanAmount(r.py_fye.credit) },
-          py_ytd: { debit: cleanAmount(r.py_ytd.debit), credit: cleanAmount(r.py_ytd.credit) },
-          cy_ytd: { debit: cleanAmount(r.cy_ytd.debit), credit: cleanAmount(r.cy_ytd.credit) },
+          py_fye: {
+            debit: cleanAmount(r.py_fye.debit),
+            credit: cleanAmount(r.py_fye.credit),
+          },
+          py_ytd: {
+            debit: cleanAmount(r.py_ytd.debit),
+            credit: cleanAmount(r.py_ytd.credit),
+          },
+          cy_ytd: {
+            debit: cleanAmount(r.cy_ytd.debit),
+            credit: cleanAmount(r.cy_ytd.credit),
+          },
         })),
       });
-      toast.success(`Trial balance saved for ${entityName}.${balanced ? "" : " It does not balance yet."}`);
+      toast.success(
+        `Trial balance saved for ${entityName}.${balanced ? "" : " It does not balance yet."}`,
+      );
       await onSaved();
     } catch (e) {
       setErrors([friendly(e)]);
@@ -172,7 +237,9 @@ export default function TbEditor({
       inputMode="decimal"
       className="w-full min-w-[6.5rem] rounded border border-transparent bg-transparent px-2 py-1 text-right text-sm tabular-nums hover:border-slate-200 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/30"
       value={rows[i]?.[k][side] ?? ""}
-      onChange={(e) => setCell(i, (r) => ({ ...r, [k]: { ...r[k], [side]: e.target.value } }))}
+      onChange={(e) =>
+        setCell(i, (r) => ({ ...r, [k]: { ...r[k], [side]: e.target.value } }))
+      }
     />
   );
 
@@ -182,27 +249,67 @@ export default function TbEditor({
         value={mode}
         onChange={setMode}
         items={[
-          { value: "import", label: <><FileUp className="h-4 w-4" />Import file</> },
-          { value: "manual", label: <><Plus className="h-4 w-4" />Enter or review</> },
+          {
+            value: "import",
+            label: (
+              <>
+                <FileUp className="h-4 w-4" />
+                Import file
+              </>
+            ),
+          },
+          {
+            value: "manual",
+            label: (
+              <>
+                <Plus className="h-4 w-4" />
+                Enter or review
+              </>
+            ),
+          },
         ]}
       />
 
       {mode === "import" && (
         <div className="space-y-4">
           <p className="text-sm text-slate-600">
-            Use the template: one row per account, with a debit and a credit for each period. Leave amounts blank where an account has no balance.
+            Use the template: one row per account, with a debit and a credit for
+            each period. Leave amounts blank where an account has no balance.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />} onClick={() => saveFile(`${entityName} Trial Balance Template.csv`, templateCsv(periods, []))}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Download className="h-4 w-4" />}
+              onClick={() =>
+                saveFile(
+                  `${entityName} Trial Balance Template.csv`,
+                  templateCsv(periods, []),
+                )
+              }
+            >
               Download template
             </Button>
-            <Button size="sm" icon={<FileUp className="h-4 w-4" />} onClick={() => fileRef.current?.click()}>
+            <Button
+              size="sm"
+              icon={<FileUp className="h-4 w-4" />}
+              onClick={() => fileRef.current?.click()}
+            >
               Choose CSV file
             </Button>
-            <input ref={fileRef} type="file" accept=".csv,.txt,text/csv" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,.txt,text/csv"
+              className="hidden"
+              onChange={(e) => void onFile(e.target.files?.[0])}
+            />
           </div>
           <div className="space-y-2">
-            <label htmlFor={`paste-${entityId}`} className="block text-sm font-medium text-slate-700">
+            <label
+              htmlFor={`paste-${entityId}`}
+              className="block text-sm font-medium text-slate-700"
+            >
               Or paste rows from Excel
             </label>
             <textarea
@@ -213,12 +320,20 @@ export default function TbEditor({
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
             />
-            <Button variant="secondary" size="sm" icon={<ClipboardPaste className="h-4 w-4" />} disabled={!paste.trim()} onClick={() => load(paste, "Pasted from Excel")}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<ClipboardPaste className="h-4 w-4" />}
+              disabled={!paste.trim()}
+              onClick={() => load(paste, "Pasted from Excel")}
+            >
               Load pasted rows
             </Button>
           </div>
           <p className="text-xs text-slate-500">
-            Periods: prior year end {dateOnly(periods.py_fye)}, prior year YTD {dateOnly(periods.py_ytd)}, current YTD {dateOnly(periods.cy_ytd)}. Income statement accounts are year-to-date totals as of each date.
+            Periods: prior year end {dateOnly(periods.py_fye)}, prior year YTD{" "}
+            {dateOnly(periods.py_ytd)}, current YTD {dateOnly(periods.cy_ytd)}.
+            Income statement accounts are year-to-date totals as of each date.
           </p>
         </div>
       )}
@@ -226,9 +341,20 @@ export default function TbEditor({
       {mode === "manual" && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-            {fileName ? <span>Loaded from {fileName}. Edit anything before saving.</span> : <span>Type each account and its balances. Debits and credits are positive amounts.</span>}
+            {fileName ? (
+              <span>Loaded from {fileName}. Edit anything before saving.</span>
+            ) : (
+              <span>
+                Type each account and its balances. Debits and credits are
+                positive amounts.
+              </span>
+            )}
             {lastBatchId && !loaded && !fileName && (
-              <Button variant="ghost" size="sm" onClick={() => void startFromLast()}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void startFromLast()}
+              >
                 Start from the last trial balance
               </Button>
             )}
@@ -237,12 +363,28 @@ export default function TbEditor({
             <table className="w-full border-collapse text-sm">
               <thead className="bg-slate-50 text-xs text-slate-600">
                 <tr>
-                  <th rowSpan={2} className="min-w-[14rem] px-2 py-2 text-left font-medium">Account</th>
-                  <th rowSpan={2} className="min-w-[10rem] px-2 py-2 text-left font-medium">Type</th>
+                  <th
+                    rowSpan={2}
+                    className="min-w-[14rem] px-2 py-2 text-left font-medium"
+                  >
+                    Account
+                  </th>
+                  <th
+                    rowSpan={2}
+                    className="min-w-[10rem] px-2 py-2 text-left font-medium"
+                  >
+                    Type
+                  </th>
                   {PERIOD_KEYS.map((k) => (
-                    <th key={k} colSpan={2} className="border-l border-slate-200 px-2 pt-2 text-center font-medium">
+                    <th
+                      key={k}
+                      colSpan={2}
+                      className="border-l border-slate-200 px-2 pt-2 text-center font-medium"
+                    >
                       {PERIOD_LABEL[k]}
-                      <span className="block font-normal text-slate-500">{dateOnly(periods[k])}</span>
+                      <span className="block font-normal text-slate-500">
+                        {dateOnly(periods[k])}
+                      </span>
                     </th>
                   ))}
                   <th rowSpan={2} className="w-0" />
@@ -262,7 +404,9 @@ export default function TbEditor({
                         className="w-full rounded border border-transparent bg-transparent px-2 py-1 text-sm hover:border-slate-200 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/30"
                         value={r.account}
                         placeholder="Account name"
-                        onChange={(e) => setCell(i, (x) => ({ ...x, account: e.target.value }))}
+                        onChange={(e) =>
+                          setCell(i, (x) => ({ ...x, account: e.target.value }))
+                        }
                       />
                     </td>
                     <td className="px-1 py-0.5">
@@ -270,26 +414,52 @@ export default function TbEditor({
                         aria-label={`Account type, row ${i + 1}`}
                         className="h-8 py-0 text-sm"
                         value={r.acct_type}
-                        onChange={(e) => setCell(i, (x) => ({ ...x, acct_type: e.target.value }))}
+                        onChange={(e) =>
+                          setCell(i, (x) => ({
+                            ...x,
+                            acct_type: e.target.value,
+                          }))
+                        }
                       >
                         <option value="">Not set</option>
-                        {(types.length ? types : r.acct_type ? [r.acct_type] : []).map((t) => (
+                        {(types.length
+                          ? types
+                          : r.acct_type
+                            ? [r.acct_type]
+                            : []
+                        ).map((t) => (
                           <option key={t} value={t}>
                             {t}
                           </option>
                         ))}
-                        {r.acct_type && types.length > 0 && !types.includes(r.acct_type) && <option value={r.acct_type}>{r.acct_type} (not recognized)</option>}
+                        {r.acct_type &&
+                          types.length > 0 &&
+                          !types.includes(r.acct_type) && (
+                            <option value={r.acct_type}>
+                              {r.acct_type} (not recognized)
+                            </option>
+                          )}
                       </Select>
                     </td>
                     {PERIOD_KEYS.map((k) => (
-                      <Fragment3 key={k} first={amountInput(i, k, "debit")} second={amountInput(i, k, "credit")} />
+                      <Fragment3
+                        key={k}
+                        first={amountInput(i, k, "debit")}
+                        second={amountInput(i, k, "credit")}
+                      />
                     ))}
                     <td className="px-1">
                       <button
                         type="button"
                         aria-label={`Remove row ${i + 1}`}
                         className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
-                        onClick={() => setRows((rs) => (rs.length > 1 ? rs.filter((_, j) => j !== i) : [blankRow()]))}
+                        onClick={() =>
+                          setRows((rs) =>
+                            rs.length > 1
+                              ? rs.filter((_, j) => j !== i)
+                              : [blankRow()],
+                          )
+                        }
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -305,8 +475,16 @@ export default function TbEditor({
                   {totals.map((t) => (
                     <Fragment3
                       key={t.key}
-                      first={<span className="block px-2 text-right tabular-nums">{usd(t.debit)}</span>}
-                      second={<span className="block px-2 text-right tabular-nums">{usd(t.credit)}</span>}
+                      first={
+                        <span className="block px-2 text-right tabular-nums">
+                          {usd(t.debit)}
+                        </span>
+                      }
+                      second={
+                        <span className="block px-2 text-right tabular-nums">
+                          {usd(t.credit)}
+                        </span>
+                      }
                     />
                   ))}
                   <td />
@@ -314,14 +492,20 @@ export default function TbEditor({
                 <tr>
                   <td className="px-3 pb-2" colSpan={2} />
                   {totals.map((t) => (
-                    <td key={t.key} colSpan={2} className="border-l border-slate-200 px-2 pb-2 text-center text-xs">
+                    <td
+                      key={t.key}
+                      colSpan={2}
+                      className="border-l border-slate-200 px-2 pb-2 text-center text-xs"
+                    >
                       {Number(t.diff) === 0 ? (
                         <span className="inline-flex items-center gap-1 text-emerald-700">
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Balanced
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />{" "}
+                          Balanced
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-rose-700">
-                          <XCircle className="h-3.5 w-3.5" aria-hidden /> Off by {usd(t.diff.replace("-", ""))}
+                          <XCircle className="h-3.5 w-3.5" aria-hidden /> Off by{" "}
+                          {usd(t.diff.replace("-", ""))}
                         </span>
                       )}
                     </td>
@@ -331,7 +515,12 @@ export default function TbEditor({
               </tfoot>
             </table>
           </div>
-          <Button variant="ghost" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setRows((rs) => [...rs, blankRow()])}>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Plus className="h-4 w-4" />}
+            onClick={() => setRows((rs) => [...rs, blankRow()])}
+          >
             Add row
           </Button>
         </div>
@@ -347,19 +536,41 @@ export default function TbEditor({
         </Alert>
       )}
 
-      <div className={cx("flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4")}>
+      <div
+        className={cx(
+          "flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4",
+        )}
+      >
         {mode === "manual" && !balanced && filled.length > 0 && (
-          <span className="mr-auto text-xs text-slate-500">You can save an unbalanced trial balance, but it can&apos;t be committed until it balances.</span>
+          <span className="mr-auto text-xs text-slate-500">
+            You can save an unbalanced trial balance, but it can&apos;t be
+            committed until it balances.
+          </span>
         )}
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
         {mode === "manual" && (
-          <Button variant="secondary" icon={<Download className="h-4 w-4" />} disabled={filled.length === 0} onClick={() => saveFile(`${entityName} Trial Balance.csv`, templateCsv(periods, filled))}>
+          <Button
+            variant="secondary"
+            icon={<Download className="h-4 w-4" />}
+            disabled={filled.length === 0}
+            onClick={() =>
+              saveFile(
+                `${entityName} Trial Balance.csv`,
+                templateCsv(periods, filled),
+              )
+            }
+          >
             Export CSV
           </Button>
         )}
-        <Button icon={<Save className="h-4 w-4" />} loading={saving} disabled={mode !== "manual" || filled.length === 0} onClick={() => void save()}>
+        <Button
+          icon={<Save className="h-4 w-4" />}
+          loading={saving}
+          disabled={mode !== "manual" || filled.length === 0}
+          onClick={() => void save()}
+        >
           Save trial balance
         </Button>
       </div>
@@ -370,13 +581,23 @@ export default function TbEditor({
 function Fragment2() {
   return (
     <>
-      <th className="border-l border-slate-200 px-2 pb-2 text-right font-normal text-slate-500">Debit</th>
-      <th className="px-2 pb-2 text-right font-normal text-slate-500">Credit</th>
+      <th className="border-l border-slate-200 px-2 pb-2 text-right font-normal text-slate-500">
+        Debit
+      </th>
+      <th className="px-2 pb-2 text-right font-normal text-slate-500">
+        Credit
+      </th>
     </>
   );
 }
 
-function Fragment3({ first, second }: { first: React.ReactNode; second: React.ReactNode }) {
+function Fragment3({
+  first,
+  second,
+}: {
+  first: React.ReactNode;
+  second: React.ReactNode;
+}) {
   return (
     <>
       <td className="border-l border-slate-100 px-1 py-0.5">{first}</td>

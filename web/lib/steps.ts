@@ -1,6 +1,13 @@
 import type { StepKey } from "./types";
 
-export const STEP_ORDER: StepKey[] = ["setup", "books", "mapping", "projections", "results", "deliverable"];
+export const STEP_ORDER: StepKey[] = [
+  "setup",
+  "books",
+  "mapping",
+  "projections",
+  "results",
+  "deliverable",
+];
 
 export const STEP_HELP: Record<StepKey, string> = {
   setup: "Entities, owners, ownership and books source",
@@ -11,4 +18,5 @@ export const STEP_HELP: Record<StepKey, string> = {
   deliverable: "Generate and download the Draft PDF",
 };
 
-export const stepHref = (tenantId: string, planId: string, key: StepKey) => `/t/${tenantId}/plans/${planId}/${key}`;
+export const stepHref = (tenantId: string, planId: string, key: StepKey) =>
+  `/t/${tenantId}/plans/${planId}/${key}`;

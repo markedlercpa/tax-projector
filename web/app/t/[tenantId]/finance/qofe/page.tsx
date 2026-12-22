@@ -5,9 +5,28 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import ConfirmDialog, { type ConfirmRequest } from "@/components/ConfirmDialog";
 import { useFinance } from "@/components/finance/FinanceContext";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, Select, Spinner, Stat, cx } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  Select,
+  Spinner,
+  Stat,
+  cx,
+} from "@/components/ui";
 import { del, get, patch, post, put } from "@/lib/api";
-import { type Adjustment, type QofeView, lastMonthEnd, monthEndOf, monthLabel } from "@/lib/finance";
+import {
+  type Adjustment,
+  type QofeView,
+  lastMonthEnd,
+  monthEndOf,
+  monthLabel,
+} from "@/lib/finance";
 import { friendly, money, usd } from "@/lib/format";
 
 const VAL_FIELDS: [string, string, string?][] = [
@@ -23,8 +42,16 @@ const DSCR_FIELDS: [string, string, string?][] = [
   ["capex", "Maintenance capex (annual)"],
   ["cash_taxes", "Cash taxes (annual)"],
   ["distributions", "Owner distributions (annual)"],
-  ["replacement_salary", "Replacement salary for the owner", "When the owner's pay is added back"],
-  ["existing_debt_service", "Existing annual debt service", "Defaults to trailing 12-month interest"],
+  [
+    "replacement_salary",
+    "Replacement salary for the owner",
+    "When the owner's pay is added back",
+  ],
+  [
+    "existing_debt_service",
+    "Existing annual debt service",
+    "Defaults to trailing 12-month interest",
+  ],
   ["loan_amount", "New loan amount"],
   ["loan_rate_pct", "Interest rate %"],
   ["loan_years", "Term (years)"],
@@ -44,9 +71,15 @@ export default function QofePage() {
 
   const load = useCallback(async () => {
     try {
-      const d = await get<QofeView>(`${eBase}/qofe${asOf ? `?as_of=${asOf}` : ""}`);
+      const d = await get<QofeView>(
+        `${eBase}/qofe${asOf ? `?as_of=${asOf}` : ""}`,
+      );
       setQ(d);
-      setVal({ ebitda_basis: "ttm_adjusted", cash_free_debt_free: true, ...d.valuation_inputs });
+      setVal({
+        ebitda_basis: "ttm_adjusted",
+        cash_free_debt_free: true,
+        ...d.valuation_inputs,
+      });
       setDscr(d.dscr_inputs);
     } catch (e) {
       toast.error(friendly(e));
@@ -58,9 +91,16 @@ export default function QofePage() {
 
   async function saveSettings() {
     const clean = (r: Record<string, string | boolean>) =>
-      Object.fromEntries(Object.entries(r).filter(([, v]) => v !== "" && v !== null && v !== undefined));
+      Object.fromEntries(
+        Object.entries(r).filter(
+          ([, v]) => v !== "" && v !== null && v !== undefined,
+        ),
+      );
     try {
-      await put(`${eBase}/qofe/settings`, { valuation: clean(val), dscr: clean(dscr) });
+      await put(`${eBase}/qofe/settings`, {
+        valuation: clean(val),
+        dscr: clean(dscr),
+      });
       toast.success("Saved");
       await load();
     } catch (e) {
@@ -71,17 +111,28 @@ export default function QofePage() {
   if (!q) return <Spinner />;
   const r = q.result;
   if (!r)
-    return <EmptyState title="No months loaded" description="Load monthly books on the Books tab to build the rolling QofE." />;
+    return (
+      <EmptyState
+        title="No months loaded"
+        description="Load monthly books on the Books tab to build the rolling QofE."
+      />
+    );
   const months = r.months.slice(-13);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Alert tone="info">
-          Rolling quality of earnings from the monthly books. Adjustments need support before they are relied on. Value and DSCR
-          figures are planning estimates, not a valuation opinion or a lender&apos;s decision.
+          Rolling quality of earnings from the monthly books. Adjustments need
+          support before they are relied on. Value and DSCR figures are planning
+          estimates, not a valuation opinion or a lender&apos;s decision.
         </Alert>
-        <Select value={asOf || r.as_of} onChange={(e) => setAsOf(e.target.value)} className="w-48" aria-label="As of">
+        <Select
+          value={asOf || r.as_of}
+          onChange={(e) => setAsOf(e.target.value)}
+          className="w-48"
+          aria-label="As of"
+        >
           {[...o.periods].reverse().map((p) => (
             <option key={p.period_end} value={p.period_end}>
               TTM through {monthLabel(p.period_end)}
@@ -90,17 +141,35 @@ export default function QofePage() {
         </Select>
       </div>
       {r.flags.filter((f) => !f.startsWith("Adjustments are")).length > 0 && (
-        <Alert tone="warn">{r.flags.filter((f) => !f.startsWith("Adjustments are")).join(" ")}</Alert>
+        <Alert tone="warn">
+          {r.flags.filter((f) => !f.startsWith("Adjustments are")).join(" ")}
+        </Alert>
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Stat label="TTM revenue" value={r.ttm_revenue ? usd(r.ttm_revenue) : "n/a"} />
-        <Stat label="TTM reported EBITDA" value={r.ttm_reported_ebitda ? usd(r.ttm_reported_ebitda) : "n/a"} />
+        <Stat
+          label="TTM revenue"
+          value={r.ttm_revenue ? usd(r.ttm_revenue) : "n/a"}
+        />
+        <Stat
+          label="TTM reported EBITDA"
+          value={r.ttm_reported_ebitda ? usd(r.ttm_reported_ebitda) : "n/a"}
+        />
         <Stat
           label="TTM adjustments"
-          value={usd(Object.values(r.ttm_by_category).reduce((a, b) => a + Number(b), 0))}
+          value={usd(
+            Object.values(r.ttm_by_category).reduce((a, b) => a + Number(b), 0),
+          )}
         />
-        <Stat label="TTM adjusted EBITDA" value={r.ttm_adjusted_ebitda ? usd(r.ttm_adjusted_ebitda) : "n/a"} emphasis />
-        <Stat label="NWC vs peg" value={r.nwc_actual ? usd(r.nwc_actual) : "n/a"} hint={r.nwc_peg ? `Peg ${usd(r.nwc_peg)}` : undefined} />
+        <Stat
+          label="TTM adjusted EBITDA"
+          value={r.ttm_adjusted_ebitda ? usd(r.ttm_adjusted_ebitda) : "n/a"}
+          emphasis
+        />
+        <Stat
+          label="NWC vs peg"
+          value={r.nwc_actual ? usd(r.nwc_actual) : "n/a"}
+          hint={r.nwc_peg ? `Peg ${usd(r.nwc_peg)}` : undefined}
+        />
       </div>
 
       <Card title="Monthly EBITDA bridge" padded={false}>
@@ -108,7 +177,9 @@ export default function QofePage() {
           <table className="w-full min-w-[1000px] text-xs tabular-nums">
             <thead>
               <tr className="border-b bg-slate-50 text-slate-500">
-                <th className="sticky left-0 bg-slate-50 px-3 py-2 text-left">&nbsp;</th>
+                <th className="sticky left-0 bg-slate-50 px-3 py-2 text-left">
+                  &nbsp;
+                </th>
                 {months.map((m) => (
                   <th key={m.period_end} className="px-2 text-right">
                     {monthLabel(m.period_end)}
@@ -118,15 +189,34 @@ export default function QofePage() {
             </thead>
             <tbody>
               <BridgeRow label="Revenue" vals={months.map((m) => m.revenue)} />
-              <BridgeRow label="Reported EBITDA" vals={months.map((m) => m.reported_ebitda)} bold />
+              <BridgeRow
+                label="Reported EBITDA"
+                vals={months.map((m) => m.reported_ebitda)}
+                bold
+              />
               {Object.entries(q.categories).map(([k, label]) =>
                 months.some((m) => m.adjustments[k]) ? (
-                  <BridgeRow key={k} label={label} vals={months.map((m) => m.adjustments[k] ?? "0")} sub />
+                  <BridgeRow
+                    key={k}
+                    label={label}
+                    vals={months.map((m) => m.adjustments[k] ?? "0")}
+                    sub
+                  />
                 ) : null,
               )}
-              <BridgeRow label="Adjusted EBITDA" vals={months.map((m) => m.adjusted_ebitda)} bold />
-              <BridgeRow label="TTM adjusted EBITDA" vals={months.map((m) => m.ttm_adjusted_ebitda ?? "")} />
-              <BridgeRow label="Net working capital" vals={months.map((m) => m.nwc)} />
+              <BridgeRow
+                label="Adjusted EBITDA"
+                vals={months.map((m) => m.adjusted_ebitda)}
+                bold
+              />
+              <BridgeRow
+                label="TTM adjusted EBITDA"
+                vals={months.map((m) => m.ttm_adjusted_ebitda ?? "")}
+              />
+              <BridgeRow
+                label="Net working capital"
+                vals={months.map((m) => m.nwc)}
+              />
             </tbody>
           </table>
         </div>
@@ -138,14 +228,20 @@ export default function QofePage() {
         padded={false}
         actions={
           canEdit && (
-            <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setAdjEdit("new")}>
+            <Button
+              size="sm"
+              icon={<Plus className="h-4 w-4" />}
+              onClick={() => setAdjEdit("new")}
+            >
               Adjustment
             </Button>
           )
         }
       >
         {q.adjustments.length === 0 ? (
-          <p className="px-5 py-4 text-sm text-slate-500">No adjustments. Reported EBITDA equals adjusted EBITDA.</p>
+          <p className="px-5 py-4 text-sm text-slate-500">
+            No adjustments. Reported EBITDA equals adjusted EBITDA.
+          </p>
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -166,14 +262,24 @@ export default function QofePage() {
                     <Badge>{q.categories[a.category] ?? a.category}</Badge>
                   </td>
                   <td>{a.label}</td>
-                  <td className="max-w-xs truncate text-slate-500" title={a.support}>
-                    {a.support || <span className="text-amber-600">No support yet</span>}
+                  <td
+                    className="max-w-xs truncate text-slate-500"
+                    title={a.support}
+                  >
+                    {a.support || (
+                      <span className="text-amber-600">No support yet</span>
+                    )}
                   </td>
                   <td className="text-right tabular-nums">{money(a.amount)}</td>
                   <td className="whitespace-nowrap pr-3 text-right">
                     {canEdit && (
                       <>
-                        <Button size="sm" variant="ghost" aria-label="Edit adjustment" onClick={() => setAdjEdit(a)}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label="Edit adjustment"
+                          onClick={() => setAdjEdit(a)}
+                        >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
                         <Button
@@ -208,11 +314,23 @@ export default function QofePage() {
         <Card
           title="Valuation calculator"
           description={`EBITDA basis ${usd(q.ebitda_basis ?? "0")}. Enterprise value is EBITDA times the multiple; equity value bridges debt, cash, NWC and costs.`}
-          actions={canEdit && <Button size="sm" onClick={() => void saveSettings()}>Save and recalculate</Button>}
+          actions={
+            canEdit && (
+              <Button size="sm" onClick={() => void saveSettings()}>
+                Save and recalculate
+              </Button>
+            )
+          }
         >
           <div className="grid grid-cols-2 gap-3">
             <Field label="EBITDA basis">
-              <Select value={String(val.ebitda_basis ?? "ttm_adjusted")} disabled={!canEdit} onChange={(e) => setVal({ ...val, ebitda_basis: e.target.value })}>
+              <Select
+                value={String(val.ebitda_basis ?? "ttm_adjusted")}
+                disabled={!canEdit}
+                onChange={(e) =>
+                  setVal({ ...val, ebitda_basis: e.target.value })
+                }
+              >
                 <option value="ttm_adjusted">TTM adjusted</option>
                 <option value="ttm_reported">TTM reported</option>
               </Select>
@@ -221,7 +339,12 @@ export default function QofePage() {
               <Select
                 value={val.cash_free_debt_free === false ? "no" : "yes"}
                 disabled={!canEdit}
-                onChange={(e) => setVal({ ...val, cash_free_debt_free: e.target.value === "yes" })}
+                onChange={(e) =>
+                  setVal({
+                    ...val,
+                    cash_free_debt_free: e.target.value === "yes",
+                  })
+                }
               >
                 <option value="yes">Cash free, debt free</option>
                 <option value="no">Equity as is</option>
@@ -229,7 +352,11 @@ export default function QofePage() {
             </Field>
             {VAL_FIELDS.map(([k, label, hint]) => (
               <Field key={k} label={label} hint={hint}>
-                <Input value={String(val[k] ?? "")} disabled={!canEdit} onChange={(e) => setVal({ ...val, [k]: e.target.value })} />
+                <Input
+                  value={String(val[k] ?? "")}
+                  disabled={!canEdit}
+                  onChange={(e) => setVal({ ...val, [k]: e.target.value })}
+                />
               </Field>
             ))}
           </div>
@@ -245,7 +372,13 @@ export default function QofePage() {
               </thead>
               <tbody>
                 {Object.entries(q.valuation.cases).map(([k, c]) => (
-                  <tr key={k} className={cx("border-b border-slate-100", k === "base" && "font-semibold")}>
+                  <tr
+                    key={k}
+                    className={cx(
+                      "border-b border-slate-100",
+                      k === "base" && "font-semibold",
+                    )}
+                  >
                     <td className="py-1.5 capitalize">{k}</td>
                     <td className="text-right">{c.multiple}x</td>
                     <td className="text-right">{usd(c.enterprise_value)}</td>
@@ -257,8 +390,9 @@ export default function QofePage() {
           )}
           {q.valuation && (
             <p className="mt-2 text-xs text-slate-500">
-              Debt {usd(q.valuation.debt)} · Cash {usd(q.valuation.cash)} · NWC adjustment {usd(q.valuation.nwc_adjustment)} ·
-              Costs {usd(q.valuation.transaction_costs)}
+              Debt {usd(q.valuation.debt)} · Cash {usd(q.valuation.cash)} · NWC
+              adjustment {usd(q.valuation.nwc_adjustment)} · Costs{" "}
+              {usd(q.valuation.transaction_costs)}
             </p>
           )}
         </Card>
@@ -266,34 +400,61 @@ export default function QofePage() {
         <Card
           title="Debt service coverage"
           description="Cash available for debt service divided by annual principal and interest."
-          actions={canEdit && <Button size="sm" onClick={() => void saveSettings()}>Save and recalculate</Button>}
+          actions={
+            canEdit && (
+              <Button size="sm" onClick={() => void saveSettings()}>
+                Save and recalculate
+              </Button>
+            )
+          }
         >
           <div className="grid grid-cols-2 gap-3">
             {DSCR_FIELDS.map(([k, label, hint]) => (
               <Field key={k} label={label} hint={hint}>
-                <Input value={dscr[k] ?? ""} disabled={!canEdit} onChange={(e) => setDscr({ ...dscr, [k]: e.target.value })} />
+                <Input
+                  value={dscr[k] ?? ""}
+                  disabled={!canEdit}
+                  onChange={(e) => setDscr({ ...dscr, [k]: e.target.value })}
+                />
               </Field>
             ))}
           </div>
           {q.dscr && (
             <div className="mt-4 space-y-1 text-sm tabular-nums">
               <Line label="EBITDA basis" v={String(q.dscr.ebitda_basis)} />
-              <Line label="Cash available for debt service" v={String(q.dscr.cash_available)} />
-              <Line label="Existing debt service" v={String(q.dscr.existing_debt_service)} />
-              <Line label="New loan debt service" v={String(q.dscr.new_debt_service)} />
-              <Line label="Total debt service" v={String(q.dscr.total_debt_service)} bold />
+              <Line
+                label="Cash available for debt service"
+                v={String(q.dscr.cash_available)}
+              />
+              <Line
+                label="Existing debt service"
+                v={String(q.dscr.existing_debt_service)}
+              />
+              <Line
+                label="New loan debt service"
+                v={String(q.dscr.new_debt_service)}
+              />
+              <Line
+                label="Total debt service"
+                v={String(q.dscr.total_debt_service)}
+                bold
+              />
               <div className="flex items-center justify-between border-t pt-2">
                 <span className="font-semibold">DSCR</span>
                 <span className="flex items-center gap-2 text-lg font-semibold">
                   {q.dscr.dscr ? `${q.dscr.dscr}x` : "n/a"}
                   {q.dscr.meets_threshold !== null && (
                     <Badge tone={q.dscr.meets_threshold ? "good" : "bad"}>
-                      {q.dscr.meets_threshold ? "Meets" : "Below"} {String(q.dscr.threshold)}x
+                      {q.dscr.meets_threshold ? "Meets" : "Below"}{" "}
+                      {String(q.dscr.threshold)}x
                     </Badge>
                   )}
                 </span>
               </div>
-              <Line label="Most annual debt service at the minimum" v={String(q.dscr.max_annual_debt_service)} />
+              <Line
+                label="Most annual debt service at the minimum"
+                v={String(q.dscr.max_annual_debt_service)}
+              />
               <Line label="Headroom" v={String(q.dscr.headroom)} />
             </div>
           )}
@@ -318,7 +479,15 @@ export default function QofePage() {
   );
 }
 
-function Line({ label, v, bold }: { label: string; v: string; bold?: boolean }) {
+function Line({
+  label,
+  v,
+  bold,
+}: {
+  label: string;
+  v: string;
+  bold?: boolean;
+}) {
   return (
     <div className={cx("flex justify-between", bold && "font-semibold")}>
       <span>{label}</span>
@@ -327,10 +496,28 @@ function Line({ label, v, bold }: { label: string; v: string; bold?: boolean }) 
   );
 }
 
-function BridgeRow({ label, vals, bold, sub }: { label: string; vals: string[]; bold?: boolean; sub?: boolean }) {
+function BridgeRow({
+  label,
+  vals,
+  bold,
+  sub,
+}: {
+  label: string;
+  vals: string[];
+  bold?: boolean;
+  sub?: boolean;
+}) {
   return (
-    <tr className={cx("border-b border-slate-100", bold && "font-semibold", sub && "text-slate-500")}>
-      <td className={cx("sticky left-0 bg-white px-3 py-1.5", sub && "pl-6")}>{label}</td>
+    <tr
+      className={cx(
+        "border-b border-slate-100",
+        bold && "font-semibold",
+        sub && "text-slate-500",
+      )}
+    >
+      <td className={cx("sticky left-0 bg-white px-3 py-1.5", sub && "pl-6")}>
+        {label}
+      </td>
       {vals.map((v, i) => (
         <td key={i} className="px-2 text-right">
           {v === "" ? "" : money(v)}
@@ -364,7 +551,11 @@ function AdjustmentModal({
   const [err, setErr] = useState("");
   async function run() {
     setErr("");
-    const body = { ...f, period_end: monthEndOf(f.period_end), amount: f.amount.replace(/[$,]/g, "") };
+    const body = {
+      ...f,
+      period_end: monthEndOf(f.period_end),
+      amount: f.amount.replace(/[$,]/g, ""),
+    };
     try {
       if (initial) await patch(`${eBase}/qofe/adjustments/${initial.id}`, body);
       else await post(`${eBase}/qofe/adjustments`, body);
@@ -392,10 +583,17 @@ function AdjustmentModal({
       {err && <Alert tone="bad">{err}</Alert>}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Month">
-          <Input type="date" value={f.period_end} onChange={(e) => setF({ ...f, period_end: e.target.value })} />
+          <Input
+            type="date"
+            value={f.period_end}
+            onChange={(e) => setF({ ...f, period_end: e.target.value })}
+          />
         </Field>
         <Field label="Category">
-          <Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+          <Select
+            value={f.category}
+            onChange={(e) => setF({ ...f, category: e.target.value })}
+          >
             {Object.entries(categories).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
@@ -405,12 +603,25 @@ function AdjustmentModal({
         </Field>
       </div>
       <Field label="Adjustment">
-        <Input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} placeholder="One-time legal settlement" />
+        <Input
+          value={f.label}
+          onChange={(e) => setF({ ...f, label: e.target.value })}
+          placeholder="One-time legal settlement"
+        />
       </Field>
-      <Field label="Amount" hint="Positive adds to EBITDA; negative reduces it.">
-        <Input value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+      <Field
+        label="Amount"
+        hint="Positive adds to EBITDA; negative reduces it."
+      >
+        <Input
+          value={f.amount}
+          onChange={(e) => setF({ ...f, amount: e.target.value })}
+        />
       </Field>
-      <Field label="Support" hint="Document, GL detail or management explanation.">
+      <Field
+        label="Support"
+        hint="Document, GL detail or management explanation."
+      >
         <textarea
           className="block h-20 w-full rounded-md border border-slate-300 p-2 text-sm"
           value={f.support}

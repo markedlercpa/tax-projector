@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { get } from "@/lib/api";
 import { friendly } from "@/lib/format";
 import type { Plan, PlanStatus, StepKey, Workspace } from "@/lib/types";
@@ -70,7 +77,11 @@ export function PlanProvider({
   // Background work (book pulls, PDFs): poll until it finishes.
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
-    const busy = status?.steps.some((s) => s.state === "in_progress" && (s.key === "books" || s.key === "deliverable"));
+    const busy = status?.steps.some(
+      (s) =>
+        s.state === "in_progress" &&
+        (s.key === "books" || s.key === "deliverable"),
+    );
     if (busy) timer.current = setTimeout(() => void refresh(), 3000);
     return () => {
       if (timer.current) clearTimeout(timer.current);

@@ -17,16 +17,49 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Briefcase, Building2, LayoutGrid, PieChart, Trash2, User } from "lucide-react";
+import {
+  Briefcase,
+  Building2,
+  LayoutGrid,
+  PieChart,
+  Trash2,
+  User,
+} from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import ClientHeader from "@/components/client/ClientHeader";
 import ConfirmDialog, { type ConfirmRequest } from "@/components/ConfirmDialog";
-import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Spinner, cx } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  Modal,
+  Select,
+  Spinner,
+  cx,
+} from "@/components/ui";
 import { del, get, patch, post, put } from "@/lib/api";
-import { BOOKS_SOURCES, FILING_STATUS, RETURN_FORMS, STATES, friendly, pct } from "@/lib/format";
-import type { Entity, OutsideOwner, OutsideType, Ownership, Structure, Taxpayer, Workspace } from "@/lib/types";
+import {
+  BOOKS_SOURCES,
+  FILING_STATUS,
+  RETURN_FORMS,
+  STATES,
+  friendly,
+  pct,
+} from "@/lib/format";
+import type {
+  Entity,
+  OutsideOwner,
+  OutsideType,
+  Ownership,
+  Structure,
+  Taxpayer,
+  Workspace,
+} from "@/lib/types";
 
 /* ---------- Layout ---------- */
 
@@ -36,7 +69,11 @@ const ROW = 170;
 /** Owners on top, owned entities below: each entity sits one row under its deepest owner. */
 function autoLayout(s: Structure): Record<string, { x: number; y: number }> {
   const owners = new Map<string, string[]>();
-  for (const o of s.ownership) owners.set(o.owned_entity_id, [...(owners.get(o.owned_entity_id) ?? []), o.owner_id]);
+  for (const o of s.ownership)
+    owners.set(o.owned_entity_id, [
+      ...(owners.get(o.owned_entity_id) ?? []),
+      o.owner_id,
+    ]);
   const rank = new Map<string, number>();
   for (const t of s.taxpayers) rank.set(t.id, 0);
   for (const x of s.outside_owners) rank.set(x.id, 0);
@@ -65,22 +102,38 @@ function autoLayout(s: Structure): Record<string, { x: number; y: number }> {
 
 /* ---------- Nodes ---------- */
 
-type EntityData = { entity: Entity; owned: number; issue: "error" | "warning" | null };
+type EntityData = {
+  entity: Entity;
+  owned: number;
+  issue: "error" | "warning" | null;
+};
 type PersonData = { person: Taxpayer };
 
 function EntityNode({ data, selected }: NodeProps<Node<EntityData>>) {
   const e = data.entity;
-  const form = RETURN_FORMS.find((r) => r.value === e.return_form)?.short ?? e.return_form;
+  const form =
+    RETURN_FORMS.find((r) => r.value === e.return_form)?.short ?? e.return_form;
   return (
     <div
       className={cx(
         "w-[200px] rounded-lg border bg-white px-3 py-2 shadow-card",
-        selected ? "border-brand-500 ring-2 ring-brand-200" : data.issue === "error" ? "border-rose-300" : "border-slate-300",
+        selected
+          ? "border-brand-500 ring-2 ring-brand-200"
+          : data.issue === "error"
+            ? "border-rose-300"
+            : "border-slate-300",
       )}
     >
-      <Handle type="target" position={Position.Top} className="!h-2.5 !w-2.5 !bg-slate-400" />
+      <Handle
+        type="target"
+        position={Position.Top}
+        className="!h-2.5 !w-2.5 !bg-slate-400"
+      />
       <div className="flex items-start gap-2">
-        <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden />
+        <Building2
+          className="mt-0.5 h-4 w-4 shrink-0 text-brand-600"
+          aria-hidden
+        />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium" title={e.legal_name}>
             {e.legal_name}
@@ -88,11 +141,17 @@ function EntityNode({ data, selected }: NodeProps<Node<EntityData>>) {
           <div className="mt-1 flex flex-wrap gap-1">
             <Badge tone="brand">{form}</Badge>
             {e.state && <Badge>{e.state}</Badge>}
-            <Badge tone={data.owned === 100 ? "good" : "warn"}>{pct(data.owned)} owned</Badge>
+            <Badge tone={data.owned === 100 ? "good" : "warn"}>
+              {pct(data.owned)} owned
+            </Badge>
           </div>
         </div>
       </div>
-      <Handle type="source" position={Position.Bottom} className="!h-2.5 !w-2.5 !bg-brand-500" />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        className="!h-2.5 !w-2.5 !bg-brand-500"
+      />
     </div>
   );
 }
@@ -103,7 +162,9 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
     <div
       className={cx(
         "w-[180px] rounded-full border bg-emerald-50 px-4 py-2 shadow-card",
-        selected ? "border-brand-500 ring-2 ring-brand-200" : "border-emerald-300",
+        selected
+          ? "border-brand-500 ring-2 ring-brand-200"
+          : "border-emerald-300",
       )}
     >
       <div className="flex items-center gap-2">
@@ -118,7 +179,11 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
           </p>
         </div>
       </div>
-      <Handle type="source" position={Position.Bottom} className="!h-2.5 !w-2.5 !bg-emerald-600" />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        className="!h-2.5 !w-2.5 !bg-emerald-600"
+      />
     </div>
   );
 }
@@ -132,7 +197,8 @@ const OUTSIDE_TYPES: { value: OutsideType; label: string }[] = [
   { value: "foreign", label: "Foreign person or entity" },
   { value: "other", label: "Other or mixed" },
 ];
-const outsideLabel = (t: string) => OUTSIDE_TYPES.find((x) => x.value === t)?.label ?? t;
+const outsideLabel = (t: string) =>
+  OUTSIDE_TYPES.find((x) => x.value === t)?.label ?? t;
 
 type OutsideData = { outside: OutsideOwner };
 
@@ -142,25 +208,43 @@ function OutsideNode({ data, selected }: NodeProps<Node<OutsideData>>) {
     <div
       className={cx(
         "w-[190px] rounded-lg border-2 border-dashed bg-slate-50 px-3 py-2",
-        selected ? "border-brand-500 ring-2 ring-brand-200" : "border-slate-300",
+        selected
+          ? "border-brand-500 ring-2 ring-brand-200"
+          : "border-slate-300",
       )}
     >
       <div className="flex items-start gap-2">
-        <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+        <Briefcase
+          className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
+          aria-hidden
+        />
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-slate-700" title={x.name}>
+          <p
+            className="truncate text-sm font-medium text-slate-700"
+            title={x.name}
+          >
             {x.name}
           </p>
           <p className="text-xs text-slate-500">{outsideLabel(x.owner_type)}</p>
-          <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-400">Outside, not modeled</p>
+          <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+            Outside, not modeled
+          </p>
         </div>
       </div>
-      <Handle type="source" position={Position.Bottom} className="!h-2.5 !w-2.5 !bg-slate-500" />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        className="!h-2.5 !w-2.5 !bg-slate-500"
+      />
     </div>
   );
 }
 
-const nodeTypes = { entity: EntityNode, person: PersonNode, outside: OutsideNode };
+const nodeTypes = {
+  entity: EntityNode,
+  person: PersonNode,
+  outside: OutsideNode,
+};
 
 /* ---------- Page ---------- */
 
@@ -168,7 +252,12 @@ type Draft =
   | { kind: "entity"; editing: Entity | null; x: number; y: number }
   | { kind: "person"; editing: Taxpayer | null; x: number; y: number }
   | { kind: "outside"; editing: OutsideOwner | null; x: number; y: number };
-type ShareDraft = { owner_id: string; owner_kind: Ownership["owner_kind"]; owned_entity_id: string; editing: Ownership | null };
+type ShareDraft = {
+  owner_id: string;
+  owner_kind: Ownership["owner_kind"];
+  owned_entity_id: string;
+  editing: Ownership | null;
+};
 
 function Designer() {
   const { tenantId } = useParams<{ tenantId: string }>();
@@ -184,7 +273,10 @@ function Designer() {
 
   const load = useCallback(async () => {
     try {
-      const [w, st] = await Promise.all([get<Workspace>(base), get<Structure>(`${base}/structure`)]);
+      const [w, st] = await Promise.all([
+        get<Workspace>(base),
+        get<Structure>(`${base}/structure`),
+      ]);
       setWs(w);
       setS(st);
     } catch (e) {
@@ -208,27 +300,46 @@ function Designer() {
     if (!s) return;
     const auto = autoLayout(s);
     const owned = new Map<string, number>();
-    for (const o of s.ownership) owned.set(o.owned_entity_id, (owned.get(o.owned_entity_id) ?? 0) + Number(o.profit_pct));
+    for (const o of s.ownership)
+      owned.set(
+        o.owned_entity_id,
+        (owned.get(o.owned_entity_id) ?? 0) + Number(o.profit_pct),
+      );
     const issue = new Map<string, "error" | "warning">();
-    for (const i of s.issues) if (i.entity_id && issue.get(i.entity_id) !== "error") issue.set(i.entity_id, i.level);
+    for (const i of s.issues)
+      if (i.entity_id && issue.get(i.entity_id) !== "error")
+        issue.set(i.entity_id, i.level);
     setNodes([
       ...s.taxpayers.map((t) => ({
         id: t.id,
         type: "person",
-        position: t.diagram_x != null && t.diagram_y != null ? { x: t.diagram_x, y: t.diagram_y } : auto[t.id]!,
+        position:
+          t.diagram_x != null && t.diagram_y != null
+            ? { x: t.diagram_x, y: t.diagram_y }
+            : auto[t.id]!,
         data: { person: t },
       })),
       ...s.outside_owners.map((x) => ({
         id: x.id,
         type: "outside",
-        position: x.diagram_x != null && x.diagram_y != null ? { x: x.diagram_x, y: x.diagram_y } : auto[x.id]!,
+        position:
+          x.diagram_x != null && x.diagram_y != null
+            ? { x: x.diagram_x, y: x.diagram_y }
+            : auto[x.id]!,
         data: { outside: x },
       })),
       ...s.entities.map((e) => ({
         id: e.id,
         type: "entity",
-        position: e.diagram_x != null && e.diagram_y != null ? { x: e.diagram_x, y: e.diagram_y } : auto[e.id]!,
-        data: { entity: e, owned: owned.get(e.id) ?? 0, issue: issue.get(e.id) ?? null },
+        position:
+          e.diagram_x != null && e.diagram_y != null
+            ? { x: e.diagram_x, y: e.diagram_y }
+            : auto[e.id]!,
+        data: {
+          entity: e,
+          owned: owned.get(e.id) ?? 0,
+          issue: issue.get(e.id) ?? null,
+        },
       })),
     ]);
   }, [s]);
@@ -244,7 +355,10 @@ function Designer() {
         labelBgBorderRadius: 4,
         labelStyle: { fontSize: 12, fontWeight: 600 },
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { strokeWidth: 1.5, strokeDasharray: o.material_participation ? undefined : "5 4" },
+        style: {
+          strokeWidth: 1.5,
+          strokeDasharray: o.material_participation ? undefined : "5 4",
+        },
         data: { ownership: o },
       })),
     [s],
@@ -254,10 +368,16 @@ function Designer() {
     if (!s || !canEdit || list.length === 0) return;
     const ents = new Set(s.entities.map((e) => e.id));
     const outs = new Set(s.outside_owners.map((x) => x.id));
-    const kindOf = (id: string) => (ents.has(id) ? "entity" : outs.has(id) ? "outside" : "taxpayer");
+    const kindOf = (id: string) =>
+      ents.has(id) ? "entity" : outs.has(id) ? "outside" : "taxpayer";
     try {
       await put(`${base}/structure/positions`, {
-        nodes: list.map((n) => ({ kind: kindOf(n.id), id: n.id, x: n.x, y: n.y })),
+        nodes: list.map((n) => ({
+          kind: kindOf(n.id),
+          id: n.id,
+          x: n.x,
+          y: n.y,
+        })),
       });
     } catch (e) {
       toast.error(friendly(e));
@@ -267,7 +387,9 @@ function Designer() {
   async function tidy() {
     if (!s) return;
     const auto = autoLayout(s);
-    setNodes((ns) => ns.map((n) => ({ ...n, position: auto[n.id] ?? n.position })));
+    setNodes((ns) =>
+      ns.map((n) => ({ ...n, position: auto[n.id] ?? n.position })),
+    );
     await savePositions(Object.entries(auto).map(([id, p]) => ({ id, ...p })));
     setTimeout(() => void flow.fitView({ padding: 0.2 }), 50);
   }
@@ -275,7 +397,9 @@ function Designer() {
   function onConnect(c: Connection) {
     if (!s || !c.source || !c.target) return;
     if (!s.entities.some((e) => e.id === c.target)) {
-      toast.error("Connect an owner to an entity. People and outside owners cannot be owned.");
+      toast.error(
+        "Connect an owner to an entity. People and outside owners cannot be owned.",
+      );
       return;
     }
     const kind = s.taxpayers.some((t) => t.id === c.source)
@@ -283,7 +407,12 @@ function Designer() {
       : s.outside_owners.some((x) => x.id === c.source)
         ? "outside"
         : "entity";
-    setShare({ owner_id: c.source, owner_kind: kind, owned_entity_id: c.target, editing: null });
+    setShare({
+      owner_id: c.source,
+      owner_kind: kind,
+      owned_entity_id: c.target,
+      editing: null,
+    });
   }
 
   function onDrop(ev: React.DragEvent) {
@@ -291,7 +420,12 @@ function Designer() {
     const kind = ev.dataTransfer.getData("application/ez-node");
     if (kind !== "entity" && kind !== "person" && kind !== "outside") return;
     const p = flow.screenToFlowPosition({ x: ev.clientX, y: ev.clientY });
-    setDraft({ kind, editing: null, x: Math.round(p.x), y: Math.round(p.y) } as Draft);
+    setDraft({
+      kind,
+      editing: null,
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+    } as Draft);
   }
 
   if (error) return <Alert tone="bad">{error}</Alert>;
@@ -301,13 +435,33 @@ function Designer() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_300px]">
-      <Card title="Add" description={canEdit ? "Drag onto the canvas" : "View only for your role"}>
+      <Card
+        title="Add"
+        description={
+          canEdit ? "Drag onto the canvas" : "View only for your role"
+        }
+      >
         <div className="space-y-2">
           {(
             [
-              ["entity", "Entity", Building2, "S corp, partnership, C corp, Schedule C or disregarded LLC"],
-              ["person", "Person", User, "An individual or couple filing a 1040"],
-              ["outside", "Outside owner", Briefcase, "An investor outside this plan, such as another company. No owner needed above it."],
+              [
+                "entity",
+                "Entity",
+                Building2,
+                "S corp, partnership, C corp, Schedule C or disregarded LLC",
+              ],
+              [
+                "person",
+                "Person",
+                User,
+                "An individual or couple filing a 1040",
+              ],
+              [
+                "outside",
+                "Outside owner",
+                Briefcase,
+                "An investor outside this plan, such as another company. No owner needed above it.",
+              ],
             ] as const
           ).map(([kind, label, Icon, help]) => (
             <div
@@ -317,10 +471,15 @@ function Designer() {
                 ev.dataTransfer.setData("application/ez-node", kind);
                 ev.dataTransfer.effectAllowed = "move";
               }}
-              onClick={() => canEdit && setDraft({ kind, editing: null, x: 0, y: 0 } as Draft)}
+              onClick={() =>
+                canEdit &&
+                setDraft({ kind, editing: null, x: 0, y: 0 } as Draft)
+              }
               className={cx(
                 "flex items-start gap-2 rounded-md border border-slate-200 bg-white p-2.5",
-                canEdit ? "cursor-grab hover:border-brand-300 hover:bg-brand-50" : "opacity-50",
+                canEdit
+                  ? "cursor-grab hover:border-brand-300 hover:bg-brand-50"
+                  : "opacity-50",
               )}
             >
               <Icon className="mt-0.5 h-4 w-4 text-slate-500" aria-hidden />
@@ -332,10 +491,18 @@ function Designer() {
           ))}
         </div>
         <div className="mt-4 space-y-1.5 text-xs text-slate-500">
-          <p>Drag from an owner&apos;s bottom dot to an entity to add a share.</p>
-          <p>Click a line to change the percent or remove it. Click a box to edit it.</p>
+          <p>
+            Drag from an owner&apos;s bottom dot to an entity to add a share.
+          </p>
+          <p>
+            Click a line to change the percent or remove it. Click a box to edit
+            it.
+          </p>
           <p>Dashed lines are passive owners.</p>
-          <p>Outside owners get their K-1 or dividend only. Their own taxes are not modeled.</p>
+          <p>
+            Outside owners get their K-1 or dividend only. Their own taxes are
+            not modeled.
+          </p>
         </div>
       </Card>
 
@@ -351,20 +518,52 @@ function Designer() {
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
-          onNodesChange={(changes) => setNodes((ns) => applyNodeChanges(changes, ns))}
+          onNodesChange={(changes) =>
+            setNodes((ns) => applyNodeChanges(changes, ns))
+          }
           onNodeDragStop={(_, __, moved) =>
-            void savePositions(moved.map((n) => ({ id: n.id, x: Math.round(n.position.x), y: Math.round(n.position.y) })))
+            void savePositions(
+              moved.map((n) => ({
+                id: n.id,
+                x: Math.round(n.position.x),
+                y: Math.round(n.position.y),
+              })),
+            )
           }
           onConnect={onConnect}
           onEdgeClick={(_, e) => {
             const o = (e.data as { ownership: Ownership }).ownership;
-            if (canEdit) setShare({ owner_id: o.owner_id, owner_kind: o.owner_kind, owned_entity_id: o.owned_entity_id, editing: o });
+            if (canEdit)
+              setShare({
+                owner_id: o.owner_id,
+                owner_kind: o.owner_kind,
+                owned_entity_id: o.owned_entity_id,
+                editing: o,
+              });
           }}
           onNodeClick={(_, n) => {
             if (!canEdit) return;
-            if (n.type === "entity") setDraft({ kind: "entity", editing: (n.data as EntityData).entity, x: 0, y: 0 });
-            else if (n.type === "outside") setDraft({ kind: "outside", editing: (n.data as OutsideData).outside, x: 0, y: 0 });
-            else setDraft({ kind: "person", editing: (n.data as PersonData).person, x: 0, y: 0 });
+            if (n.type === "entity")
+              setDraft({
+                kind: "entity",
+                editing: (n.data as EntityData).entity,
+                x: 0,
+                y: 0,
+              });
+            else if (n.type === "outside")
+              setDraft({
+                kind: "outside",
+                editing: (n.data as OutsideData).outside,
+                x: 0,
+                y: 0,
+              });
+            else
+              setDraft({
+                kind: "person",
+                editing: (n.data as PersonData).person,
+                x: 0,
+                y: 0,
+              });
           }}
           nodesDraggable={canEdit}
           nodesConnectable={canEdit}
@@ -384,19 +583,28 @@ function Designer() {
           title="Checks"
           actions={
             canEdit && (
-              <Button size="sm" variant="secondary" icon={<LayoutGrid className="h-4 w-4" />} onClick={() => void tidy()}>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<LayoutGrid className="h-4 w-4" />}
+                onClick={() => void tidy()}
+              >
                 Tidy layout
               </Button>
             )
           }
         >
           {s.issues.length === 0 ? (
-            <p className="text-sm text-emerald-700">Every entity is owned 100% and the structure has no loops.</p>
+            <p className="text-sm text-emerald-700">
+              Every entity is owned 100% and the structure has no loops.
+            </p>
           ) : (
             <ul className="space-y-2 text-sm">
               {[...errors, ...warnings].map((i) => (
                 <li key={i.message} className="flex gap-2">
-                  <Badge tone={i.level === "error" ? "bad" : "warn"}>{i.level === "error" ? "Fix" : "Check"}</Badge>
+                  <Badge tone={i.level === "error" ? "bad" : "warn"}>
+                    {i.level === "error" ? "Fix" : "Check"}
+                  </Badge>
                   <span className="text-slate-700">{i.message}</span>
                 </li>
               ))}
@@ -412,15 +620,27 @@ function Designer() {
                 {s.ownership.map((o) => (
                   <tr
                     key={o.id}
-                    className={canEdit ? "cursor-pointer hover:bg-slate-50" : ""}
+                    className={
+                      canEdit ? "cursor-pointer hover:bg-slate-50" : ""
+                    }
                     onClick={() =>
-                      canEdit && setShare({ owner_id: o.owner_id, owner_kind: o.owner_kind, owned_entity_id: o.owned_entity_id, editing: o })
+                      canEdit &&
+                      setShare({
+                        owner_id: o.owner_id,
+                        owner_kind: o.owner_kind,
+                        owned_entity_id: o.owned_entity_id,
+                        editing: o,
+                      })
                     }
                   >
                     <td className="text-xs">
-                      <span className="font-medium">{names.get(o.owner_id)}</span>
+                      <span className="font-medium">
+                        {names.get(o.owner_id)}
+                      </span>
                       <span className="text-slate-400"> owns </span>
-                      <span className="font-medium">{names.get(o.owned_entity_id)}</span>
+                      <span className="font-medium">
+                        {names.get(o.owned_entity_id)}
+                      </span>
                     </td>
                     <td className="num text-xs">{pct(o.profit_pct)}</td>
                   </tr>
@@ -435,7 +655,13 @@ function Designer() {
         <EntityEditor
           base={base}
           draft={draft}
-          owned={draft.editing ? s.ownership.filter((o) => o.owned_entity_id === draft.editing!.id).reduce((a, o) => a + Number(o.profit_pct), 0) : 0}
+          owned={
+            draft.editing
+              ? s.ownership
+                  .filter((o) => o.owned_entity_id === draft.editing!.id)
+                  .reduce((a, o) => a + Number(o.profit_pct), 0)
+              : 0
+          }
           onClose={() => setDraft(null)}
           onSaved={load}
           onDelete={(e) =>
@@ -499,7 +725,10 @@ function Designer() {
           base={base}
           draft={share}
           names={names}
-          ownedForm={s.entities.find((e) => e.id === share.owned_entity_id)?.return_form ?? ""}
+          ownedForm={
+            s.entities.find((e) => e.id === share.owned_entity_id)
+              ?.return_form ?? ""
+          }
           onClose={() => setShare(null)}
           onSaved={load}
         />
@@ -531,11 +760,28 @@ function useSaver(onSaved: () => Promise<void>, onClose: () => void) {
   return { saving, error, save };
 }
 
-function Footer({ form, saving, onClose, label, onDelete }: { form: string; saving: boolean; onClose: () => void; label: string; onDelete?: () => void }) {
+function Footer({
+  form,
+  saving,
+  onClose,
+  label,
+  onDelete,
+}: {
+  form: string;
+  saving: boolean;
+  onClose: () => void;
+  label: string;
+  onDelete?: () => void;
+}) {
   return (
     <>
       {onDelete && (
-        <Button variant="danger" className="mr-auto" icon={<Trash2 className="h-4 w-4" />} onClick={onDelete}>
+        <Button
+          variant="danger"
+          className="mr-auto"
+          icon={<Trash2 className="h-4 w-4" />}
+          onClick={onDelete}
+        >
           Delete
         </Button>
       )}
@@ -581,7 +827,15 @@ function EntityEditor({
       onOpenChange={(o) => !o && onClose()}
       title={e ? `Edit ${e.legal_name}` : "Add entity"}
       description="Disregarded entities fold into their single owner. Schedule C is a sole proprietorship owned by one person."
-      footer={<Footer form="f-se" saving={saving} onClose={onClose} label={e ? "Save" : "Add entity"} onDelete={e ? () => onDelete(e) : undefined} />}
+      footer={
+        <Footer
+          form="f-se"
+          saving={saving}
+          onClose={onClose}
+          label={e ? "Save" : "Add entity"}
+          onDelete={e ? () => onDelete(e) : undefined}
+        />
+      }
     >
       <form
         id="f-se"
@@ -599,16 +853,30 @@ function EntityEditor({
                     sstb: f.sstb,
                     ptet_elected: f.ptet_elected,
                   })
-                : post(`${base}/entities`, { ...f, diagram_x: draft.x, diagram_y: draft.y }),
+                : post(`${base}/entities`, {
+                    ...f,
+                    diagram_x: draft.x,
+                    diagram_y: draft.y,
+                  }),
             e ? "Entity updated." : "Entity added.",
           );
         }}
       >
         <Field label="Legal name" htmlFor="sen">
-          <Input id="sen" autoFocus required value={f.legal_name} onChange={(x) => setF({ ...f, legal_name: x.target.value })} />
+          <Input
+            id="sen"
+            autoFocus
+            required
+            value={f.legal_name}
+            onChange={(x) => setF({ ...f, legal_name: x.target.value })}
+          />
         </Field>
         <Field label="Return" htmlFor="ser">
-          <Select id="ser" value={f.return_form} onChange={(x) => setF({ ...f, return_form: x.target.value })}>
+          <Select
+            id="ser"
+            value={f.return_form}
+            onChange={(x) => setF({ ...f, return_form: x.target.value })}
+          >
             {RETURN_FORMS.map((r) => (
               <option key={r.value} value={r.value}>
                 {r.label}
@@ -618,7 +886,11 @@ function EntityEditor({
         </Field>
         <div className="grid grid-cols-2 gap-4">
           <Field label="State" htmlFor="ses">
-            <Select id="ses" value={f.state} onChange={(x) => setF({ ...f, state: x.target.value })}>
+            <Select
+              id="ses"
+              value={f.state}
+              onChange={(x) => setF({ ...f, state: x.target.value })}
+            >
               {STATES.map((x) => (
                 <option key={x.value} value={x.value}>
                   {x.label}
@@ -627,7 +899,11 @@ function EntityEditor({
             </Select>
           </Field>
           <Field label="Books from" htmlFor="seb">
-            <Select id="seb" value={f.books_source} onChange={(x) => setF({ ...f, books_source: x.target.value })}>
+            <Select
+              id="seb"
+              value={f.books_source}
+              onChange={(x) => setF({ ...f, books_source: x.target.value })}
+            >
               {BOOKS_SOURCES.map((b) => (
                 <option key={b.value} value={b.value}>
                   {b.short}
@@ -637,19 +913,31 @@ function EntityEditor({
           </Field>
         </div>
         <label className="flex items-start gap-2 text-sm text-slate-700">
-          <input type="checkbox" className="mt-0.5" checked={f.sstb} onChange={(x) => setF({ ...f, sstb: x.target.checked })} />
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={f.sstb}
+            onChange={(x) => setF({ ...f, sstb: x.target.checked })}
+          />
           <span>Specified service trade or business, Sec. 199A(d)(2)</span>
         </label>
-        {(f.state === "MD" || f.state === "VA") && (f.return_form === "1120-S" || f.return_form === "1065") && (
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input type="checkbox" className="mt-0.5" checked={f.ptet_elected} onChange={(x) => setF({ ...f, ptet_elected: x.target.checked })} />
-            <span>Pass-through entity tax elected for this year</span>
-          </label>
-        )}
+        {(f.state === "MD" || f.state === "VA") &&
+          (f.return_form === "1120-S" || f.return_form === "1065") && (
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={f.ptet_elected}
+                onChange={(x) => setF({ ...f, ptet_elected: x.target.checked })}
+              />
+              <span>Pass-through entity tax elected for this year</span>
+            </label>
+          )}
         {e && owned < 100 && (
           <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-3">
             <p className="text-sm text-slate-700">
-              {pct(owned)} is assigned. Give the other {pct(100 - owned)} to owners you are not modeling?
+              {pct(owned)} is assigned. Give the other {pct(100 - owned)} to
+              owners you are not modeling?
             </p>
             <Button
               size="sm"
@@ -657,7 +945,12 @@ function EntityEditor({
               className="mt-2"
               icon={<PieChart className="h-4 w-4" />}
               loading={saving}
-              onClick={() => void save(() => post(`${base}/entities/${e.id}/other-owners`, {}), "Other owners added.")}
+              onClick={() =>
+                void save(
+                  () => post(`${base}/entities/${e.id}/other-owners`, {}),
+                  "Other owners added.",
+                )
+              }
             >
               Other owners (not modeled)
             </Button>
@@ -695,26 +988,54 @@ function PersonEditor({
       onOpenChange={(o) => !o && onClose()}
       title={t ? `Edit ${t.display_name}` : "Add person"}
       description="Use the name as it appears on the 1040."
-      footer={<Footer form="f-sp" saving={saving} onClose={onClose} label={t ? "Save" : "Add person"} onDelete={t ? () => onDelete(t) : undefined} />}
+      footer={
+        <Footer
+          form="f-sp"
+          saving={saving}
+          onClose={onClose}
+          label={t ? "Save" : "Add person"}
+          onDelete={t ? () => onDelete(t) : undefined}
+        />
+      }
     >
       <form
         id="f-sp"
         className="space-y-4"
         onSubmit={(ev) => {
           ev.preventDefault();
-          const body = { ...f, type: f.filing_status === "mfj" ? "couple" : "individual" };
+          const body = {
+            ...f,
+            type: f.filing_status === "mfj" ? "couple" : "individual",
+          };
           void save(
-            () => (t ? patch(`${base}/taxpayers/${t.id}`, body) : post(`${base}/taxpayers`, { ...body, diagram_x: draft.x, diagram_y: draft.y })),
+            () =>
+              t
+                ? patch(`${base}/taxpayers/${t.id}`, body)
+                : post(`${base}/taxpayers`, {
+                    ...body,
+                    diagram_x: draft.x,
+                    diagram_y: draft.y,
+                  }),
             t ? "Person updated." : "Person added.",
           );
         }}
       >
         <Field label="Name" htmlFor="spn">
-          <Input id="spn" autoFocus required value={f.display_name} onChange={(x) => setF({ ...f, display_name: x.target.value })} />
+          <Input
+            id="spn"
+            autoFocus
+            required
+            value={f.display_name}
+            onChange={(x) => setF({ ...f, display_name: x.target.value })}
+          />
         </Field>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Filing status" htmlFor="spf">
-            <Select id="spf" value={f.filing_status} onChange={(x) => setF({ ...f, filing_status: x.target.value })}>
+            <Select
+              id="spf"
+              value={f.filing_status}
+              onChange={(x) => setF({ ...f, filing_status: x.target.value })}
+            >
               {Object.entries(FILING_STATUS).map(([v, l]) => (
                 <option key={v} value={v}>
                   {l}
@@ -723,7 +1044,11 @@ function PersonEditor({
             </Select>
           </Field>
           <Field label="State of residence" htmlFor="sps">
-            <Select id="sps" value={f.state} onChange={(x) => setF({ ...f, state: x.target.value })}>
+            <Select
+              id="sps"
+              value={f.state}
+              onChange={(x) => setF({ ...f, state: x.target.value })}
+            >
               {STATES.map((x) => (
                 <option key={x.value} value={x.value}>
                   {x.label}
@@ -764,7 +1089,15 @@ function OutsideEditor({
       onOpenChange={(o) => !o && onClose()}
       title={x ? `Edit ${x.name}` : "Add outside owner"}
       description="An investor outside this plan. It needs no owner above it. The entity is still computed in full; this owner's share stops at its K-1 or dividend and reaches no one's 1040."
-      footer={<Footer form="f-so" saving={saving} onClose={onClose} label={x ? "Save" : "Add outside owner"} onDelete={x ? () => onDelete(x) : undefined} />}
+      footer={
+        <Footer
+          form="f-so"
+          saving={saving}
+          onClose={onClose}
+          label={x ? "Save" : "Add outside owner"}
+          onDelete={x ? () => onDelete(x) : undefined}
+        />
+      }
     >
       <form
         id="f-so"
@@ -772,16 +1105,40 @@ function OutsideEditor({
         onSubmit={(ev) => {
           ev.preventDefault();
           void save(
-            () => (x ? patch(`${base}/outside-owners/${x.id}`, f) : post(`${base}/outside-owners`, { ...f, diagram_x: draft.x, diagram_y: draft.y })),
+            () =>
+              x
+                ? patch(`${base}/outside-owners/${x.id}`, f)
+                : post(`${base}/outside-owners`, {
+                    ...f,
+                    diagram_x: draft.x,
+                    diagram_y: draft.y,
+                  }),
             x ? "Outside owner updated." : "Outside owner added.",
           );
         }}
       >
         <Field label="Name" htmlFor="son">
-          <Input id="son" autoFocus required maxLength={200} value={f.name} onChange={(v) => setF({ ...f, name: v.target.value })} />
+          <Input
+            id="son"
+            autoFocus
+            required
+            maxLength={200}
+            value={f.name}
+            onChange={(v) => setF({ ...f, name: v.target.value })}
+          />
         </Field>
-        <Field label="Type" htmlFor="sot" hint="Used to check S corporation eligibility, Sec. 1361(b).">
-          <Select id="sot" value={f.owner_type} onChange={(v) => setF({ ...f, owner_type: v.target.value as OutsideType })}>
+        <Field
+          label="Type"
+          htmlFor="sot"
+          hint="Used to check S corporation eligibility, Sec. 1361(b)."
+        >
+          <Select
+            id="sot"
+            value={f.owner_type}
+            onChange={(v) =>
+              setF({ ...f, owner_type: v.target.value as OutsideType })
+            }
+          >
             {OUTSIDE_TYPES.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -790,7 +1147,11 @@ function OutsideEditor({
           </Select>
         </Field>
         <Field label="Note" htmlFor="sonote">
-          <Input id="sonote" value={f.note} onChange={(v) => setF({ ...f, note: v.target.value })} />
+          <Input
+            id="sonote"
+            value={f.note}
+            onChange={(v) => setF({ ...f, note: v.target.value })}
+          />
         </Field>
         {error && <Alert tone="bad">{error}</Alert>}
       </form>
@@ -832,7 +1193,15 @@ function ShareEditor({
           saving={saving}
           onClose={onClose}
           label={o ? "Save" : "Add share"}
-          onDelete={o ? () => void save(() => del(`${base}/ownership/${o.id}`), "Share removed.") : undefined}
+          onDelete={
+            o
+              ? () =>
+                  void save(
+                    () => del(`${base}/ownership/${o.id}`),
+                    "Share removed.",
+                  )
+              : undefined
+          }
         />
       }
     >
@@ -859,7 +1228,14 @@ function ShareEditor({
         }}
       >
         <Field label="Profit share (%)" htmlFor="shp">
-          <Input id="shp" autoFocus required inputMode="decimal" value={f.profit_pct} onChange={(x) => setF({ ...f, profit_pct: x.target.value })} />
+          <Input
+            id="shp"
+            autoFocus
+            required
+            inputMode="decimal"
+            value={f.profit_pct}
+            onChange={(x) => setF({ ...f, profit_pct: x.target.value })}
+          />
         </Field>
         {draft.owner_kind === "taxpayer" && (
           <label className="flex items-start gap-2 text-sm text-slate-700">
@@ -867,15 +1243,27 @@ function ShareEditor({
               type="checkbox"
               className="mt-0.5"
               checked={f.material_participation}
-              onChange={(x) => setF({ ...f, material_participation: x.target.checked })}
+              onChange={(x) =>
+                setF({ ...f, material_participation: x.target.checked })
+              }
             />
             <span>Materially participates (otherwise passive, Sec. 469)</span>
           </label>
         )}
         {ownedForm === "1065" && (
           <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input type="checkbox" className="mt-0.5" checked={f.limited_partner} onChange={(x) => setF({ ...f, limited_partner: x.target.checked })} />
-            <span>Limited partner: no SE tax except guaranteed payments, Sec. 1402(a)(13)</span>
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={f.limited_partner}
+              onChange={(x) =>
+                setF({ ...f, limited_partner: x.target.checked })
+              }
+            />
+            <span>
+              Limited partner: no SE tax except guaranteed payments, Sec.
+              1402(a)(13)
+            </span>
           </label>
         )}
         {error && <Alert tone="bad">{error}</Alert>}
@@ -899,7 +1287,10 @@ export default function StructurePage() {
         <div className="mb-4">
           <h2 className="text-lg font-semibold">Entity structure</h2>
           <p className="text-sm text-slate-500">
-            People, entities and outside owners shared by every plan for this client. Arrows point from owner to owned entity; income flows back up to the owners, tier by tier.
+            People, companies and outside owners shared by every plan for this
+            family. A company you add here becomes its own company record,
+            linked to this family. Arrows point from owner to owned entity;
+            income flows back up to the owners, tier by tier.
           </p>
         </div>
         <ReactFlowProvider>

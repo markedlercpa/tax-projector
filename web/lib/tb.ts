@@ -2,7 +2,13 @@
  * parses them as decimals. */
 
 export type Amount = { debit: string; credit: string };
-export type TbRow = { account: string; acct_type: string; py_fye: Amount; py_ytd: Amount; cy_ytd: Amount };
+export type TbRow = {
+  account: string;
+  acct_type: string;
+  py_fye: Amount;
+  py_ytd: Amount;
+  cy_ytd: Amount;
+};
 
 /** Strip $ and thousands separators so the server sees plain decimals. */
 export function cleanAmount(v: string): string {
@@ -11,7 +17,10 @@ export function cleanAmount(v: string): string {
 
 /** Split CSV or tab-separated text (Excel paste) into cells, honoring quoted fields. */
 export function parseDelimited(text: string): string[][] {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n").filter((l) => l.trim() !== "");
+  const lines = text
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .filter((l) => l.trim() !== "");
   const tab = lines.some((l) => l.includes("\t"));
   return lines.map((line) => {
     if (tab) return line.split("\t").map((c) => c.trim());
@@ -41,7 +50,10 @@ export function parseDelimited(text: string): string[][] {
  * Rows to trial balance lines. Columns: Account, Account type, then debit and credit for the
  * prior year end, prior year YTD and current YTD. The type column may be left out (7 columns).
  */
-export function rowsFromCells(cells: string[][]): { rows: TbRow[]; errors: string[] } {
+export function rowsFromCells(cells: string[][]): {
+  rows: TbRow[];
+  errors: string[];
+} {
   const rows: TbRow[] = [];
   const errors: string[] = [];
   cells.forEach((raw, i) => {
@@ -51,10 +63,13 @@ export function rowsFromCells(cells: string[][]): { rows: TbRow[]; errors: strin
     if (c.every((x) => !x)) return;
     if (/^total/i.test(c[0] ?? "")) return;
     const second = cleanAmount(c[1] ?? "");
-    const withType = c.length >= 8 || (second !== "" && Number.isNaN(Number(second)));
+    const withType =
+      c.length >= 8 || (second !== "" && Number.isNaN(Number(second)));
     const amounts = withType ? c.slice(2, 8) : c.slice(1, 7);
     if (c.length > 8 || amounts.every((x) => !x)) {
-      errors.push(`Line ${i + 1}: expected Account, Type, then a debit and credit for 3 periods; found ${c.length} columns.`);
+      errors.push(
+        `Line ${i + 1}: expected Account, Type, then a debit and credit for 3 periods; found ${c.length} columns.`,
+      );
       return;
     }
     const a = amounts.map(cleanAmount);
@@ -68,4 +83,3 @@ export function rowsFromCells(cells: string[][]): { rows: TbRow[]; errors: strin
   });
   return { rows, errors };
 }
-

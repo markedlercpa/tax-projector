@@ -38,7 +38,11 @@ export default function StepPage({
                 <li key={b}>{b}</li>
               ))}
             </ul>
-            <ButtonLink className="mt-5" href={stepHref(tenantId, planId, blocking.key)} icon={<ArrowRight className="h-4 w-4" />}>
+            <ButtonLink
+              className="mt-5"
+              href={stepHref(tenantId, planId, blocking.key)}
+              icon={<ArrowRight className="h-4 w-4" />}
+            >
               Go to {blocking.label}
             </ButtonLink>
           </div>
@@ -53,7 +57,14 @@ export default function StepPage({
       <Header title={s.label} help={STEP_HELP[key]} actions={actions} />
       {s.state === "attention" && s.blockers.length > 0 && (
         <div className="mb-5">
-          <Alert tone="warn" title={s.blockers.length === 1 ? "1 item needs attention" : `${s.blockers.length} items need attention`}>
+          <Alert
+            tone="warn"
+            title={
+              s.blockers.length === 1
+                ? "1 item needs attention"
+                : `${s.blockers.length} items need attention`
+            }
+          >
             <ul className="list-disc space-y-0.5 pl-4">
               {s.blockers.map((b) => (
                 <li key={b}>{b}</li>
@@ -66,9 +77,13 @@ export default function StepPage({
       {s.state === "complete" && nextStep && (
         <div className="mt-6 flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4">
           <p className="text-sm text-emerald-900">
-            <span className="font-medium">{s.label} is complete.</span> Next: {nextStep.label.toLowerCase()}.
+            <span className="font-medium">{s.label} is complete.</span> Next:{" "}
+            {nextStep.label.toLowerCase()}.
           </p>
-          <ButtonLink href={stepHref(tenantId, planId, nextStep.key)} icon={<ArrowRight className="h-4 w-4" />}>
+          <ButtonLink
+            href={stepHref(tenantId, planId, nextStep.key)}
+            icon={<ArrowRight className="h-4 w-4" />}
+          >
             Continue to {nextStep.label}
           </ButtonLink>
         </div>
@@ -77,14 +92,24 @@ export default function StepPage({
   );
 }
 
-function Header({ title, help, actions }: { title: string; help: string; actions?: React.ReactNode }) {
+function Header({
+  title,
+  help,
+  actions,
+}: {
+  title: string;
+  help: string;
+  actions?: React.ReactNode;
+}) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-0.5 text-sm text-slate-500">{help}</p>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      )}
     </div>
   );
 }

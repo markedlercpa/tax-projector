@@ -192,3 +192,27 @@ def test_seller_tax_model(partner: Any, workspace: dict[str, Any]) -> None:
     res = r.json()["results"]
     assert set(res) == {"asset", "stock"}
     assert res["stock"]["exit"] is not None
+
+
+def test_set_target_later_and_current_structure(partner: Any, workspace: dict[str, Any]) -> None:
+    fam = workspace["tenant"]["id"]
+    d = partner.post(
+        "/deals", {"name": "Project Later", "side": "sell", "family_ids": [fam]}
+    ).json()
+    base = f"/t/{d['id']}"
+    assert d["target"] is None
+    assert partner.get(f"{base}/entities").json() == []
+    bad = partner.put(f"{base}/deal/target", {"new_target": {"name": "Nope"}})
+    assert bad.status_code == 422
+    r = partner.put(f"{base}/deal/target", {"company_id": workspace["entity"]["company_id"]})
+    assert r.status_code == 200 and r.json()["target"]["name"] == "Test Op Co"
+    assert (
+        partner.put(
+            f"{base}/deal/target", {"company_id": workspace["entity"]["company_id"]}
+        ).status_code
+        == 409
+    )
+    # Target books show only the target.
+    assert [e["id"] for e in partner.get(f"{base}/entities").json()] == [workspace["entity"]["id"]]
+    edges = partner.get(f"{base}/deal/structure/current").json()["edges"]
+    assert edges == [{"owner": "Test Couple", "owned": "Test Op Co", "pct": "100.0000"}]

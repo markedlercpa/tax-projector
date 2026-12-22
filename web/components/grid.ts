@@ -1,6 +1,10 @@
 "use client";
 
-import { AllCommunityModule, ModuleRegistry, themeQuartz } from "ag-grid-community";
+import {
+  AllCommunityModule,
+  ModuleRegistry,
+  themeQuartz,
+} from "ag-grid-community";
 
 let registered = false;
 export function registerGrid(): void {

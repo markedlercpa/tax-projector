@@ -10,6 +10,7 @@ export type Tenant = {
   name: string;
   ignition_link: string;
   status: string;
+  kind: "family" | "company" | "deal";
   created_at: string;
 };
 export type Workspace = Tenant & {
@@ -259,7 +260,14 @@ export type Ownership = {
   material_participation: boolean;
   limited_partner: boolean;
 };
-export type OutsideType = "corporation" | "individual" | "partnership" | "trust" | "tax_exempt" | "foreign" | "other";
+export type OutsideType =
+  | "corporation"
+  | "individual"
+  | "partnership"
+  | "trust"
+  | "tax_exempt"
+  | "foreign"
+  | "other";
 export type OutsideOwner = {
   id: string;
   name: string;
@@ -268,7 +276,11 @@ export type OutsideOwner = {
   diagram_x: number | null;
   diagram_y: number | null;
 };
-export type StructureIssue = { entity_id: string; level: "error" | "warning"; message: string };
+export type StructureIssue = {
+  entity_id: string;
+  level: "error" | "warning";
+  message: string;
+};
 export type Structure = {
   entities: Entity[];
   taxpayers: Taxpayer[];
@@ -348,7 +360,11 @@ export type PlanStatus = {
   rates_verified: boolean;
 };
 
-export type AssistantChange = { label: string; before: string | null; after: string | null };
+export type AssistantChange = {
+  label: string;
+  before: string | null;
+  after: string | null;
+};
 
 export type AssistantProposal = {
   id: string;
@@ -361,7 +377,12 @@ export type AssistantProposal = {
   decided_at: string | null;
 };
 
-export type AssistantFileRef = { id: string; name: string; size: number; kind?: string };
+export type AssistantFileRef = {
+  id: string;
+  name: string;
+  size: number;
+  kind?: string;
+};
 
 export type AssistantItem =
   | { role: "user" | "assistant"; type: "text"; text: string }
@@ -476,7 +497,11 @@ export type BasisRow = {
   loss_limit: string;
   flags: string[];
 };
-export type GrowthRow = { revenue_pct: string; expense_pct: string; wage_pct: string };
+export type GrowthRow = {
+  revenue_pct: string;
+  expense_pct: string;
+  wage_pct: string;
+};
 export type ExitSettings = {
   enabled: boolean;
   year: number;
@@ -513,7 +538,13 @@ export type YearSummary = {
     state_tax: string;
     depreciation: string | null;
   }[];
-  taxpayers: { taxpayer_id: string; agi: string; total_federal_tax: string; state_tax: string; total_tax: string }[];
+  taxpayers: {
+    taxpayer_id: string;
+    agi: string;
+    total_federal_tax: string;
+    state_tax: string;
+    total_tax: string;
+  }[];
   basis: {
     taxpayer_id: string;
     entity_id: string;
@@ -575,3 +606,77 @@ export type MultiYearOut = {
   computed_at: string | null;
   snapshot_hash: string;
 };
+
+export type RecordKind = "family" | "company" | "deal";
+export type HomeFamily = {
+  id: string;
+  name: string;
+  kind: "family";
+  status: string;
+  created_at: string;
+  companies: string[];
+};
+export type HomeCompany = {
+  id: string;
+  name: string;
+  kind: "company";
+  status: string;
+  created_at: string;
+  families: { id: string; name: string; pct: string | null }[];
+  deal_only: boolean;
+};
+export type HomeDeal = {
+  id: string;
+  name: string;
+  kind: "deal";
+  status: string;
+  created_at: string;
+  side?: "buy" | "sell";
+  stage?: string;
+  deal_status?: string;
+};
+export type HomeData = {
+  families: HomeFamily[];
+  companies: HomeCompany[];
+  deals: HomeDeal[];
+  open_closes: { company_id: string; company: string; period_end: string }[];
+  plans: {
+    record_id: string;
+    record: string;
+    plan_id: string;
+    tax_year: number;
+    status: string;
+  }[];
+};
+export type DealParty = {
+  id: string;
+  name: string;
+  kind: string;
+  role: string;
+};
+export type Deal = {
+  id: string;
+  name: string;
+  side: "buy" | "sell";
+  stage: string;
+  stages: { key: string; label: string }[];
+  status: "active" | "closed" | "terminated";
+  description: string;
+  dates: Record<string, string>;
+  terms: Record<string, string>;
+  nwc: Record<string, string>;
+  structure: { before?: StructEdge[]; after?: StructEdge[] };
+  valuation_inputs: Record<string, string>;
+  dscr_inputs: Record<string, string>;
+  tax_inputs: Record<string, string | boolean>;
+  parties: DealParty[];
+  target: {
+    company_id: string;
+    name: string;
+    deal_only: boolean;
+    entity_id: string | null;
+    return_form: string | null;
+  } | null;
+  updated_at: string;
+};
+export type StructEdge = { owner: string; owned: string; pct: string };

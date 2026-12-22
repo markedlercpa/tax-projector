@@ -1,12 +1,33 @@
 "use client";
 
-import { Archive, ArchiveRestore, ArrowRight, CalendarRange, Pencil, Plus, Settings, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowRight,
+  CalendarRange,
+  Pencil,
+  Plus,
+  Settings,
+  Trash2,
+} from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import ClientHeader from "@/components/client/ClientHeader";
 import ConfirmDialog, { type ConfirmRequest } from "@/components/ConfirmDialog";
 import StepProgress from "@/components/StepProgress";
-import { Alert, Badge, Button, ButtonLink, Card, EmptyState, Field, Input, Modal, Select, Spinner } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  Select,
+  Spinner,
+} from "@/components/ui";
 import { toast } from "sonner";
 import { del, get, patch, post } from "@/lib/api";
 import { dateOnly, friendly } from "@/lib/format";
@@ -28,22 +49,37 @@ export default function ClientPage() {
   const [status, setStatus] = useState<Record<string, PlanStatus>>({});
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ tax_year: String(new Date().getFullYear()), ytd_period_end: lastMonthEnd() });
+  const [form, setForm] = useState({
+    tax_year: String(new Date().getFullYear()),
+    ytd_period_end: lastMonthEnd(),
+  });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const [editPlan, setEditPlan] = useState<Plan | null>(null);
-  const [planForm, setPlanForm] = useState({ ytd_period_end: "", basis: "Accrual" });
+  const [planForm, setPlanForm] = useState({
+    ytd_period_end: "",
+    basis: "Accrual",
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clientForm, setClientForm] = useState({ name: "", ignition_link: "" });
 
   const load = useCallback(async () => {
     try {
-      const [w, p] = await Promise.all([get<Workspace>(base), get<Plan[]>(`${base}/plans`)]);
+      const [w, p] = await Promise.all([
+        get<Workspace>(base),
+        get<Plan[]>(`${base}/plans`),
+      ]);
       setWs(w);
       setPlans(p);
       const entries = await Promise.all(
-        p.map(async (x) => [x.id, await get<PlanStatus>(`${base}/plans/${x.id}/status`)] as const),
+        p.map(
+          async (x) =>
+            [
+              x.id,
+              await get<PlanStatus>(`${base}/plans/${x.id}/status`),
+            ] as const,
+        ),
       );
       setStatus(Object.fromEntries(entries));
     } catch (e) {
@@ -53,13 +89,20 @@ export default function ClientPage() {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (ws?.kind === "deal") router.replace(`${base}/deal`);
+  }, [ws, base, router]);
+  const noun = ws?.kind === "company" ? "company" : "family";
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setFormError("");
     try {
-      const p = await post<Plan>(`${base}/plans`, { ...form, tax_year: Number(form.tax_year) });
+      const p = await post<Plan>(`${base}/plans`, {
+        ...form,
+        tax_year: Number(form.tax_year),
+      });
       router.push(stepHref(tenantId, p.id, "setup"));
     } catch (err) {
       setFormError(friendly(err));
@@ -74,9 +117,11 @@ export default function ClientPage() {
     setFormError("");
     try {
       const body: Record<string, string> = {};
-      if (planForm.ytd_period_end !== editPlan.ytd_period_end) body.ytd_period_end = planForm.ytd_period_end;
+      if (planForm.ytd_period_end !== editPlan.ytd_period_end)
+        body.ytd_period_end = planForm.ytd_period_end;
       if (planForm.basis !== editPlan.basis) body.basis = planForm.basis;
-      if (Object.keys(body).length) await patch(`${base}/plans/${editPlan.id}`, body);
+      if (Object.keys(body).length)
+        await patch(`${base}/plans/${editPlan.id}`, body);
       toast.success("Plan updated.");
       setEditPlan(null);
       await load();
@@ -93,7 +138,7 @@ export default function ClientPage() {
     setFormError("");
     try {
       await patch(base, clientForm);
-      toast.success("Client updated.");
+      toast.success("Saved.");
       setSettingsOpen(false);
       await load();
     } catch (err) {
@@ -106,7 +151,9 @@ export default function ClientPage() {
   async function setArchived(archived: boolean) {
     try {
       await patch(base, { status: archived ? "archived" : "active" });
-      toast.success(archived ? "Client archived. It is hidden from the client list." : "Client restored.");
+      toast.success(
+        archived ? "Archived. It is hidden from the list." : "Restored.",
+      );
       setSettingsOpen(false);
       await load();
     } catch (err) {
@@ -123,9 +170,12 @@ export default function ClientPage() {
         {ws?.status === "archived" && (
           <div className="mb-4">
             <Alert tone="warn">
-              This client is archived and hidden from the client list.{" "}
+              This {noun} is archived and hidden from the list.{" "}
               {canCreate && (
-                <button className="font-medium underline" onClick={() => void setArchived(false)}>
+                <button
+                  className="font-medium underline"
+                  onClick={() => void setArchived(false)}
+                >
                   Restore it
                 </button>
               )}
@@ -135,23 +185,34 @@ export default function ClientPage() {
         {!plans && !error && <Spinner />}
         {plans && (
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold">Tax plans</h2>
+            <h2 className="text-base font-semibold">
+              {ws?.kind === "company" ? "Business tax plans" : "Tax plans"}
+            </h2>
             <div className="flex gap-2">
               {canCreate && ws && (
                 <Button
                   variant="ghost"
                   icon={<Settings className="h-4 w-4" />}
                   onClick={() => {
-                    setClientForm({ name: ws.name, ignition_link: ws.ignition_link });
+                    setClientForm({
+                      name: ws.name,
+                      ignition_link: ws.ignition_link,
+                    });
                     setFormError("");
                     setSettingsOpen(true);
                   }}
                 >
-                  Client settings
+                  {ws.kind === "company"
+                    ? "Company settings"
+                    : "Family settings"}
                 </Button>
               )}
               {canCreate && plans.length > 0 && (
-                <Button variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
+                <Button
+                  variant="secondary"
+                  icon={<Plus className="h-4 w-4" />}
+                  onClick={() => setOpen(true)}
+                >
                   New plan
                 </Button>
               )}
@@ -162,8 +223,16 @@ export default function ClientPage() {
           <EmptyState
             icon={<CalendarRange className="h-8 w-8" />}
             title="No plans yet"
-            description="A plan covers one tax year. Setup walks you through entities, owners and QuickBooks."
-            action={canCreate && <Button onClick={() => setOpen(true)}>Create a plan</Button>}
+            description={
+              ws?.kind === "company"
+                ? "A business tax plan projects this company\u2019s return for one tax year. Each owning family\u2019s plan picks up its share."
+                : "A plan covers one tax year. Setup walks you through people, companies, owners and QuickBooks."
+            }
+            action={
+              canCreate && (
+                <Button onClick={() => setOpen(true)}>Create a plan</Button>
+              )
+            }
           />
         )}
         <div className="grid gap-4 md:grid-cols-2">
@@ -175,14 +244,28 @@ export default function ClientPage() {
               <Card key={p.id}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-lg font-semibold">{p.tax_year} tax plan</p>
+                    <p className="text-lg font-semibold">
+                      {p.tax_year} tax plan
+                    </p>
                     <p className="text-sm text-slate-500">
-                      Books through {dateOnly(p.ytd_period_end)}, {p.basis.toLowerCase()} basis
+                      Books through {dateOnly(p.ytd_period_end)},{" "}
+                      {p.basis.toLowerCase()} basis
                     </p>
                   </div>
-                  {s && (done ? <Badge tone="good">Draft ready</Badge> : <Badge tone="brand">Next: {current?.label}</Badge>)}
+                  {s &&
+                    (done ? (
+                      <Badge tone="good">Draft ready</Badge>
+                    ) : (
+                      <Badge tone="brand">Next: {current?.label}</Badge>
+                    ))}
                 </div>
-                <div className="mt-5">{s ? <StepProgress steps={s.steps} /> : <div className="h-6" />}</div>
+                <div className="mt-5">
+                  {s ? (
+                    <StepProgress steps={s.steps} />
+                  ) : (
+                    <div className="h-6" />
+                  )}
+                </div>
                 <div className="mt-5 flex items-center justify-end gap-2">
                   {canCreate && (
                     <>
@@ -191,7 +274,10 @@ export default function ClientPage() {
                         variant="ghost"
                         icon={<Pencil className="h-4 w-4" />}
                         onClick={() => {
-                          setPlanForm({ ytd_period_end: p.ytd_period_end, basis: p.basis });
+                          setPlanForm({
+                            ytd_period_end: p.ytd_period_end,
+                            basis: p.basis,
+                          });
                           setFormError("");
                           setEditPlan(p);
                         }}
@@ -208,7 +294,10 @@ export default function ClientPage() {
                             title: `Delete the ${p.tax_year} tax plan?`,
                             body: (
                               <p>
-                                This removes the plan&apos;s books, committed mappings, projections, overrides, calculations and Draft PDFs. Entities and owners stay. This can&apos;t be undone.
+                                This removes the plan&apos;s books, committed
+                                mappings, projections, overrides, calculations
+                                and Draft PDFs. Entities and owners stay. This
+                                can&apos;t be undone.
                               </p>
                             ),
                             typeToConfirm: String(p.tax_year),
@@ -227,7 +316,9 @@ export default function ClientPage() {
                     href={stepHref(tenantId, p.id, s?.current_step ?? "setup")}
                     icon={<ArrowRight className="h-4 w-4" />}
                   >
-                    {done ? "Open plan" : `Continue: ${current?.label ?? "Setup"}`}
+                    {done
+                      ? "Open plan"
+                      : `Continue: ${current?.label ?? "Setup"}`}
                   </ButtonLink>
                 </div>
               </Card>
@@ -254,12 +345,34 @@ export default function ClientPage() {
           </>
         }
       >
-        <form id="edit-plan" onSubmit={savePlan} className="grid grid-cols-2 gap-4">
-          <Field label="Books through" htmlFor="eytd" hint="Must be a month end.">
-            <Input id="eytd" type="date" required value={planForm.ytd_period_end} onChange={(e) => setPlanForm({ ...planForm, ytd_period_end: e.target.value })} />
+        <form
+          id="edit-plan"
+          onSubmit={savePlan}
+          className="grid grid-cols-2 gap-4"
+        >
+          <Field
+            label="Books through"
+            htmlFor="eytd"
+            hint="Must be a month end."
+          >
+            <Input
+              id="eytd"
+              type="date"
+              required
+              value={planForm.ytd_period_end}
+              onChange={(e) =>
+                setPlanForm({ ...planForm, ytd_period_end: e.target.value })
+              }
+            />
           </Field>
           <Field label="Basis" htmlFor="ebasis">
-            <Select id="ebasis" value={planForm.basis} onChange={(e) => setPlanForm({ ...planForm, basis: e.target.value })}>
+            <Select
+              id="ebasis"
+              value={planForm.basis}
+              onChange={(e) =>
+                setPlanForm({ ...planForm, basis: e.target.value })
+              }
+            >
               <option value="Accrual">Accrual</option>
               <option value="Cash">Cash</option>
             </Select>
@@ -275,16 +388,26 @@ export default function ClientPage() {
       <Modal
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
-        title="Client settings"
+        title={noun === "company" ? "Company settings" : "Family settings"}
         footer={
           <>
             {ws?.status === "archived" ? (
-              <Button variant="secondary" icon={<ArchiveRestore className="h-4 w-4" />} className="mr-auto" onClick={() => void setArchived(false)}>
-                Restore client
+              <Button
+                variant="secondary"
+                icon={<ArchiveRestore className="h-4 w-4" />}
+                className="mr-auto"
+                onClick={() => void setArchived(false)}
+              >
+                Restore
               </Button>
             ) : (
-              <Button variant="secondary" icon={<Archive className="h-4 w-4" />} className="mr-auto" onClick={() => void setArchived(true)}>
-                Archive client
+              <Button
+                variant="secondary"
+                icon={<Archive className="h-4 w-4" />}
+                className="mr-auto"
+                onClick={() => void setArchived(true)}
+              >
+                Archive
               </Button>
             )}
             <Button variant="secondary" onClick={() => setSettingsOpen(false)}>
@@ -297,13 +420,29 @@ export default function ClientPage() {
         }
       >
         <form id="client-settings" onSubmit={saveClient} className="space-y-4">
-          <Field label="Client group name" htmlFor="cn">
-            <Input id="cn" required value={clientForm.name} onChange={(e) => setClientForm({ ...clientForm, name: e.target.value })} />
+          <Field label="Name" htmlFor="cn">
+            <Input
+              id="cn"
+              required
+              value={clientForm.name}
+              onChange={(e) =>
+                setClientForm({ ...clientForm, name: e.target.value })
+              }
+            />
           </Field>
           <Field label="Ignition link" htmlFor="cig" hint="Optional.">
-            <Input id="cig" value={clientForm.ignition_link} onChange={(e) => setClientForm({ ...clientForm, ignition_link: e.target.value })} />
+            <Input
+              id="cig"
+              value={clientForm.ignition_link}
+              onChange={(e) =>
+                setClientForm({ ...clientForm, ignition_link: e.target.value })
+              }
+            />
           </Field>
-          <p className="text-xs text-slate-500">Archiving hides the client from the list. Nothing is deleted, and you can restore it at any time.</p>
+          <p className="text-xs text-slate-500">
+            Archiving hides the client from the list. Nothing is deleted, and
+            you can restore it at any time.
+          </p>
           {formError && <Alert tone="bad">{formError}</Alert>}
         </form>
       </Modal>
@@ -324,7 +463,11 @@ export default function ClientPage() {
           </>
         }
       >
-        <form id="new-plan" onSubmit={create} className="grid grid-cols-2 gap-4">
+        <form
+          id="new-plan"
+          onSubmit={create}
+          className="grid grid-cols-2 gap-4"
+        >
           <Field label="Tax year" htmlFor="ty">
             <Input
               id="ty"
@@ -334,13 +477,19 @@ export default function ClientPage() {
               onChange={(e) => setForm({ ...form, tax_year: e.target.value })}
             />
           </Field>
-          <Field label="Books through" htmlFor="ytd" hint="Must be a month end.">
+          <Field
+            label="Books through"
+            htmlFor="ytd"
+            hint="Must be a month end."
+          >
             <Input
               id="ytd"
               type="date"
               required
               value={form.ytd_period_end}
-              onChange={(e) => setForm({ ...form, ytd_period_end: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, ytd_period_end: e.target.value })
+              }
             />
           </Field>
           {formError && (

@@ -1,6 +1,11 @@
 /** Types and helpers for the accounting and finance section. Money arrives as strings. */
 
-export type FinPeriodRow = { period_end: string; source: string; row_count: number; loaded_at: string };
+export type FinPeriodRow = {
+  period_end: string;
+  source: string;
+  row_count: number;
+  loaded_at: string;
+};
 export type CloseSummary = {
   id: string;
   entity_id: string;
@@ -43,7 +48,11 @@ export type CloseTask = {
   reviewed_at: string | null;
   notes: string;
 };
-export type CloseDetail = CloseSummary & { checks: Record<string, Check>; tasks: CloseTask[]; overdue: number };
+export type CloseDetail = CloseSummary & {
+  checks: Record<string, Check>;
+  tasks: CloseTask[];
+  overdue: number;
+};
 
 export type Line = { account_id: string; name: string; amount: string };
 export type PeriodOut = {
@@ -85,8 +94,18 @@ export type FinAccountRow = {
   group: string | null;
 };
 
-export type Metric = { key: string; label: string; unit: string; direction: number; definition: string };
-export type ScoreCell = { period_end: string; value: string | null; status: "on" | "off" | "none" };
+export type Metric = {
+  key: string;
+  label: string;
+  unit: string;
+  direction: number;
+  definition: string;
+};
+export type ScoreCell = {
+  period_end: string;
+  value: string | null;
+  status: "on" | "off" | "none";
+};
 export type ScoreRow = {
   id: string;
   entity_id: string | null;
@@ -110,7 +129,13 @@ export type CashCategory = {
   section: string;
   weeks: string[];
   total: string;
-  items: { name: string; src: string; refs: string[]; weeks: string[]; total: string }[];
+  items: {
+    name: string;
+    src: string;
+    refs: string[];
+    weeks: string[];
+    total: string;
+  }[];
 };
 export type Forecast = {
   as_of: string;
@@ -194,7 +219,10 @@ export type Adjustment = {
 };
 export type ValuationOut = {
   ebitda_basis: string;
-  cases: Record<string, { multiple: string; enterprise_value: string; equity_value: string }>;
+  cases: Record<
+    string,
+    { multiple: string; enterprise_value: string; equity_value: string }
+  >;
   debt: string;
   cash: string;
   nwc_adjustment: string;
@@ -263,19 +291,27 @@ export function fmtUnit(v: string | null | undefined, unit: string): string {
     const s = Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
     return n < 0 ? `($${s})` : `$${s}`;
   }
-  if (unit === "pct") return `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
-  if (unit === "ratio") return `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}x`;
+  if (unit === "pct")
+    return `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+  if (unit === "ratio")
+    return `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}x`;
   return n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 }
 
 export function monthLabel(iso: string): string {
   const [y = 0, m = 1] = iso.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  return new Date(y, m - 1, 1).toLocaleDateString("en-US", {
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function shortDate(iso: string): string {
   const [y = 0, m = 1, d = 1] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "numeric", day: "numeric" });
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    month: "numeric",
+    day: "numeric",
+  });
 }
 
 /** Last day of the month before today, as YYYY-MM-DD. */

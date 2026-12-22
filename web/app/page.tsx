@@ -1,158 +1,255 @@
 "use client";
 
-import { Archive, Building2, ChevronRight, Plus, Search } from "lucide-react";
+import {
+  Briefcase,
+  Building2,
+  CalendarCheck,
+  ChevronRight,
+  FileText,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { useMe } from "@/components/AppShell";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Spinner } from "@/components/ui";
-import { get, post } from "@/lib/api";
+import { Alert, Badge, Card, PageHeader, Spinner, Stat } from "@/components/ui";
+import { get } from "@/lib/api";
 import { dateOnly, friendly } from "@/lib/format";
-import type { Tenant } from "@/lib/types";
+import { DEAL_STAGES, DEAL_STAGE_LABELS, SIDE_LABEL } from "@/lib/records";
+import type { HomeData } from "@/lib/types";
 
-export default function Clients() {
-  const me = useMe();
-  const router = useRouter();
-  const [rows, setRows] = useState<Tenant[] | null>(null);
-  const [q, setQ] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
+const PLAN_STATUS: Record<string, string> = {
+  draft: "Draft",
+  in_review: "In review",
+  final: "Final",
+  archived: "Archived",
+};
+
+export default function HomePage() {
+  const [data, setData] = useState<HomeData | null>(null);
   const [error, setError] = useState("");
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", ignition_link: "" });
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState("");
-
   useEffect(() => {
-    get<Tenant[]>("/tenants").then(setRows).catch((e: unknown) => setError(friendly(e)));
+    get<HomeData>("/home")
+      .then(setData)
+      .catch((e: unknown) => setError(friendly(e)));
   }, []);
-  const canCreate = Boolean(me?.permissions.includes("create_workspace"));
-  const shown = useMemo(
+  const activeDeals = useMemo(
     () =>
-      (rows ?? []).filter(
-        (r) => (showArchived || r.status !== "archived") && r.name.toLowerCase().includes(q.trim().toLowerCase()),
+      (data?.deals ?? []).filter(
+        (d) => (d.deal_status ?? "active") === "active",
       ),
-    [rows, q, showArchived],
+    [data],
   );
-  const archivedCount = (rows ?? []).filter((r) => r.status === "archived").length;
-
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    setFormError("");
-    try {
-      const t = await post<Tenant>("/tenants", form);
-      router.push(`/t/${t.id}`);
-    } catch (err) {
-      setFormError(friendly(err));
-      setSaving(false);
-    }
-  }
+  const openPlans = useMemo(
+    () =>
+      (data?.plans ?? []).filter(
+        (p) => p.status !== "final" && p.status !== "archived",
+      ),
+    [data],
+  );
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <PageHeader
-        title="Clients"
-        description="Each client group has its own workspace, team and plans."
-        actions={
-          canCreate && (
-            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
-              New client
-            </Button>
-          )
-        }
+        title="Home"
+        description="Your families, companies and deals, and what needs attention."
       />
       {error && <Alert tone="bad">{error}</Alert>}
-      {!rows && !error && <Spinner />}
-      {rows && rows.length === 0 && (
-        <EmptyState
-          icon={<Building2 className="h-8 w-8" />}
-          title="No clients yet"
-          description={
-            canCreate
-              ? "Create a client workspace to start a tax plan."
-              : "You are not on any client's team yet. Ask a Manager or Partner to add you."
-          }
-          action={canCreate && <Button onClick={() => setOpen(true)}>New client</Button>}
-        />
-      )}
-      {rows && rows.length > 0 && (
-        <Card padded={false}>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-3">
-            <div className="relative w-full max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden />
-              <Input
-                aria-label="Search clients"
-                placeholder="Search clients"
-                className="pl-9"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
+      {!data && !error && <Spinner />}
+      {data && (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Link href="/families">
+              <Stat
+                label="Families"
+                value={data.families.length}
+                hint="Personal finance and tax planning"
               />
-            </div>
-            {archivedCount > 0 && (
-              <Button variant="ghost" size="sm" icon={<Archive className="h-4 w-4" />} onClick={() => setShowArchived(!showArchived)}>
-                {showArchived ? "Hide archived" : `Show archived (${archivedCount})`}
-              </Button>
-            )}
+            </Link>
+            <Link href="/companies">
+              <Stat
+                label="Companies"
+                value={data.companies.length}
+                hint="Accounting, finance and business tax"
+              />
+            </Link>
+            <Link href="/deals">
+              <Stat
+                label="Active deals"
+                value={activeDeals.length}
+                hint="Buyside and sellside"
+              />
+            </Link>
           </div>
-          <ul className="divide-y divide-slate-100">
-            {shown.map((t) => (
-              <li key={t.id}>
-                <Link
-                  href={`/t/${t.id}`}
-                  className="flex items-center gap-4 px-5 py-4 hover:bg-slate-50 focus-visible:bg-slate-50"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-                    <Building2 className="h-4 w-4" aria-hidden />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-2 truncate font-medium text-slate-900">
-                      {t.name}
-                      {t.status === "archived" && <Badge>Archived</Badge>}
-                    </p>
-                    <p className="text-xs text-slate-500">Created {dateOnly(t.created_at)}</p>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden />
-                </Link>
-              </li>
-            ))}
-            {shown.length === 0 && <li className="px-5 py-6 text-sm text-slate-500">No clients match “{q}”.</li>}
-          </ul>
-        </Card>
-      )}
 
-      <Modal
-        open={open}
-        onOpenChange={setOpen}
-        title="New client"
-        description="You will be added to the team as the manager."
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="new-client" loading={saving}>
-              Create client
-            </Button>
-          </>
-        }
-      >
-        <form id="new-client" onSubmit={create} className="space-y-4">
-          <Field label="Client group name" htmlFor="name">
-            <Input
-              id="name"
-              autoFocus
-              required
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="Sample Holdings Group"
-            />
-          </Field>
-          <Field label="Ignition link" htmlFor="ign" hint="Optional. Paste the client group's Ignition URL.">
-            <Input id="ign" value={form.ignition_link} onChange={(e) => setForm({ ...form, ignition_link: e.target.value })} />
-          </Field>
-          {formError && <Alert tone="bad">{formError}</Alert>}
-        </form>
-      </Modal>
+          <Card
+            title="Deals by stage"
+            description="Active deals you are on."
+            padded={false}
+          >
+            {activeDeals.length === 0 ? (
+              <p className="px-5 py-4 text-sm text-slate-500">
+                No active deals.
+              </p>
+            ) : (
+              <div className="grid gap-4 p-5 md:grid-cols-2">
+                {(["sell", "buy"] as const).map((side) => {
+                  const rows = activeDeals.filter((d) => d.side === side);
+                  if (rows.length === 0) return null;
+                  return (
+                    <div key={side}>
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        {SIDE_LABEL[side]}
+                      </p>
+                      <ul className="space-y-2">
+                        {DEAL_STAGES[side].map((st) => {
+                          const inStage = rows.filter((d) => d.stage === st);
+                          if (inStage.length === 0) return null;
+                          return (
+                            <li key={st}>
+                              <p className="text-xs text-slate-500">
+                                {DEAL_STAGE_LABELS[st]}
+                              </p>
+                              {inStage.map((d) => (
+                                <Link
+                                  key={d.id}
+                                  href={`/t/${d.id}/deal`}
+                                  className="mt-1 flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50"
+                                >
+                                  <Briefcase
+                                    className="h-4 w-4 text-slate-400"
+                                    aria-hidden
+                                  />
+                                  <span className="flex-1 truncate font-medium">
+                                    {d.name}
+                                  </span>
+                                  <ChevronRight
+                                    className="h-4 w-4 text-slate-400"
+                                    aria-hidden
+                                  />
+                                </Link>
+                              ))}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            <Card title="Open month-end closes" padded={false}>
+              {data.open_closes.length === 0 ? (
+                <p className="px-5 py-4 text-sm text-slate-500">
+                  No open closes.
+                </p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {data.open_closes.map((c) => (
+                    <li key={`${c.company_id}-${c.period_end}`}>
+                      <Link
+                        href={`/t/${c.company_id}/finance/close`}
+                        className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-slate-50"
+                      >
+                        <CalendarCheck
+                          className="h-4 w-4 text-slate-400"
+                          aria-hidden
+                        />
+                        <span className="flex-1 truncate">{c.company}</span>
+                        <span className="text-slate-500">
+                          {dateOnly(c.period_end)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+            <Card title="Plans in progress" padded={false}>
+              {openPlans.length === 0 ? (
+                <p className="px-5 py-4 text-sm text-slate-500">
+                  No plans in progress.
+                </p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {openPlans.map((p) => (
+                    <li key={p.plan_id}>
+                      <Link
+                        href={`/t/${p.record_id}/plans/${p.plan_id}`}
+                        className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-slate-50"
+                      >
+                        <FileText
+                          className="h-4 w-4 text-slate-400"
+                          aria-hidden
+                        />
+                        <span className="flex-1 truncate">
+                          {p.record}{" "}
+                          <span className="text-slate-500">{p.tax_year}</span>
+                        </span>
+                        <Badge>{PLAN_STATUS[p.status] ?? p.status}</Badge>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            <Card title="Families" padded={false}>
+              <ul className="divide-y divide-slate-100">
+                {data.families.slice(0, 8).map((f) => (
+                  <li key={f.id}>
+                    <Link
+                      href={`/t/${f.id}`}
+                      className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-slate-50"
+                    >
+                      <Users className="h-4 w-4 text-slate-400" aria-hidden />
+                      <span className="flex-1 truncate">{f.name}</span>
+                      <span className="text-xs text-slate-500">
+                        {f.companies.length}{" "}
+                        {f.companies.length === 1 ? "company" : "companies"}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+                {data.families.length === 0 && (
+                  <li className="px-5 py-4 text-sm text-slate-500">
+                    No families yet.
+                  </li>
+                )}
+              </ul>
+            </Card>
+            <Card title="Companies" padded={false}>
+              <ul className="divide-y divide-slate-100">
+                {data.companies.slice(0, 8).map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      href={`/t/${c.id}/finance`}
+                      className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-slate-50"
+                    >
+                      <Building2
+                        className="h-4 w-4 text-slate-400"
+                        aria-hidden
+                      />
+                      <span className="flex-1 truncate">{c.name}</span>
+                      <span className="truncate text-xs text-slate-500">
+                        {c.families.map((f) => f.name).join(", ")}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+                {data.companies.length === 0 && (
+                  <li className="px-5 py-4 text-sm text-slate-500">
+                    No companies yet.
+                  </li>
+                )}
+              </ul>
+            </Card>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

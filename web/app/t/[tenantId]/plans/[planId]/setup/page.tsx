@@ -552,28 +552,28 @@ function Setup() {
           description="Profit share per entity. Each entity must total 100%. Owners can be people or other entities."
           actions={
             <>
-            <ButtonLink
-              variant="secondary"
-              size="sm"
-              href={`/t/${tenantId}/structure`}
-              icon={<Network className="h-4 w-4" />}
-            >
-              Structure designer
-            </ButtonLink>
-            <GatedButton
-              variant="secondary"
-              size="sm"
-              reason={
-                setupNote ??
-                (entities.length === 0 || taxpayers.length === 0
-                  ? "Add an entity and an owner first."
-                  : undefined)
-              }
-              icon={<Plus className="h-4 w-4" />}
-              onClick={() => setModal("share")}
-            >
-              Add share
-            </GatedButton>
+              <ButtonLink
+                variant="secondary"
+                size="sm"
+                href={`/t/${tenantId}/structure`}
+                icon={<Network className="h-4 w-4" />}
+              >
+                Structure designer
+              </ButtonLink>
+              <GatedButton
+                variant="secondary"
+                size="sm"
+                reason={
+                  setupNote ??
+                  (entities.length === 0 || taxpayers.length === 0
+                    ? "Add an entity and an owner first."
+                    : undefined)
+                }
+                icon={<Plus className="h-4 w-4" />}
+                onClick={() => setModal("share")}
+              >
+                Add share
+              </GatedButton>
             </>
           }
         >
@@ -1005,9 +1005,7 @@ function EntityModal({
                 type="checkbox"
                 className="mt-0.5"
                 checked={f.ptet_elected}
-                onChange={(e) =>
-                  setF({ ...f, ptet_elected: e.target.checked })
-                }
+                onChange={(e) => setF({ ...f, ptet_elected: e.target.checked })}
               />
               <span>Pass-through entity tax elected for this year</span>
             </label>
@@ -1267,9 +1265,7 @@ function ShareModal({
               setF({ ...f, material_participation: e.target.checked })
             }
           />
-          <span>
-            Materially participates (otherwise passive, Sec. 469)
-          </span>
+          <span>Materially participates (otherwise passive, Sec. 469)</span>
         </label>
         <label className="flex items-start gap-2 text-sm text-slate-700">
           <input

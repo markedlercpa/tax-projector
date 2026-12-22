@@ -5,12 +5,39 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import ConfirmDialog, { type ConfirmRequest } from "@/components/ConfirmDialog";
 import { useFinance } from "@/components/finance/FinanceContext";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, Select, Spinner, Tabs, cx } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  Select,
+  Spinner,
+  Tabs,
+  cx,
+} from "@/components/ui";
 import { del, get, patch, post, put } from "@/lib/api";
-import { type Metric, type ScoreRow, type Scorecard, fmtUnit, monthLabel, shortDate } from "@/lib/finance";
+import {
+  type Metric,
+  type ScoreRow,
+  type Scorecard,
+  fmtUnit,
+  monthLabel,
+  shortDate,
+} from "@/lib/finance";
 import { friendly } from "@/lib/format";
 
-const UNITS: Record<string, string> = { number: "Number", usd: "Dollars", pct: "Percent", ratio: "Ratio", days: "Days", months: "Months" };
+const UNITS: Record<string, string> = {
+  number: "Number",
+  usd: "Dollars",
+  pct: "Percent",
+  ratio: "Ratio",
+  days: "Days",
+  months: "Months",
+};
 
 export default function ScorecardPage() {
   const { base, entityId, overview } = useFinance();
@@ -19,12 +46,20 @@ export default function ScorecardPage() {
   const [sc, setSc] = useState<Scorecard | null>(null);
   const [metrics, setMetrics] = useState<Metric[]>([]);
   const [edit, setEdit] = useState<ScoreRow | "new" | null>(null);
-  const [cell, setCell] = useState<{ row: ScoreRow; period: string; value: string } | null>(null);
+  const [cell, setCell] = useState<{
+    row: ScoreRow;
+    period: string;
+    value: string;
+  } | null>(null);
   const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setSc(await get<Scorecard>(`${base}/finance/scorecard?grain=${grain}&entity_id=${entityId}&periods=13`));
+      setSc(
+        await get<Scorecard>(
+          `${base}/finance/scorecard?grain=${grain}&entity_id=${entityId}&periods=13`,
+        ),
+      );
     } catch (e) {
       toast.error(friendly(e));
     }
@@ -56,7 +91,11 @@ export default function ScorecardPage() {
         description="EOS-style measurables: one owner, one goal, a rolling 13-period view. Green on track, red off track. Book metrics fill in from the monthly books; activity measurables are entered each week."
         actions={
           canEdit && (
-            <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setEdit("new")}>
+            <Button
+              size="sm"
+              icon={<Plus className="h-4 w-4" />}
+              onClick={() => setEdit("new")}
+            >
               Measurable
             </Button>
           )
@@ -93,7 +132,9 @@ export default function ScorecardPage() {
             <table className="w-full min-w-[1100px] text-xs tabular-nums">
               <thead>
                 <tr className="border-b bg-slate-50 text-slate-500">
-                  <th className="sticky left-0 bg-slate-50 px-3 py-2 text-left">Measurable</th>
+                  <th className="sticky left-0 bg-slate-50 px-3 py-2 text-left">
+                    Measurable
+                  </th>
                   <th className="px-2 text-left">Owner</th>
                   <th className="px-2 text-right">Goal</th>
                   {sc.columns.map((c) => (
@@ -107,14 +148,26 @@ export default function ScorecardPage() {
               </thead>
               <tbody>
                 {sc.rows.map((r) => (
-                  <tr key={r.id} className={cx("border-b border-slate-100", !r.active && "opacity-50")}>
+                  <tr
+                    key={r.id}
+                    className={cx(
+                      "border-b border-slate-100",
+                      !r.active && "opacity-50",
+                    )}
+                  >
                     <td className="sticky left-0 bg-white px-3 py-2 text-sm">
                       {r.title}
-                      {r.source === "auto" && <span className="ml-1"><Badge tone="info">Books</Badge></span>}
+                      {r.source === "auto" && (
+                        <span className="ml-1">
+                          <Badge tone="info">Books</Badge>
+                        </span>
+                      )}
                     </td>
                     <td className="px-2 text-slate-600">{r.owner}</td>
                     <td className="px-2 text-right text-slate-600">
-                      {r.goal !== null ? `${r.op} ${fmtUnit(r.goal, r.unit)}` : ""}
+                      {r.goal !== null
+                        ? `${r.op} ${fmtUnit(r.goal, r.unit)}`
+                        : ""}
                     </td>
                     {r.cells.map((c) => (
                       <td
@@ -128,20 +181,37 @@ export default function ScorecardPage() {
                         {r.source === "manual" && canEdit ? (
                           <button
                             className="w-full text-right hover:underline"
-                            onClick={() => setCell({ row: r, period: c.period_end, value: c.value ? String(Number(c.value)) : "" })}
+                            onClick={() =>
+                              setCell({
+                                row: r,
+                                period: c.period_end,
+                                value: c.value ? String(Number(c.value)) : "",
+                              })
+                            }
                           >
-                            {c.value ? fmtUnit(c.value, r.unit) : <span className="text-slate-300">enter</span>}
+                            {c.value ? (
+                              fmtUnit(c.value, r.unit)
+                            ) : (
+                              <span className="text-slate-300">enter</span>
+                            )}
                           </button>
                         ) : (
                           fmtUnit(c.value, r.unit)
                         )}
                       </td>
                     ))}
-                    <td className="px-2 text-right">{r.on_track_pct === null ? "" : `${r.on_track_pct}%`}</td>
+                    <td className="px-2 text-right">
+                      {r.on_track_pct === null ? "" : `${r.on_track_pct}%`}
+                    </td>
                     <td className="whitespace-nowrap px-2 text-right">
                       {canEdit && (
                         <>
-                          <Button size="sm" variant="ghost" aria-label="Edit measurable" onClick={() => setEdit(r)}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label="Edit measurable"
+                            onClick={() => setEdit(r)}
+                          >
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
                           <Button
@@ -154,7 +224,9 @@ export default function ScorecardPage() {
                                 body: "The measurable and every value entered for it are removed.",
                                 confirmLabel: "Delete",
                                 run: async () => {
-                                  await del(`${base}/finance/measurables/${r.id}`);
+                                  await del(
+                                    `${base}/finance/measurables/${r.id}`,
+                                  );
                                   await load();
                                 },
                               })
@@ -188,7 +260,11 @@ export default function ScorecardPage() {
       <Modal
         open={!!cell}
         onOpenChange={(o) => !o && setCell(null)}
-        title={cell ? `${cell.row.title}, ${grain === "weekly" ? `week ending ${cell.period}` : monthLabel(cell.period)}` : ""}
+        title={
+          cell
+            ? `${cell.row.title}, ${grain === "weekly" ? `week ending ${cell.period}` : monthLabel(cell.period)}`
+            : ""
+        }
         description="Leave blank to clear the value."
         footer={
           <>
@@ -200,7 +276,13 @@ export default function ScorecardPage() {
         }
       >
         <Field label="Value">
-          <Input autoFocus value={cell?.value ?? ""} onChange={(e) => cell && setCell({ ...cell, value: e.target.value })} />
+          <Input
+            autoFocus
+            value={cell?.value ?? ""}
+            onChange={(e) =>
+              cell && setCell({ ...cell, value: e.target.value })
+            }
+          />
         </Field>
       </Modal>
       <ConfirmDialog request={confirmReq} onClose={() => setConfirmReq(null)} />
@@ -284,7 +366,12 @@ function MeasurableModal({
       {err && <Alert tone="bad">{err}</Alert>}
       {!initial && (
         <Field label="Source">
-          <Select value={f.source} onChange={(e) => setF({ ...f, source: e.target.value as "auto" | "manual" })}>
+          <Select
+            value={f.source}
+            onChange={(e) =>
+              setF({ ...f, source: e.target.value as "auto" | "manual" })
+            }
+          >
             <option value="auto">From the books (monthly)</option>
             <option value="manual">Entered by the owner</option>
           </Select>
@@ -296,7 +383,12 @@ function MeasurableModal({
             value={f.metric_key}
             onChange={(e) => {
               const m = metrics.find((x) => x.key === e.target.value);
-              setF({ ...f, metric_key: e.target.value, title: f.title || m?.label || "", op: m && m.direction < 0 ? "<=" : ">=" });
+              setF({
+                ...f,
+                metric_key: e.target.value,
+                title: f.title || m?.label || "",
+                op: m && m.direction < 0 ? "<=" : ">=",
+              });
             }}
           >
             {metrics.map((m) => (
@@ -308,15 +400,27 @@ function MeasurableModal({
         </Field>
       )}
       <Field label="Measurable">
-        <Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="New appointments set" />
+        <Input
+          value={f.title}
+          onChange={(e) => setF({ ...f, title: e.target.value })}
+          placeholder="New appointments set"
+        />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Owner">
-          <Input value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })} />
+          <Input
+            value={f.owner}
+            onChange={(e) => setF({ ...f, owner: e.target.value })}
+          />
         </Field>
         {f.source === "manual" && !initial && (
           <Field label="Frequency">
-            <Select value={f.grain} onChange={(e) => setF({ ...f, grain: e.target.value as "weekly" | "monthly" })}>
+            <Select
+              value={f.grain}
+              onChange={(e) =>
+                setF({ ...f, grain: e.target.value as "weekly" | "monthly" })
+              }
+            >
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
             </Select>
@@ -324,16 +428,28 @@ function MeasurableModal({
         )}
         <Field label="Goal">
           <div className="flex gap-2">
-            <Select value={f.op} onChange={(e) => setF({ ...f, op: e.target.value as ">=" | "<=" | "=" })} className="w-20">
+            <Select
+              value={f.op}
+              onChange={(e) =>
+                setF({ ...f, op: e.target.value as ">=" | "<=" | "=" })
+              }
+              className="w-20"
+            >
               <option value=">=">at least</option>
               <option value="<=">at most</option>
               <option value="=">exactly</option>
             </Select>
-            <Input value={f.goal} onChange={(e) => setF({ ...f, goal: e.target.value })} />
+            <Input
+              value={f.goal}
+              onChange={(e) => setF({ ...f, goal: e.target.value })}
+            />
           </div>
         </Field>
         <Field label="Unit">
-          <Select value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })}>
+          <Select
+            value={f.unit}
+            onChange={(e) => setF({ ...f, unit: e.target.value })}
+          >
             {Object.entries(UNITS).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
@@ -344,7 +460,12 @@ function MeasurableModal({
       </div>
       {initial && (
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Active
+          <input
+            type="checkbox"
+            checked={f.active}
+            onChange={(e) => setF({ ...f, active: e.target.checked })}
+          />{" "}
+          Active
         </label>
       )}
     </Modal>
