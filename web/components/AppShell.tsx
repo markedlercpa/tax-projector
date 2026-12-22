@@ -1,17 +1,11 @@
 "use client";
 
 import { useMsal } from "@azure/msal-react";
-import {
-  Briefcase,
-  Building2,
-  Calculator,
-  Home,
-  LogOut,
-  Users,
-} from "lucide-react";
+import { Briefcase, Building2, Home, LogOut, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
+import AtlasLogo from "@/components/AtlasLogo";
 import { Alert, Button, cx } from "@/components/ui";
 import { get } from "@/lib/api";
 import { friendly } from "@/lib/format";
@@ -43,7 +37,7 @@ function Sidebar() {
       aria-label="Modules"
       className="hidden w-52 shrink-0 border-r border-slate-200 bg-white md:block"
     >
-      <ul className="sticky top-14 space-y-1 p-3">
+      <ul className="sticky top-16 space-y-1 p-3">
         {NAV.map((n) => {
           const active =
             n.href === "/" ? path === "/" : path.startsWith(n.href);
@@ -110,19 +104,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen flex-col">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
-          <div className="flex h-14 items-center justify-between px-4 sm:px-6">
-            <Link
-              href="/"
-              className="flex items-center gap-2 font-semibold text-slate-900"
-            >
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-600 text-white">
-                <Calculator className="h-4 w-4" aria-hidden />
-              </span>
-              <span>Tax Planning</span>
-              <span className="hidden text-sm font-normal text-slate-400 sm:inline">
-                Edler Zain
-              </span>
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
+          <div className="flex h-16 items-center justify-between px-4 sm:px-6">
+            <Link href="/" aria-label="Edler Zain Atlas home">
+              <AtlasLogo />
             </Link>
             <div className="flex items-center gap-3">
               <div className="hidden text-right sm:block">
@@ -162,7 +147,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
                 {error && <Alert tone="bad">{error}</Alert>}
                 {me && me.roles.length === 0 && (
-                  <Alert tone="warn" title="No Tax Planning role">
+                  <Alert tone="warn" title="No Atlas role">
                     Ask an Admin to assign you a role in Entra ID, then sign in
                     again.
                   </Alert>

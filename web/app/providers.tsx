@@ -2,25 +2,19 @@
 
 import { EventType, type AuthenticationResult } from "@azure/msal-browser";
 import { MsalProvider, useIsAuthenticated, useMsal } from "@azure/msal-react";
-import { Calculator } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import AppShell from "@/components/AppShell";
 import { Alert, Button, Spinner } from "@/components/ui";
+import AtlasLogo from "@/components/AtlasLogo";
 import { apiScope, getMsal, msalConfigured } from "@/lib/msal";
 
 function Splash({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-brand-50/40 px-4">
+    <main className="flex min-h-screen items-center justify-center bg-white px-4">
       <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-card">
-        <div className="mb-6 flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white">
-            <Calculator className="h-5 w-5" aria-hidden />
-          </span>
-          <div>
-            <p className="text-sm font-semibold">Edler Zain</p>
-            <p className="text-xs text-slate-500">Tax Planning</p>
-          </div>
+        <div className="mb-6">
+          <AtlasLogo size="lg" />
         </div>
         {children}
       </div>

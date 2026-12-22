@@ -1,4 +1,4 @@
-# Edler Zain Tax Planning Platform (prototype)
+# Atlas by Edler Zain (prototype)
 
 Read `SPEC.md` (scope), `CLAUDE.md` (build rules), `KICKOFF.md` (current slice) and
 `DECISIONS.md` (judgment calls).
