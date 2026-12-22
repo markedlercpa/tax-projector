@@ -25,6 +25,7 @@ from app.models import (
 )
 from app.services import calc
 from app.services.periods import plan_periods
+from app.services.projections import adopted_batch, source_plan
 from app.services.qbo import balance_checks, unmapped_accounts
 
 STEPS = ("setup", "books", "mapping", "projections", "results", "deliverable")
@@ -93,6 +94,34 @@ def plan_status(db: Session, plan: Plan) -> dict[str, Any]:
             }
         except ValueError:
             periods = None
+        src = source_plan(db, plan, e)
+        if src.id != plan.id:
+            # Books come from the company's own plan (the K-1 pull); nothing to load here.
+            sp = plan_periods(src.tax_year, e.fye_month, src.ytd_period_end)
+            cb = adopted_batch(db, src.id, e.id, sp)
+            ent_rows.append(
+                {
+                    "id": str(e.id),
+                    "periods": periods,
+                    "name": e.legal_name,
+                    "return_form": e.return_form,
+                    "books_source": e.books_source,
+                    "ownership_pct": f"{pct.normalize():f}",
+                    "qbo_status": qbo,
+                    "latest_batch": None,
+                    "committed_batch_id": str(cb.id) if cb else None,
+                    "outdated_batches": 0,
+                    "company_plan": {
+                        "tenant_id": str(src.tenant_id),
+                        "plan_id": str(src.id),
+                        "ytd_period_end": src.ytd_period_end.isoformat(),
+                    },
+                }
+            )
+            if pct != 100:
+                shown = f"{pct.normalize():f}"
+                setup.blockers.append(f"{e.legal_name}: ownership totals {shown}%, not 100%.")
+            continue
         mine = [b for b in batches if b.entity_id == e.id]
         if periods is not None:
             in_period = [
@@ -141,6 +170,7 @@ def plan_status(db: Session, plan: Plan) -> dict[str, Any]:
                 ),
                 "committed_batch_id": str(committed.id) if committed else None,
                 "outdated_batches": outdated,
+                "company_plan": None,
             }
         )
 

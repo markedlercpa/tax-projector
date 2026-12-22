@@ -7,6 +7,7 @@ import type {
   ValueFormatterParams,
 } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
+import Link from "next/link";
 import {
   AlertTriangle,
   Pencil,
@@ -36,7 +37,7 @@ import {
   Tabs,
 } from "@/components/ui";
 import { del, get, patch, post, put } from "@/lib/api";
-import { friendly, money, sumCents, usd } from "@/lib/format";
+import { dateOnly, friendly, money, sumCents, usd } from "@/lib/format";
 import type { Adjustment, Grid, GridRow, Taxpayer } from "@/lib/types";
 
 registerGrid();
@@ -255,8 +256,23 @@ function EntityGrid({ entityId }: { entityId: string }) {
       />
     );
 
+  const fromCompany = grid.source_plan ?? null;
   return (
     <>
+      {fromCompany && (
+        <Alert tone="info" title="From the company's business tax plan">
+          This company&apos;s books and projections come from its own plan
+          (books through {dateOnly(fromCompany.ytd_period_end)}). This plan
+          takes each owner&apos;s K-1 share. To change a projection,{" "}
+          <Link
+            className="font-medium text-brand-700 underline"
+            href={`/t/${fromCompany.tenant_id}/plans/${fromCompany.plan_id}/projections`}
+          >
+            open the company plan
+          </Link>
+          .
+        </Alert>
+      )}
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <Summary label="Projected income" value={usd(grid.totals.income)} />
         <Summary
@@ -330,7 +346,7 @@ function EntityGrid({ entityId }: { entityId: string }) {
         <LinePanel
           row={sel}
           entityId={entityId}
-          canEdit={canEdit}
+          canEdit={canEdit && !fromCompany}
           onClose={() => setSelected("")}
           onChanged={async (g) => {
             if (g) setGrid(g);

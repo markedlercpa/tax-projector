@@ -235,7 +235,36 @@ export default function AssistantPanel({
   onApplied: () => void;
 }) {
   const { planBase, refresh } = usePlan();
-  const url = `${planBase}/assistant`;
+  return (
+    <AssistantChat
+      url={`${planBase}/assistant`}
+      title="Plan assistant"
+      subject="plan"
+      starters={STARTERS}
+      intro="Ask about this plan, or ask for changes to any section: structure, inputs, projections, overrides and books. Attach a return, K-1 or trial balance to work from it."
+      refresh={refresh}
+      onApplied={onApplied}
+    />
+  );
+}
+
+export function AssistantChat({
+  url,
+  title,
+  subject,
+  starters,
+  intro,
+  refresh,
+  onApplied,
+}: {
+  url: string;
+  title: string;
+  subject: string;
+  starters: string[];
+  intro: string;
+  refresh?: () => Promise<unknown> | void;
+  onApplied: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [thread, setThread] = useState<AssistantThread | null>(null);
   const [text, setText] = useState("");
@@ -328,7 +357,7 @@ export default function AssistantPanel({
       );
       if (r.status === "applied") {
         toast.success(`Proposal ${p.number} applied.`);
-        await refresh();
+        await refresh?.();
         onApplied();
       } else if (r.status === "failed")
         toast.error(`Proposal ${p.number} failed: ${r.error}`);
@@ -365,7 +394,7 @@ export default function AssistantPanel({
 
   return (
     <aside
-      aria-label="Plan assistant"
+      aria-label={title}
       className={cx(
         "fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l bg-slate-50 shadow-2xl",
         dragging
@@ -388,8 +417,7 @@ export default function AssistantPanel({
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
         <div>
           <p className="flex items-center gap-1.5 text-sm font-semibold">
-            <Sparkles className="h-4 w-4 text-brand-600" aria-hidden /> Plan
-            assistant
+            <Sparkles className="h-4 w-4 text-brand-600" aria-hidden /> {title}
           </p>
           <p className="text-xs text-slate-500">
             {thread?.model_note ??
@@ -429,13 +457,11 @@ export default function AssistantPanel({
         {thread?.configured && thread.messages.length === 0 && (
           <div className="space-y-3">
             <p className="text-slate-600">
-              Ask about this plan, or ask for changes to any section: structure,
-              inputs, projections, overrides and books. Attach a return, K-1 or
-              trial balance to work from it. Changes show up here as proposals,
-              and nothing changes until you click Apply.
+              {intro} Changes show up here as proposals, and nothing changes
+              until you click Apply.
             </p>
             <div className="space-y-2">
-              {STARTERS.map((s) => (
+              {starters.map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -568,7 +594,7 @@ export default function AssistantPanel({
             placeholder={
               thread?.configured === false
                 ? "Not set up yet"
-                : "Ask about this plan"
+                : `Ask about this ${subject}`
             }
             disabled={!thread?.configured || running}
             className="min-h-[44px] flex-1 resize-none rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 disabled:bg-slate-50"
@@ -589,7 +615,8 @@ export default function AssistantPanel({
         </div>
         <p className="mt-1.5 text-[11px] text-slate-400">
           Client data and attached files are sent to Anthropic to answer.
-          Don&apos;t type SSNs or EINs, and attach only what the plan needs.
+          Don&apos;t type SSNs or EINs, and attach only what the {subject}{" "}
+          needs.
         </p>
       </form>
     </aside>

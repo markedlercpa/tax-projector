@@ -12,6 +12,7 @@ import json
 import logging
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -402,6 +403,17 @@ def _propose(
         raise ToolError(f"Invalid change: {e.errors(include_url=False)}"[:2000]) from e
     except ops_mod.OpError as e:
         raise ToolError(str(e)) from e
+    return save_proposal(ctx, thread, plan.id, ops, a.summary, lines)
+
+
+def save_proposal(
+    ctx: TenantContext,
+    thread: AssistantThread,
+    plan_id: uuid.UUID | None,
+    ops: list[dict[str, Any]],
+    summary: str,
+    lines: list[dict[str, Any]],
+) -> dict[str, Any]:
     n = (
         ctx.db.scalar(
             select(func.max(AssistantProposal.number)).where(
@@ -413,11 +425,11 @@ def _propose(
     p = AssistantProposal(
         tenant_id=ctx.tenant_id,
         thread_id=thread.id,
-        plan_id=plan.id,
+        plan_id=plan_id,
         number=n,
         kind="changes",
         args={"ops": ops},
-        summary=a.summary,
+        summary=summary,
         changes=lines,
     )
     ctx.db.add(p)
@@ -431,6 +443,10 @@ def _propose(
 
 def apply_proposal(ctx: TenantContext, p: AssistantProposal) -> Any:
     """Run a proposal through the same API functions the screens use (checks and audit)."""
+    if p.plan_id is None:
+        from app.services import deal_assistant
+
+        return deal_assistant.apply_ops(ctx, list(p.args["ops"]))
     plan = ctx.db.get(Plan, p.plan_id)
     assert plan is not None
     if p.kind == "changes":
@@ -554,11 +570,34 @@ def _system(ctx: TenantContext, plan: Plan) -> list[dict[str, Any]]:
     ]
 
 
+@dataclass
+class Kit:
+    """What one kind of chat can do: its prompt, tools and how they run."""
+
+    system: Callable[[TenantContext], list[dict[str, Any]]]
+    tools: list[dict[str, Any]]
+    models: dict[str, type[BaseModel]]
+    read: Callable[[TenantContext, str, Any], Any]
+    propose: Callable[[TenantContext, AssistantThread, str, Any], dict[str, Any]]
+    activity: dict[str, str] = field(default_factory=dict)
+
+
+def plan_kit(plan: Plan) -> Kit:
+    return Kit(
+        system=lambda ctx: _system(ctx, plan),
+        tools=TOOLS,
+        models=dict(INPUT_MODELS),
+        read=lambda ctx, name, a: _read(ctx, plan, name, a),
+        propose=lambda ctx, thread, name, a: _propose(ctx, plan, thread, name, a),
+        activity=ACTIVITY,
+    )
+
+
 def _run_tool(
-    ctx: TenantContext, plan: Plan, thread: AssistantThread, block: dict[str, Any]
+    ctx: TenantContext, kit: Kit, thread: AssistantThread, block: dict[str, Any]
 ) -> dict[str, Any]:
     name = block.get("name", "")
-    model = INPUT_MODELS.get(name)
+    model = kit.models.get(name)
     out: dict[str, Any] = {"type": "tool_result", "tool_use_id": block.get("id", "")}
     if model is None:
         return out | {"is_error": True, "content": f"Unknown tool {name}"}
@@ -570,9 +609,9 @@ def _run_tool(
     try:
         with ctx.db.begin_nested():
             if name.startswith("propose_"):
-                res = _propose(ctx, plan, thread, name, a)
+                res = kit.propose(ctx, thread, name, a)
             else:
-                res = _read(ctx, plan, name, a)
+                res = kit.read(ctx, name, a)
     except HTTPException as e:
         return out | {"is_error": True, "content": str(_http(e))}
     except (ToolError, ValidationError, ValueError) as e:
@@ -595,6 +634,10 @@ ACTIVITY = {
 
 
 def run_turn(ctx: TenantContext, plan: Plan, thread: AssistantThread) -> None:
+    run_kit(ctx, plan_kit(plan), thread)
+
+
+def run_kit(ctx: TenantContext, kit: Kit, thread: AssistantThread) -> None:
     """Call Claude until it ends its turn, running read tools and saving proposals.
 
     The caller has already saved the user's message. Commits after each step so the chat
@@ -615,8 +658,8 @@ def run_turn(ctx: TenantContext, plan: Plan, thread: AssistantThread) -> None:
                 fallbacks="default",
                 thinking={"type": "adaptive"},
                 output_config={"effort": "high"},
-                system=_system(ctx, plan),
-                tools=TOOLS,
+                system=kit.system(ctx),
+                tools=kit.tools,
                 messages=_history(ctx, thread),
             ) as stream:
                 msg = stream.get_final_message()
@@ -661,9 +704,9 @@ def run_turn(ctx: TenantContext, plan: Plan, thread: AssistantThread) -> None:
             return
         names = [b.get("name", "") for b in uses]
         thread.activity = next(
-            (ACTIVITY[n] for n in names if n in ACTIVITY), "Preparing a proposal"
+            (kit.activity[n] for n in names if n in kit.activity), "Preparing a proposal"
         )
         ctx.db.commit()
-        results = [_run_tool(ctx, plan, thread, b) for b in uses]
+        results = [_run_tool(ctx, kit, thread, b) for b in uses]
         _append(ctx, thread, "user", results)
     thread.error = "The assistant took too many steps. Ask a narrower question."

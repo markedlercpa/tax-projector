@@ -352,7 +352,7 @@ class AssistantThread(Base):
     __tablename__ = "assistant_thread"
     id: Mapped[uuid.UUID] = _uuid_pk()
     tenant_id: Mapped[uuid.UUID] = _tenant_fk()
-    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("plan.id"))
     user_oid: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, default="idle")
     activity: Mapped[str] = mapped_column(Text, default="")
@@ -377,7 +377,7 @@ class AssistantProposal(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     tenant_id: Mapped[uuid.UUID] = _tenant_fk()
     thread_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assistant_thread.id"))
-    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plan.id"))
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("plan.id"))
     number: Mapped[int]
     kind: Mapped[str] = mapped_column(Text)
     args: Mapped[Any] = mapped_column(JSONB)

@@ -146,6 +146,11 @@ export type GridRow = {
 };
 export type Grid = {
   entity_name: string;
+  source_plan?: {
+    plan_id: string;
+    tenant_id: string;
+    ytd_period_end: string;
+  } | null;
   batch_id: string | null;
   months_covered: number;
   rows: GridRow[];
@@ -350,6 +355,11 @@ export type StatusEntity = {
     unmapped: number;
   } | null;
   committed_batch_id: string | null;
+  company_plan?: {
+    tenant_id: string;
+    plan_id: string;
+    ytd_period_end: string;
+  } | null;
 };
 export type PlanStatus = {
   plan_id: string;

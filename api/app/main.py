@@ -35,6 +35,7 @@ def create_app() -> FastAPI:
     app.include_router(books.router)
     app.include_router(plan.router)
     app.include_router(assistant.router)
+    app.include_router(assistant.record_router)
     app.include_router(assets.router)
     app.include_router(finance.router)
     app.include_router(records.router)

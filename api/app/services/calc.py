@@ -32,7 +32,7 @@ from app.services.assets import (
     load_classes,
     snapshot_asset,
 )
-from app.services.projections import build_grid
+from app.services.projections import build_grid, source_plan
 from app.services.rates import load_rate_table
 from ez_engine import (
     PlanEntity,
@@ -78,7 +78,21 @@ def build_snapshot(db: Session, plan: Plan) -> dict[str, Any]:
         assets.setdefault(str(fa.entity_id), []).append(snapshot_asset(fa))
     snap_entities = []
     for e in entities:
-        grid = build_grid(db, plan, e)
+        src = source_plan(db, plan, e)
+        grid = build_grid(db, src, e)
+        ent_inputs = inputs["entity"].get(str(e.id), {})
+        if src.id != plan.id:
+            ent_inputs = _inputs(
+                list(
+                    db.scalars(
+                        select(PlanInput).where(
+                            PlanInput.plan_id == src.id,
+                            PlanInput.scope == "entity",
+                            PlanInput.entity_id == e.id,
+                        )
+                    )
+                )
+            )["entity"].get(str(e.id), {})
         snap_entities.append(
             {
                 "id": str(e.id),
@@ -99,9 +113,10 @@ def build_snapshot(db: Session, plan: Plan) -> dict[str, Any]:
                     }
                     for r in grid.rows
                 ],
-                "inputs": inputs["entity"].get(str(e.id), {}),
+                "inputs": ent_inputs,
                 "assets": assets.get(str(e.id), []),
             }
+            | ({"source_plan_id": str(src.id)} if src.id != plan.id else {})
         )
     wages: dict[str, Decimal] = {}
     for a in db.scalars(

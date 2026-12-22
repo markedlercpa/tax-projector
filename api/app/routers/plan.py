@@ -33,13 +33,23 @@ from app.schemas import (
 )
 from app.services import calc
 from app.services.plan_status import plan_status
-from app.services.projections import PL_SECTIONS, build_grid
+from app.services.projections import PL_SECTIONS, build_grid, source_plan
 from app.services.rates import rates_verified
 from app.tenancy import NOT_FOUND, TenantContext, tenant_context
 from ez_engine import StructureError
 from ez_engine.catalog import BY_KEY, ENTITY_INPUTS, OWNER_INPUTS, TAXPAYER_INPUTS, InputDef
 
 router = APIRouter(prefix="/t/{tenant_id}")
+
+
+def _own_books(ctx: TenantContext, plan: Plan, e: Entity) -> None:
+    """Refuse edits to a company's projections from a family plan that takes its K-1."""
+    if source_plan(ctx.db, plan, e).id != plan.id:
+        raise HTTPException(
+            409,
+            f"{e.legal_name}'s projections come from the company's own business tax plan. "
+            "Edit them there.",
+        )
 
 
 @router.get("/plans/{plan_id}/status")
@@ -54,8 +64,18 @@ def projections(
 ) -> dict[str, Any]:
     plan = get_or_404(ctx, Plan, plan_id)
     e = get_or_404(ctx, Entity, entity_id)
-    g = build_grid(ctx.db, plan, e)
+    src = source_plan(ctx.db, plan, e)
+    g = build_grid(ctx.db, src, e)
     return {
+        "source_plan": (
+            {
+                "plan_id": str(src.id),
+                "tenant_id": str(src.tenant_id),
+                "ytd_period_end": src.ytd_period_end.isoformat(),
+            }
+            if src.id != plan.id
+            else None
+        ),
         "plan_id": str(plan.id),
         "entity_id": str(e.id),
         "entity_name": e.legal_name,
@@ -81,6 +101,7 @@ def set_method(
     cat = ctx.db.get(TaxCategory, code)
     if cat is None or cat.pl_section not in PL_SECTIONS:
         raise NOT_FOUND
+    _own_books(ctx, plan, e)
     if body.method == "fixed" and body.fixed_monthly is None:
         raise HTTPException(422, "Fixed needs a monthly amount")
     pl = ctx.db.scalars(
@@ -163,7 +184,9 @@ def add_adjustment(
     if body.target_kind == "projection":
         if not body.entity_id or not body.tax_category_code:
             raise HTTPException(422, "An override needs an entity and a tax category")
-        a.entity_id = get_or_404(ctx, Entity, body.entity_id).id
+        ent = get_or_404(ctx, Entity, body.entity_id)
+        _own_books(ctx, plan, ent)
+        a.entity_id = ent.id
         cat = ctx.db.get(TaxCategory, body.tax_category_code)
         if cat is None or cat.pl_section not in PL_SECTIONS:
             raise HTTPException(422, "Unknown tax category")

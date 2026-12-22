@@ -55,6 +55,34 @@ def adopted_batch(
     ).first()
 
 
+def source_plan(db: Session, plan: Plan, entity: Entity) -> Plan:
+    """The plan whose books and projections a plan uses for one entity.
+
+    A family plan uses the company's own business tax plan for the same tax year when the
+    company has one with committed books for that plan's dates (the newest such plan), so the
+    company team owns the return projection and the family plan takes the K-1 from it.
+    Otherwise, and always for the company's own plans, it is the plan itself.
+    """
+    if entity.tenant_id == plan.tenant_id:
+        return plan
+    for p in db.scalars(
+        select(Plan)
+        .where(
+            Plan.tenant_id == entity.tenant_id,
+            Plan.tax_year == plan.tax_year,
+            Plan.status != "deleted",
+        )
+        .order_by(Plan.created_at.desc())
+    ):
+        try:
+            periods = plan_periods(p.tax_year, entity.fye_month, p.ytd_period_end)
+        except ValueError:
+            continue
+        if adopted_batch(db, p.id, entity.id, periods) is not None:
+            return p
+    return plan
+
+
 def category_amounts(
     db: Session, batch: ImportBatch, cats: dict[str, TaxCategory]
 ) -> dict[str, dict[str, Decimal]]:

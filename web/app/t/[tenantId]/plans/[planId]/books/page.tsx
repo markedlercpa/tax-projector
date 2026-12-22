@@ -8,6 +8,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { usePlan } from "@/components/plan/PlanContext";
@@ -102,6 +103,27 @@ export default function BooksPage() {
   return (
     <StepPage step="books">
       {status.entities.map((e) => {
+        if (e.company_plan)
+          return (
+            <Card key={e.id}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-medium text-slate-900">{e.name}</p>
+                  <p className="text-sm text-slate-600">
+                    Books come from the company&apos;s own business tax plan
+                    (through {e.company_plan.ytd_period_end}). This plan takes
+                    the K-1 share.
+                  </p>
+                </div>
+                <Link
+                  className="text-sm font-medium text-brand-700 underline"
+                  href={`/t/${e.company_plan.tenant_id}/plans/${e.company_plan.plan_id}/books`}
+                >
+                  Open the company plan
+                </Link>
+              </div>
+            </Card>
+          );
         const lb = e.latest_batch;
         const isQbo = e.books_source === "qbo";
         const srcShort =

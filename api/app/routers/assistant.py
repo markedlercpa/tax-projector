@@ -1,4 +1,5 @@
-"""Plan assistant chat: one thread per plan and user, with proposals the user applies."""
+"""Assistant chat: one thread per plan and user (plans) or per record and user (deals),
+with proposals the user applies."""
 
 import logging
 import uuid
@@ -34,6 +35,7 @@ from app.tenancy import (
 )
 
 router = APIRouter(prefix="/t/{tenant_id}/plans/{plan_id}/assistant")
+record_router = APIRouter(prefix="/t/{tenant_id}/assistant")
 log = logging.getLogger("assistant")
 
 STALE = timedelta(minutes=10)
@@ -44,14 +46,21 @@ class ChatMessage(Strict):
     file_ids: list[str] = Field(default_factory=list, max_length=files.MAX_PER_MESSAGE)
 
 
-def _thread(ctx: TenantContext, plan: Plan, create: bool = False) -> AssistantThread | None:
+def _thread(ctx: TenantContext, plan: Plan | None, create: bool = False) -> AssistantThread | None:
+    where = (
+        AssistantThread.plan_id == plan.id
+        if plan is not None
+        else (AssistantThread.plan_id.is_(None) & (AssistantThread.tenant_id == ctx.tenant_id))
+    )
     t = ctx.db.scalars(
-        select(AssistantThread).where(
-            AssistantThread.plan_id == plan.id, AssistantThread.user_oid == ctx.principal.oid
-        )
+        select(AssistantThread).where(where, AssistantThread.user_oid == ctx.principal.oid)
     ).first()
     if t is None and create:
-        t = AssistantThread(tenant_id=ctx.tenant_id, plan_id=plan.id, user_oid=ctx.principal.oid)
+        t = AssistantThread(
+            tenant_id=ctx.tenant_id,
+            plan_id=plan.id if plan is not None else None,
+            user_oid=ctx.principal.oid,
+        )
         ctx.db.add(t)
         ctx.db.flush()
     return t
@@ -114,7 +123,7 @@ def _messages(ctx: TenantContext, t: AssistantThread) -> list[dict[str, Any]]:
     return out
 
 
-def thread_out(ctx: TenantContext, plan: Plan) -> dict[str, Any]:
+def thread_out(ctx: TenantContext, plan: Plan | None) -> dict[str, Any]:
     t = _thread(ctx, plan)
     base = {
         "configured": assistant.configured(),
@@ -150,7 +159,10 @@ def get_thread(plan_id: str, ctx: TenantContext = Depends(tenant_context)) -> di
 
 
 def _work(
-    principal: Principal, tenant_id: uuid.UUID, plan_id: uuid.UUID, thread_id: uuid.UUID
+    principal: Principal,
+    tenant_id: uuid.UUID,
+    plan_id: uuid.UUID | None,
+    thread_id: uuid.UUID,
 ) -> None:
     """Runs after the response: its own session, scoped to the same user and client."""
     s = new_session(principal_scope(principal))
@@ -173,9 +185,9 @@ def _work(
             principal, str(tenant_id), (tenant_id, *read), (tenant_id, *write)
         )
         tenant = s.get(Tenant, tenant_id)
-        plan = s.get(Plan, plan_id)
+        plan = s.get(Plan, plan_id) if plan_id is not None else None
         t = s.get(AssistantThread, thread_id)
-        if tenant is None or plan is None or t is None:
+        if tenant is None or t is None or (plan_id is not None and plan is None):
             return
         ctx = TenantContext(
             db=s,
@@ -187,7 +199,12 @@ def _work(
             write_ids=write,
         )
         try:
-            assistant.run_turn(ctx, plan, t)
+            if plan is not None:
+                assistant.run_turn(ctx, plan, t)
+            else:
+                from app.services import deal_assistant
+
+                assistant.run_kit(ctx, deal_assistant.kit(), t)
         except Exception as e:  # report any failure in the chat
             s.rollback()
             t = s.get(AssistantThread, thread_id)
@@ -227,7 +244,12 @@ def send(
     background: BackgroundTasks,
     ctx: TenantContext = Depends(tenant_context),
 ) -> dict[str, Any]:
-    plan = get_or_404(ctx, Plan, plan_id)
+    return _send(ctx, get_or_404(ctx, Plan, plan_id), body, background)
+
+
+def _send(
+    ctx: TenantContext, plan: Plan | None, body: ChatMessage, background: BackgroundTasks
+) -> dict[str, Any]:
     if not assistant.configured():
         raise HTTPException(503, "The assistant is not set up: add ANTHROPIC_API_KEY to the API")
     t = _thread(ctx, plan, create=True)
@@ -259,14 +281,21 @@ def send(
     t.error = ""
     t.updated_at = datetime.now(UTC)
     ctx.db.commit()
-    background.add_task(_work, ctx.principal, ctx.tenant_id, plan.id, t.id)
+    background.add_task(
+        _work, ctx.principal, ctx.tenant_id, plan.id if plan is not None else None, t.id
+    )
     return thread_out(ctx, plan)
 
 
-def _proposal(ctx: TenantContext, plan: Plan, proposal_id: str) -> AssistantProposal:
+def _proposal(ctx: TenantContext, plan: Plan | None, proposal_id: str) -> AssistantProposal:
     p = ctx.db.get(AssistantProposal, parse_id(proposal_id))
     t = _thread(ctx, plan)
-    if p is None or t is None or p.thread_id != t.id or p.plan_id != plan.id:
+    if (
+        p is None
+        or t is None
+        or p.thread_id != t.id
+        or p.plan_id != (plan.id if plan is not None else None)
+    ):
         raise NOT_FOUND
     if p.status != "pending":
         raise HTTPException(409, f"Proposal {p.number} is already {p.status}")
@@ -277,7 +306,10 @@ def _proposal(ctx: TenantContext, plan: Plan, proposal_id: str) -> AssistantProp
 def apply(
     plan_id: str, proposal_id: str, ctx: TenantContext = Depends(tenant_context)
 ) -> dict[str, Any]:
-    plan = get_or_404(ctx, Plan, plan_id)
+    return _apply(ctx, get_or_404(ctx, Plan, plan_id), proposal_id)
+
+
+def _apply(ctx: TenantContext, plan: Plan | None, proposal_id: str) -> dict[str, Any]:
     p = _proposal(ctx, plan, proposal_id)
     try:
         with ctx.db.begin_nested():
@@ -304,7 +336,10 @@ def apply(
 def reject(
     plan_id: str, proposal_id: str, ctx: TenantContext = Depends(tenant_context)
 ) -> dict[str, Any]:
-    plan = get_or_404(ctx, Plan, plan_id)
+    return _reject(ctx, get_or_404(ctx, Plan, plan_id), proposal_id)
+
+
+def _reject(ctx: TenantContext, plan: Plan | None, proposal_id: str) -> dict[str, Any]:
     p = _proposal(ctx, plan, proposal_id)
     p.status = "rejected"
     p.decided_at = datetime.now(UTC)
@@ -316,7 +351,10 @@ def reject(
 @router.delete("", status_code=204)
 def clear(plan_id: str, ctx: TenantContext = Depends(tenant_context)) -> None:
     """Start a new chat. Proposals still waiting are dropped with it."""
-    plan = get_or_404(ctx, Plan, plan_id)
+    _clear(ctx, get_or_404(ctx, Plan, plan_id))
+
+
+def _clear(ctx: TenantContext, plan: Plan | None) -> None:
     t = _thread(ctx, plan)
     if t is None:
         return
@@ -331,7 +369,12 @@ async def upload_file(
     plan_id: str, request: Request, name: str = "", ctx: TenantContext = Depends(tenant_context)
 ) -> dict[str, Any]:
     """Attach a file to the next message. The body is the file itself; name is a query value."""
-    plan = get_or_404(ctx, Plan, plan_id)
+    return await _upload(ctx, get_or_404(ctx, Plan, plan_id), request, name)
+
+
+async def _upload(
+    ctx: TenantContext, plan: Plan | None, request: Request, name: str
+) -> dict[str, Any]:
     if request.headers.get("content-length", "").isdigit() and (
         int(request.headers["content-length"]) > files.MAX_FILE
     ):
@@ -372,7 +415,7 @@ async def upload_file(
     return files.file_out(f)
 
 
-def _file(ctx: TenantContext, plan: Plan, file_id: str) -> AssistantFile:
+def _file(ctx: TenantContext, plan: Plan | None, file_id: str) -> AssistantFile:
     f = ctx.db.get(AssistantFile, parse_id(file_id))
     t = _thread(ctx, plan)
     if f is None or t is None or f.thread_id != t.id:
@@ -384,7 +427,10 @@ def _file(ctx: TenantContext, plan: Plan, file_id: str) -> AssistantFile:
 def download_file(
     plan_id: str, file_id: str, ctx: TenantContext = Depends(tenant_context)
 ) -> Response:
-    f = _file(ctx, get_or_404(ctx, Plan, plan_id), file_id)
+    return _download(_file(ctx, get_or_404(ctx, Plan, plan_id), file_id))
+
+
+def _download(f: AssistantFile) -> Response:
     safe = f.name.replace('"', "'").encode("ascii", "replace").decode()
     return Response(
         content=f.data,
@@ -396,7 +442,72 @@ def download_file(
 @router.delete("/files/{file_id}", status_code=204)
 def remove_file(plan_id: str, file_id: str, ctx: TenantContext = Depends(tenant_context)) -> None:
     """Remove a file that has not been sent yet."""
-    f = _file(ctx, get_or_404(ctx, Plan, plan_id), file_id)
+    _remove(_file(ctx, get_or_404(ctx, Plan, plan_id), file_id), ctx)
+
+
+def _remove(f: AssistantFile, ctx: TenantContext) -> None:
     if f.sent:
         raise HTTPException(409, "Sent files stay with the chat; start a new chat to remove them")
     ctx.db.delete(f)
+
+
+# Record assistant (deals) ------------------------------------------------------------------
+# Same chat and proposal flow, not tied to a plan. Deals are visible only to the deal team,
+# so tenant scoping alone limits who can open it.
+
+
+def _record(ctx: TenantContext) -> None:
+    if ctx.kind != "deal":
+        raise NOT_FOUND
+
+
+@record_router.get("")
+def get_record_thread(ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    _record(ctx)
+    return thread_out(ctx, None)
+
+
+@record_router.post("/messages", status_code=202)
+def send_record(
+    body: ChatMessage, background: BackgroundTasks, ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    _record(ctx)
+    return _send(ctx, None, body, background)
+
+
+@record_router.post("/proposals/{proposal_id}/apply")
+def apply_record(proposal_id: str, ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    _record(ctx)
+    return _apply(ctx, None, proposal_id)
+
+
+@record_router.post("/proposals/{proposal_id}/reject")
+def reject_record(proposal_id: str, ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    _record(ctx)
+    return _reject(ctx, None, proposal_id)
+
+
+@record_router.delete("", status_code=204)
+def clear_record(ctx: TenantContext = Depends(tenant_context)) -> None:
+    _record(ctx)
+    _clear(ctx, None)
+
+
+@record_router.post("/files", status_code=201)
+async def upload_record_file(
+    request: Request, name: str = "", ctx: TenantContext = Depends(tenant_context)
+) -> dict[str, Any]:
+    _record(ctx)
+    return await _upload(ctx, None, request, name)
+
+
+@record_router.get("/files/{file_id}")
+def download_record_file(file_id: str, ctx: TenantContext = Depends(tenant_context)) -> Response:
+    _record(ctx)
+    return _download(_file(ctx, None, file_id))
+
+
+@record_router.delete("/files/{file_id}", status_code=204)
+def remove_record_file(file_id: str, ctx: TenantContext = Depends(tenant_context)) -> None:
+    _record(ctx)
+    _remove(_file(ctx, None, file_id), ctx)
