@@ -57,12 +57,12 @@ def connect(entity_id: str, ctx: TenantContext = Depends(tenant_context)) -> dic
     e = get_or_404(ctx, Entity, entity_id)
     nonce = secrets.token_urlsafe(24)
     ctx.db.add(
-        OAuthState(nonce=nonce, tenant_id=ctx.tenant_id, entity_id=e.id, user_oid=ctx.principal.oid)
+        OAuthState(nonce=nonce, tenant_id=e.tenant_id, entity_id=e.id, user_oid=ctx.principal.oid)
     )
     state = crypto.sign_state(
         {
             "n": nonce,
-            "t": str(ctx.tenant_id),
+            "t": str(e.tenant_id),
             "e": str(e.id),
             "u": ctx.principal.oid,
             "nm": ctx.principal.name,
@@ -187,7 +187,7 @@ def disconnect(entity_id: str, ctx: TenantContext = Depends(tenant_context)) -> 
     if conn.refresh_token_enc is not None:
         try:
             rt = crypto.decrypt(
-                str(ctx.tenant_id), qbo_service.TOKEN_PURPOSE, conn.refresh_token_enc
+                str(conn.tenant_id), qbo_service.TOKEN_PURPOSE, conn.refresh_token_enc
             )
             client.revoke(rt)
         except (client.QboError, crypto.CryptoError, ValueError):
@@ -196,7 +196,7 @@ def disconnect(entity_id: str, ctx: TenantContext = Depends(tenant_context)) -> 
     conn.status = "disconnected"
     conn.last_error = "" if revoked else "Revoke at Intuit failed; token deleted here"
     reg = ctx.db.get(QboRealmRegistry, conn.realm_id)
-    if reg is not None and reg.tenant_id == ctx.tenant_id:
+    if reg is not None and reg.tenant_id == e.tenant_id:
         ctx.db.delete(reg)
     ctx.audit(
         "qbo.disconnect",
@@ -217,7 +217,7 @@ def refresh_now(entity_id: str, ctx: TenantContext = Depends(tenant_context)) ->
     ctx.db.commit()
     enqueue(
         "refresh_connection",
-        tenant_id=str(ctx.tenant_id),
+        tenant_id=str(e.tenant_id),
         entity_id=str(e.id),
         actor=ctx.principal.oid,
     )

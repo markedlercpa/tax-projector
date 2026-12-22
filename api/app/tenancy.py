@@ -12,8 +12,14 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.auth import Principal, current_principal
 from app.db import DbScope, new_session
-from app.models import Tenant, TenantMember
-from app.permissions import ALL_TENANT_ROLES, PREPARER_EDIT_PLAN_ROLES, Action
+from app.models import Tenant, TenantLink, TenantMember
+from app.permissions import (
+    ALL_TENANT_ROLES,
+    FIRM_ONLY_ACTIONS,
+    Action,
+    best_role,
+    record_allows,
+)
 
 NOT_FOUND = HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
 
@@ -25,17 +31,29 @@ class TenantContext:
     tenant: Tenant
     plan_role: str | None  # None for Admin/Partner without explicit membership
     ip: str
+    read_ids: tuple[uuid.UUID, ...] = ()
+    write_ids: tuple[uuid.UUID, ...] = ()
 
     @property
     def tenant_id(self) -> uuid.UUID:
         return self.tenant.id
 
+    @property
+    def kind(self) -> str:
+        return self.tenant.kind
+
+    def readable(self, tenant_id: uuid.UUID | None) -> bool:
+        return tenant_id == self.tenant.id or tenant_id in self.read_ids
+
+    def writable(self, tenant_id: uuid.UUID | None) -> bool:
+        return tenant_id == self.tenant.id or tenant_id in self.write_ids
+
     def can(self, action: Action) -> bool:
         if not self.principal.can(action):
             return False
-        if action == Action.EDIT_PLAN_DATA and self.principal.roles <= {"Preparer", "Viewer"}:
-            return self.plan_role in PREPARER_EDIT_PLAN_ROLES
-        return True
+        if action in FIRM_ONLY_ACTIONS or self.principal.roles & ALL_TENANT_ROLES:
+            return True
+        return self.plan_role is not None and record_allows(self.plan_role, action)
 
     def require(self, action: Action) -> None:
         if not self.can(action):
@@ -62,13 +80,68 @@ class TenantContext:
         )
 
 
-def principal_scope(p: Principal, tenant_id: str = "") -> DbScope:
+def principal_scope(
+    p: Principal,
+    tenant_id: str = "",
+    read: tuple[uuid.UUID, ...] = (),
+    write: tuple[uuid.UUID, ...] = (),
+) -> DbScope:
     return DbScope(
         tenant_id=tenant_id,
         user_oid=p.oid,
         user_email=p.email,
         all_tenants=bool(p.roles & ALL_TENANT_ROLES),
+        read_tenants=tuple(str(x) for x in read),
+        write_tenants=tuple(str(x) for x in write),
     )
+
+
+def _mine(p: Principal) -> Any:
+    return or_(TenantMember.user_oid == p.oid, TenantMember.email == p.email)
+
+
+def record_role(s: Session, p: Principal, tid: uuid.UUID) -> tuple[bool, str | None]:
+    """(has access, role). Direct membership, or membership of a family that owns this company
+    or of the deal whose deal-only target this is (links marked inherit)."""
+    direct = s.scalars(
+        select(TenantMember.plan_role).where(TenantMember.tenant_id == tid, _mine(p))
+    ).all()
+    inherited = s.scalars(
+        select(TenantMember.plan_role)
+        .join(TenantLink, TenantLink.from_tenant_id == TenantMember.tenant_id)
+        .where(TenantLink.to_tenant_id == tid, TenantLink.inherit.is_(True), _mine(p))
+    ).all()
+    roles = [*direct, *inherited]
+    return bool(roles), best_role(roles)
+
+
+def record_scope(s: Session, tenant: Tenant) -> tuple[tuple[uuid.UUID, ...], tuple[uuid.UUID, ...]]:
+    """Records a request on this record may read and write, besides the record itself.
+
+    A family reads and writes the companies it owns (its team works on them). A deal reads its
+    target and client parties and writes only a deal-only target. A company sees only itself.
+    """
+    if tenant.kind == "company":
+        return (), ()
+    links = s.scalars(select(TenantLink).where(TenantLink.from_tenant_id == tenant.id)).all()
+    if tenant.kind == "family":
+        owned = tuple(lk.to_tenant_id for lk in links if lk.relation == "owner")
+        return owned, owned
+    # A deal also reads the companies its client families own, for the structure charts.
+    parties = [lk.to_tenant_id for lk in links if lk.relation == "party"]
+    linked: list[uuid.UUID] = (
+        list(
+            s.scalars(
+                select(TenantLink.to_tenant_id).where(
+                    TenantLink.from_tenant_id.in_(parties), TenantLink.relation == "owner"
+                )
+            )
+        )
+        if parties
+        else []
+    )
+    read = tuple(dict.fromkeys([lk.to_tenant_id for lk in links] + linked))
+    return read, tuple(lk.to_tenant_id for lk in links if lk.inherit)
 
 
 def firm_session(p: Principal = Depends(current_principal)) -> Iterator[Session]:
@@ -83,6 +156,21 @@ def firm_session(p: Principal = Depends(current_principal)) -> Iterator[Session]
         s.close()
 
 
+def full_scope(
+    s: Session,
+    tenant: Tenant,
+    make: Any,
+) -> tuple[tuple[uuid.UUID, ...], tuple[uuid.UUID, ...]]:
+    """record_scope, run a second time for a deal once its parties are readable (their own
+    company links become visible then)."""
+    read, write = record_scope(s, tenant)
+    if tenant.kind == "deal":
+        s.commit()
+        s.info["scope"] = make(read, write)
+        read, write = record_scope(s, tenant)
+    return read, write
+
+
 def tenant_context(
     tenant_id: str, request: Request, p: Principal = Depends(current_principal)
 ) -> Iterator[TenantContext]:
@@ -93,27 +181,35 @@ def tenant_context(
     # Membership check runs before the tenant scope is set: scope carries only the user.
     s = new_session(principal_scope(p))
     try:
-        member = s.scalars(
-            select(TenantMember).where(
-                TenantMember.tenant_id == tid,
-                or_(TenantMember.user_oid == p.oid, TenantMember.email == p.email),
-            )
-        ).first()
+        has_access, role = record_role(s, p, tid)
         is_firmwide = bool(p.roles & ALL_TENANT_ROLES)
-        if member is None and not is_firmwide:
+        if not has_access and not is_firmwide:
             raise NOT_FOUND
         if not p.roles:
             raise NOT_FOUND
-        if member is not None and member.user_oid is None:
+        for member in s.scalars(
+            select(TenantMember).where(_mine(p), TenantMember.user_oid.is_(None))
+        ):
             member.user_oid = p.oid  # bind email-invited membership to the Entra object id
-        s.commit()
-        s.info["scope"] = principal_scope(p, str(tid))
         tenant = s.get(Tenant, tid)
-        if tenant is None:
+        if tenant is None or tenant.status == "deleted":
             raise NOT_FOUND
+        read, write = full_scope(
+            s, tenant, lambda r, w: principal_scope(p, str(tid), (tid, *r), (tid, *w))
+        )
+        s.commit()
+        s.info["scope"] = principal_scope(p, str(tid), (tid, *read), (tid, *write))
+        tenant = s.get(Tenant, tid)
+        assert tenant is not None
         ip = request.client.host if request.client else ""
         yield TenantContext(
-            db=s, principal=p, tenant=tenant, plan_role=member.plan_role if member else None, ip=ip
+            db=s,
+            principal=p,
+            tenant=tenant,
+            plan_role=role,
+            ip=ip,
+            read_ids=read,
+            write_ids=write,
         )
         s.commit()
     except Exception:
@@ -121,3 +217,34 @@ def tenant_context(
         raise
     finally:
         s.close()
+
+
+def system_scope(tenant_id: str, user_oid: str = "", user_email: str = "") -> DbScope:
+    """Scope for background work on a record: the same records a request on it may use."""
+    tid = uuid.UUID(tenant_id)
+    s = new_session(DbScope(tenant_id=tenant_id))
+    try:
+        tenant = s.get(Tenant, tid)
+        read, write = (
+            full_scope(
+                s,
+                tenant,
+                lambda r, w: DbScope(
+                    tenant_id=tenant_id,
+                    read_tenants=tuple(str(x) for x in (tid, *r)),
+                    write_tenants=tuple(str(x) for x in (tid, *w)),
+                ),
+            )
+            if tenant is not None
+            else ((), ())
+        )
+        s.commit()
+    finally:
+        s.close()
+    return DbScope(
+        tenant_id=tenant_id,
+        user_oid=user_oid,
+        user_email=user_email,
+        read_tenants=tuple(str(x) for x in (tid, *read)),
+        write_tenants=tuple(str(x) for x in (tid, *write)),
+    )

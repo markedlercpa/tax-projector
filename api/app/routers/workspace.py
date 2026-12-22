@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import crypto
+from app import audit, crypto
 from app.models import (
     AuditEvent,
     Entity,
@@ -16,6 +16,7 @@ from app.models import (
     Plan,
     QboConnection,
     Taxpayer,
+    Tenant,
     TenantMember,
     owner_kind,
 )
@@ -38,7 +39,7 @@ from app.schemas import (
     TaxpayerUpdate,
     TenantUpdate,
 )
-from app.services import deletion
+from app.services import deletion, records
 from app.services.periods import plan_periods
 from app.tenancy import TenantContext, tenant_context
 
@@ -58,6 +59,7 @@ def member_out(m: TenantMember) -> dict[str, Any]:
 def entity_out(e: Entity, conn: QboConnection | None = None) -> dict[str, Any]:
     return {
         "id": str(e.id),
+        "company_id": str(e.tenant_id),
         "legal_name": e.legal_name,
         "return_form": e.return_form,
         "fye_month": e.fye_month,
@@ -169,8 +171,13 @@ def entities(ctx: TenantContext = Depends(tenant_context)) -> list[dict[str, Any
 @router.post("/entities", status_code=201)
 def add_entity(body: EntityCreate, ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
     ctx.require(Action.CREATE_WORKSPACE)
+    if ctx.kind != "family":
+        raise HTTPException(409, "Add companies from the family that owns them")
+    # Each company is its own record with its own team, linked to the family that owns it.
+    company = records.new_record(ctx, "company", body.legal_name)
+    records.link(ctx, ctx.tenant_id, company.id, "owner", inherit=True, pct=Decimal(0))
     e = Entity(
-        tenant_id=ctx.tenant_id,
+        tenant_id=company.id,
         legal_name=body.legal_name.strip(),
         return_form=body.return_form,
         fye_month=body.fye_month,
@@ -182,10 +189,20 @@ def add_entity(body: EntityCreate, ctx: TenantContext = Depends(tenant_context))
         diagram_y=body.diagram_y,
     )
     if body.ein:
-        e.ein_enc = crypto.encrypt(str(ctx.tenant_id), "ein", body.ein.replace("-", ""))
+        e.ein_enc = crypto.encrypt(str(company.id), "ein", body.ein.replace("-", ""))
     ctx.db.add(e)
     ctx.db.flush()
     ctx.audit("entity.create", "entity", e.id, after=entity_out(e))
+    audit.record(
+        ctx.db,
+        tenant_id=company.id,
+        user_oid=ctx.principal.oid,
+        action="tenant.create",
+        object_type="tenant",
+        object_id=company.id,
+        after={"name": company.name, "kind": "company", "family_id": str(ctx.tenant_id)},
+        ip=ctx.ip,
+    )
     return entity_out(e)
 
 
@@ -199,7 +216,9 @@ def update_entity(
         raise HTTPException(422, "Nothing to update")
     before = entity_out(e)
     if body.fye_month is not None and body.fye_month != e.fye_month:
-        for p in ctx.db.scalars(select(Plan)):
+        for p in ctx.db.scalars(
+            select(Plan).where(Plan.tenant_id.in_((*ctx.write_ids, ctx.tenant_id)))
+        ):
             try:
                 plan_periods(p.tax_year, body.fye_month, p.ytd_period_end)
             except ValueError as ex:
@@ -207,11 +226,12 @@ def update_entity(
         e.fye_month = body.fye_month
     if body.legal_name is not None:
         e.legal_name = body.legal_name.strip()
+        company = ctx.db.get(Tenant, e.tenant_id)
+        if company is not None and company.kind == "company" and ctx.writable(company.id):
+            company.name = e.legal_name
     if body.ein is not None:
         e.ein_enc = (
-            crypto.encrypt(str(ctx.tenant_id), "ein", body.ein.replace("-", ""))
-            if body.ein
-            else None
+            crypto.encrypt(str(e.tenant_id), "ein", body.ein.replace("-", "")) if body.ein else None
         )
     if body.return_form is not None:
         e.return_form = body.return_form
@@ -236,7 +256,23 @@ def delete_entity(entity_id: str, ctx: TenantContext = Depends(tenant_context)) 
     if conn is not None and conn.status != "disconnected":
         raise HTTPException(409, "Disconnect QuickBooks for this entity before deleting it")
     before = entity_out(e, conn)
+    company = ctx.db.get(Tenant, e.tenant_id)
+    others = [
+        lk for lk in records.owner_links(ctx, e.tenant_id) if lk.from_tenant_id != ctx.tenant_id
+    ]
+    if company is not None and company.kind == "company" and (others or ctx.kind != "family"):
+        # Shared with another family (or removed from a company record): this family stops
+        # owning it. The company, its books and its other owners are untouched.
+        if ctx.kind != "family":
+            raise HTTPException(409, "Delete a company from the family that owns it")
+        counts = deletion.unlink_entity(ctx.db, e, ctx.tenant_id)
+        ctx.audit("entity.unlink", "entity", entity_id, before=before | {"removed": counts})
+        return
     counts = deletion.delete_entity(ctx.db, e)
+    if company is not None and company.kind == "company":
+        for lk in records.owner_links(ctx, company.id):
+            ctx.db.delete(lk)
+        company.status = "deleted"
     ctx.audit("entity.delete", "entity", entity_id, before=before | {"removed": counts})
 
 
@@ -397,6 +433,7 @@ def add_ownership(
     except IntegrityError as ex:
         raise HTTPException(409, "This owner already has a share of this entity") from ex
     out = ownership_out(o)
+    records.refresh_family_pct(ctx, e.tenant_id, e.id)
     ctx.audit("ownership.create", "ownership", o.id, after=out)
     return out
 
@@ -418,6 +455,7 @@ def update_ownership(
         o.limited_partner = body.limited_partner
     ctx.db.flush()
     out = ownership_out(o)
+    _refresh_pct(ctx, o.owned_entity_id)
     ctx.audit("ownership.update", "ownership", o.id, before, out)
     return out
 
@@ -427,7 +465,16 @@ def remove_ownership(ownership_id: str, ctx: TenantContext = Depends(tenant_cont
     ctx.require(Action.CREATE_WORKSPACE)
     o = get_or_404(ctx, Ownership, ownership_id)
     ctx.audit("ownership.remove", "ownership", o.id, before=ownership_out(o))
+    owned = o.owned_entity_id
     ctx.db.delete(o)
+    ctx.db.flush()
+    _refresh_pct(ctx, owned)
+
+
+def _refresh_pct(ctx: TenantContext, entity_id: Any) -> None:
+    e = ctx.db.get(Entity, entity_id)
+    if e is not None:
+        records.refresh_family_pct(ctx, e.tenant_id, e.id)
 
 
 @router.get("/structure")
@@ -681,7 +728,12 @@ def fill_other_owners(
 
 @router.get("/plans")
 def plans(ctx: TenantContext = Depends(tenant_context)) -> list[dict[str, Any]]:
-    return [plan_out(p) for p in ctx.db.scalars(select(Plan).order_by(Plan.tax_year.desc()))]
+    return [
+        plan_out(p)
+        for p in ctx.db.scalars(
+            select(Plan).where(Plan.tenant_id == ctx.tenant_id).order_by(Plan.tax_year.desc())
+        )
+    ]
 
 
 @router.post("/plans", status_code=201)
@@ -746,7 +798,7 @@ def delete_plan(plan_id: str, ctx: TenantContext = Depends(tenant_context)) -> N
 def activity(ctx: TenantContext = Depends(tenant_context)) -> list[dict[str, Any]]:
     rows = ctx.db.scalars(
         select(AuditEvent)
-        .where(AuditEvent.tenant_id == ctx.tenant_id)
+        .where(AuditEvent.tenant_id.in_((ctx.tenant_id, *ctx.read_ids)))
         .order_by(AuditEvent.id.desc())
         .limit(200)
     )

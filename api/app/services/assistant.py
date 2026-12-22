@@ -343,7 +343,7 @@ def _read(ctx: TenantContext, plan: Plan, name: str, a: _In) -> Any:
         from app.routers import books as books_api
 
         ent = ctx.db.get(Entity, uuid.UUID(a.entity_id))
-        if ent is None or ent.tenant_id != ctx.tenant_id:
+        if ent is None or not ctx.readable(ent.tenant_id):
             raise ToolError("Not found in this plan")
         loaded = [
             books_api.batch(b["id"], ctx)

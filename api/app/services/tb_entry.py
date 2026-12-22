@@ -65,7 +65,7 @@ def enter_tb(db: Session, plan: Plan, entity: Entity, body: TbEntry, actor: str)
         acct = by_key.get(key)
         if acct is None:
             acct = Account(
-                tenant_id=plan.tenant_id, entity_id=entity.id, source_account_id=key, name=name
+                tenant_id=entity.tenant_id, entity_id=entity.id, source_account_id=key, name=name
             )
             db.add(acct)
             by_key[key] = acct

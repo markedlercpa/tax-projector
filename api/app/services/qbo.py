@@ -116,7 +116,7 @@ def pull_books(db: Session, batch: ImportBatch, actor: str) -> None:
             acct = by_source.get(row.source_account_id)
             if acct is None:
                 acct = Account(
-                    tenant_id=batch.tenant_id,
+                    tenant_id=entity.tenant_id,
                     entity_id=entity.id,
                     source_account_id=row.source_account_id,
                     name=row.name,

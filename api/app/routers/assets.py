@@ -59,7 +59,7 @@ def add_asset(
     ctx.require(Action.EDIT_PLAN_DATA)
     e = get_or_404(ctx, Entity, entity_id)
     a = FixedAsset(
-        tenant_id=ctx.tenant_id,
+        tenant_id=e.tenant_id,
         entity_id=e.id,
         description=body.description.strip(),
         class_key=body.class_key,
@@ -141,7 +141,7 @@ def import_assets(
     if len(rows) > 2000:
         raise HTTPException(422, "Import at most 2,000 assets at a time.")
     for r in rows:
-        ctx.db.add(FixedAsset(tenant_id=ctx.tenant_id, entity_id=e.id, note="", **r))
+        ctx.db.add(FixedAsset(tenant_id=e.tenant_id, entity_id=e.id, note="", **r))
     ctx.db.flush()
     ctx.audit(
         "asset.import",

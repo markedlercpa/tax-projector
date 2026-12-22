@@ -29,6 +29,28 @@ MATRIX: dict[Action, frozenset[str]] = {
 # Within a tenant, a Preparer may edit only with the preparer plan role (assigned plans).
 PREPARER_EDIT_PLAN_ROLES = frozenset({"preparer", "manager", "partner"})
 
+# Each family, company and deal has its own team, and each member has a role on that record.
+# The record role and the firm role must both allow an action (the firm role is a ceiling).
+RECORD_ROLES = ("partner", "manager", "preparer", "viewer")
+RECORD_ROLE_RANK = {r: i for i, r in enumerate(reversed(RECORD_ROLES))}
+RECORD_TO_FIRM = {
+    "partner": "Partner",
+    "manager": "Manager",
+    "preparer": "Preparer",
+    "viewer": "Viewer",
+}
+# Firm-level actions are decided by the firm role alone.
+FIRM_ONLY_ACTIONS = frozenset({Action.EDIT_RATE_TABLES, Action.MANAGE_CONNECTIONS})
+
+
+def best_role(roles: list[str]) -> str | None:
+    known = [r for r in roles if r in RECORD_ROLE_RANK]
+    return max(known, key=lambda r: RECORD_ROLE_RANK[r]) if known else None
+
+
+def record_allows(record_role: str, action: Action) -> bool:
+    return RECORD_TO_FIRM.get(record_role, "") in MATRIX[action]
+
 
 def allowed(roles: frozenset[str], action: Action) -> bool:
     return bool(roles & MATRIX[action])

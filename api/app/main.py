@@ -4,7 +4,18 @@ import logging
 
 from fastapi import FastAPI
 
-from app.routers import assets, assistant, books, finance, firm, plan, qbo, workspace
+from app.routers import (
+    assets,
+    assistant,
+    books,
+    deals,
+    finance,
+    firm,
+    plan,
+    qbo,
+    records,
+    workspace,
+)
 
 logging.basicConfig(level=logging.INFO)
 
@@ -26,6 +37,8 @@ def create_app() -> FastAPI:
     app.include_router(assistant.router)
     app.include_router(assets.router)
     app.include_router(finance.router)
+    app.include_router(records.router)
+    app.include_router(deals.router)
     return app
 
 

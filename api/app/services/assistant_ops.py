@@ -296,7 +296,11 @@ def _get(ctx: TenantContext, model: Any, id_: str | None, names: Names) -> tuple
         obj = ctx.db.get(model, uuid.UUID(id_))
     except ValueError:
         obj = None
-    if obj is None or getattr(obj, "tenant_id", None) != ctx.tenant_id:
+    from app.routers.common import COMPANY_ROWS
+
+    tid = getattr(obj, "tenant_id", None)
+    ok = ctx.readable(tid) if model.__name__ in COMPANY_ROWS else tid == ctx.tenant_id
+    if obj is None or not ok:
         raise OpError(f"No such {model.__tablename__} id {id_} in this client")
     return obj, _display(obj)
 

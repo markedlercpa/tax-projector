@@ -29,6 +29,7 @@ from app.models import (
     TaxRate,
     TbLine,
     Tenant,
+    TenantLink,
 )
 
 SEED_DIR = Path(__file__).resolve().parents[2] / "seed"
@@ -124,11 +125,22 @@ BS_FIXED = [  # name, type, category, debit-side?, amount
 ]
 
 
-def seed_sample(db: Session, tid: uuid.UUID) -> None:
+def seed_sample(db: Session, tid: uuid.UUID, cid: uuid.UUID) -> None:
     db.add(Tenant(id=tid, name=SAMPLE_TENANT, ignition_link="", created_by=SEED_ACTOR))
+    db.add(Tenant(id=cid, name=SAMPLE_ENTITY, kind="company", created_by=SEED_ACTOR))
     db.flush()
+    db.add(
+        TenantLink(
+            from_tenant_id=tid,
+            to_tenant_id=cid,
+            relation="owner",
+            inherit=True,
+            pct=Decimal("100"),
+            created_by=SEED_ACTOR,
+        )
+    )
     ent = Entity(
-        tenant_id=tid,
+        tenant_id=cid,
         legal_name=SAMPLE_ENTITY,
         return_form="1120-S",
         fye_month=12,
@@ -168,7 +180,7 @@ def seed_sample(db: Session, tid: uuid.UUID) -> None:
         + [("Checking", "Bank", "BS_ASSET")]
     ):
         a = Account(
-            tenant_id=tid,
+            tenant_id=cid,
             entity_id=ent.id,
             source_account_id=f"SEED-{i + 1}",
             name=name,
@@ -260,9 +272,10 @@ def main() -> None:
     with scoped_session(DbScope(all_tenants=True)) as db:
         exists = db.scalars(select(Tenant.id).where(Tenant.name == SAMPLE_TENANT)).first()
     if exists is None:
-        tid = uuid.uuid4()
-        with scoped_session(DbScope(tenant_id=str(tid))) as db:
-            seed_sample(db, tid)
+        tid, cid = uuid.uuid4(), uuid.uuid4()
+        ids = (str(tid), str(cid))
+        with scoped_session(DbScope(tenant_id=str(tid), read_tenants=ids, write_tenants=ids)) as db:
+            seed_sample(db, tid, cid)
     print("seed complete")
 
 

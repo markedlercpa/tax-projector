@@ -17,13 +17,14 @@ from app.models import (
     Tenant,
 )
 from app.services import qbo as qbo_service
+from app.tenancy import system_scope
 
 log = logging.getLogger("worker")
 JOB_ACTOR = "job:worker"
 
 
 def pull_books(tenant_id: str, batch_id: str, actor: str) -> None:
-    scope = DbScope(tenant_id=tenant_id)
+    scope = system_scope(tenant_id)
     try:
         with scoped_session(scope) as db:
             batch = db.get(ImportBatch, uuid.UUID(batch_id))
@@ -57,7 +58,7 @@ def pull_finance(
     from app.models import Entity
     from app.services import finance as fin
 
-    scope = DbScope(tenant_id=tenant_id)
+    scope = system_scope(tenant_id)
     try:
         with scoped_session(scope) as db:
             e = db.get(Entity, uuid.UUID(entity_id))
@@ -85,7 +86,7 @@ def pull_finance(
 
 
 def refresh_connection(tenant_id: str, entity_id: str, actor: str = JOB_ACTOR) -> bool:
-    with scoped_session(DbScope(tenant_id=tenant_id)) as db:
+    with scoped_session(system_scope(tenant_id)) as db:
         conn = db.scalars(
             select(QboConnection).where(QboConnection.entity_id == uuid.UUID(entity_id))
         ).first()
@@ -115,7 +116,7 @@ def refresh_all() -> dict[str, int]:
 def render_pdf(tenant_id: str, deliverable_id: str) -> None:
     from app.pdf import html_to_pdf, render_plan_html
 
-    scope = DbScope(tenant_id=tenant_id)
+    scope = system_scope(tenant_id)
     try:
         with scoped_session(scope) as db:
             d = db.get(Deliverable, uuid.UUID(deliverable_id))

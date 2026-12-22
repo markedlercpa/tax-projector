@@ -42,6 +42,9 @@ class DbScope:
     user_oid: str = ""
     user_email: str = ""
     all_tenants: bool = False
+    # Records this session may read and write. Empty means just tenant_id.
+    read_tenants: tuple[str, ...] = ()
+    write_tenants: tuple[str, ...] = ()
 
 
 def _apply_scope(session: Session, _tx: Any, conn: Connection) -> None:
@@ -49,13 +52,16 @@ def _apply_scope(session: Session, _tx: Any, conn: Connection) -> None:
     conn.execute(
         text(
             "SELECT set_config('app.tenant_id', :t, true), set_config('app.user_oid', :o, true),"
-            " set_config('app.user_email', :e, true), set_config('app.all_tenants', :a, true)"
+            " set_config('app.user_email', :e, true), set_config('app.all_tenants', :a, true),"
+            " set_config('app.read_tenants', :r, true), set_config('app.write_tenants', :w, true)"
         ),
         {
             "t": scope.tenant_id,
             "o": scope.user_oid,
             "e": scope.user_email.lower(),
             "a": "on" if scope.all_tenants else "off",
+            "r": ",".join(scope.read_tenants),
+            "w": ",".join(scope.write_tenants),
         },
     )
 

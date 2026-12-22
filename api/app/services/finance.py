@@ -677,11 +677,20 @@ def adjustments(db: Session, entity: Entity) -> list[QofeAdjustment]:
     )
 
 
-def qofe_view(db: Session, entity: Entity, as_of: date | None) -> dict[str, Any]:
+def qofe_view(
+    db: Session,
+    entity: Entity,
+    as_of: date | None,
+    extra: list[Any] | None = None,
+    val_in: dict[str, Any] | None = None,
+    dscr_in: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Rolling QofE for a company. A deal passes its own diligence adjustments (``extra``) and
+    its own valuation and DSCR inputs on top of the company's books and adjustments."""
     ps = periods(db, entity)
-    adj = adjustments(db, entity)
-    val_in = settings(db, entity, "valuation")
-    dscr_in = settings(db, entity, "dscr")
+    adj = [*adjustments(db, entity), *(extra or [])]
+    val_in = settings(db, entity, "valuation") if val_in is None else val_in
+    dscr_in = settings(db, entity, "dscr") if dscr_in is None else dscr_in
     base = {
         "adjustments": [
             {

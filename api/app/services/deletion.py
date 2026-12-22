@@ -101,3 +101,33 @@ def delete_taxpayer(db: Session, taxpayer: Taxpayer) -> dict[str, int]:
     db.delete(taxpayer)
     db.flush()
     return counts
+
+
+def unlink_entity(db: Session, entity: Entity, family_id: Any) -> dict[str, int]:
+    """A family stops owning a shared company: remove the family's own rows for it (its people's
+    shares, its plans' books and inputs for the company) and the family's link. The company and
+    its data stay for its other owners."""
+    from app.models import TenantLink
+
+    eid = entity.id
+    own = (Ownership.tenant_id == family_id) & (
+        (Ownership.owned_entity_id == eid) | (Ownership.owner_entity_id == eid)
+    )
+    counts = {"ownership": _count(db, select(Ownership.id).where(own))}
+    plans = select(Plan.id).where(Plan.tenant_id == family_id)
+    db.execute(delete(TbLine).where(TbLine.entity_id == eid, TbLine.tenant_id == family_id))
+    db.execute(
+        delete(ImportBatch).where(ImportBatch.entity_id == eid, ImportBatch.plan_id.in_(plans))
+    )
+    for model in (ProjectionLine, ManualAdjustment, BookTaxItem, PlanInput):
+        db.execute(delete(model).where(model.entity_id == eid, model.plan_id.in_(plans)))
+    db.execute(delete(Ownership).where(own))
+    db.execute(
+        delete(TenantLink).where(
+            TenantLink.from_tenant_id == family_id,
+            TenantLink.to_tenant_id == entity.tenant_id,
+            TenantLink.relation == "owner",
+        )
+    )
+    db.flush()
+    return counts

@@ -24,7 +24,14 @@ from app.routers.common import get_or_404, parse_id
 from app.schemas import Strict
 from app.services import assistant
 from app.services import assistant_files as files
-from app.tenancy import NOT_FOUND, TenantContext, principal_scope, tenant_context
+from app.tenancy import (
+    NOT_FOUND,
+    TenantContext,
+    full_scope,
+    principal_scope,
+    record_role,
+    tenant_context,
+)
 
 router = APIRouter(prefix="/t/{tenant_id}/plans/{plan_id}/assistant")
 log = logging.getLogger("assistant")
@@ -146,15 +153,39 @@ def _work(
     principal: Principal, tenant_id: uuid.UUID, plan_id: uuid.UUID, thread_id: uuid.UUID
 ) -> None:
     """Runs after the response: its own session, scoped to the same user and client."""
-    s = new_session(principal_scope(principal, str(tenant_id)))
+    s = new_session(principal_scope(principal))
     try:
+        _ok, role = record_role(s, principal, tenant_id)
+        base = s.get(Tenant, tenant_id)
+        read, write = (
+            full_scope(
+                s,
+                base,
+                lambda r, w: principal_scope(
+                    principal, str(tenant_id), (tenant_id, *r), (tenant_id, *w)
+                ),
+            )
+            if base is not None
+            else ((), ())
+        )
+        s.commit()
+        s.info["scope"] = principal_scope(
+            principal, str(tenant_id), (tenant_id, *read), (tenant_id, *write)
+        )
         tenant = s.get(Tenant, tenant_id)
         plan = s.get(Plan, plan_id)
         t = s.get(AssistantThread, thread_id)
         if tenant is None or plan is None or t is None:
             return
-        ctx = TenantContext(db=s, principal=principal, tenant=tenant, plan_role=None, ip="")
-        ctx.plan_role = _plan_role(s, principal, tenant_id)
+        ctx = TenantContext(
+            db=s,
+            principal=principal,
+            tenant=tenant,
+            plan_role=role,
+            ip="",
+            read_ids=read,
+            write_ids=write,
+        )
         try:
             assistant.run_turn(ctx, plan, t)
         except Exception as e:  # report any failure in the chat
@@ -169,20 +200,6 @@ def _work(
         s.commit()
     finally:
         s.close()
-
-
-def _plan_role(s: Any, p: Principal, tenant_id: uuid.UUID) -> str | None:
-    from sqlalchemy import or_
-
-    from app.models import TenantMember
-
-    m = s.scalars(
-        select(TenantMember).where(
-            TenantMember.tenant_id == tenant_id,
-            or_(TenantMember.user_oid == p.oid, TenantMember.email == p.email),
-        )
-    ).first()
-    return m.plan_role if m else None
 
 
 def _error_text(e: Exception) -> str:

@@ -26,6 +26,7 @@ def tenant_out(t: Tenant) -> dict[str, Any]:
         "name": t.name,
         "ignition_link": t.ignition_link,
         "status": t.status,
+        "kind": t.kind,
         "created_at": t.created_at.isoformat(),
     }
 
@@ -68,7 +69,7 @@ def list_tenants(
 ) -> list[dict[str, Any]]:
     if not p.roles:
         return []
-    rows = db.scalars(select(Tenant).order_by(Tenant.name)).all()
+    rows = db.scalars(select(Tenant).where(Tenant.status != "deleted").order_by(Tenant.name)).all()
     return [tenant_out(t) for t in rows]
 
 

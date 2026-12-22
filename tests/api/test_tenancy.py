@@ -119,9 +119,10 @@ def test_random_tenant_404(partner: Any) -> None:
 
 def test_rls_enforced_in_database(database: str, sample: dict[str, Any]) -> None:
     from app.db import DbScope, scoped_session
+    from app.tenancy import system_scope
 
     other = str(uuid.uuid4())
-    with scoped_session(DbScope(tenant_id=sample["tenant_id"])) as db:
+    with scoped_session(system_scope(sample["tenant_id"])) as db:
         assert db.execute(text("select count(*) from entity")).scalar() == 1
         assert db.execute(text("select count(*) from tb_line")).scalar() > 0
     with scoped_session(DbScope(tenant_id=other)) as db:

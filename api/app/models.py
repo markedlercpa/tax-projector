@@ -87,6 +87,23 @@ class Tenant(Base):
     name: Mapped[str] = mapped_column(Text)
     ignition_link: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(Text, default="active")
+    kind: Mapped[str] = mapped_column(Text, default="family")
+    parent_deal_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class TenantLink(Base):
+    """A family owns a company; a deal has a target company and client parties."""
+
+    __tablename__ = "tenant_link"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    from_tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenant.id"))
+    to_tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenant.id"))
+    relation: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text, default="")
+    inherit: Mapped[bool] = mapped_column(default=False)
+    pct: Mapped[Decimal | None] = mapped_column(Numeric(9, 4))
     created_by: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
@@ -554,3 +571,79 @@ def owner_kind(o: Ownership) -> str:
     if o.owner_taxpayer_id:
         return "taxpayer"
     return "outside" if o.owner_outside_id else "entity"
+
+
+class Deal(Base):
+    __tablename__ = "deal"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    side: Mapped[str] = mapped_column(Text)
+    stage: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="active")
+    description: Mapped[str] = mapped_column(Text, default="")
+    dates: Mapped[Any] = mapped_column(JSONB, default=dict)
+    terms: Mapped[Any] = mapped_column(JSONB, default=dict)
+    nwc: Mapped[Any] = mapped_column(JSONB, default=dict)
+    structure: Mapped[Any] = mapped_column(JSONB, default=dict)
+    valuation_inputs: Mapped[Any] = mapped_column(JSONB, default=dict)
+    dscr_inputs: Mapped[Any] = mapped_column(JSONB, default=dict)
+    tax_inputs: Mapped[Any] = mapped_column(JSONB, default=dict)
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    updated_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class DealRequest(Base):
+    __tablename__ = "deal_request"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    position: Mapped[int] = mapped_column(default=0)
+    category: Mapped[str] = mapped_column(Text)
+    request: Mapped[str] = mapped_column(Text)
+    owner: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(Text, default="requested")
+    due_date: Mapped[date | None]
+    notes: Mapped[str] = mapped_column(Text, default="")
+    updated_by: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class DealAdjustment(Base):
+    """A diligence adjustment to the target's EBITDA, on top of the company's own."""
+
+    __tablename__ = "deal_adjustment"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    period_end: Mapped[date]
+    category: Mapped[str] = mapped_column(Text)
+    label: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(Money)
+    support: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class DealValuation(Base):
+    __tablename__ = "deal_valuation"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    as_of: Mapped[date]
+    method: Mapped[str] = mapped_column(Text, default="multiple")
+    ebitda: Mapped[Decimal | None] = mapped_column(Money)
+    multiple: Mapped[Decimal | None] = mapped_column(Numeric(9, 3))
+    enterprise_value: Mapped[Decimal] = mapped_column(Money)
+    equity_value: Mapped[Decimal | None] = mapped_column(Money)
+    source: Mapped[str] = mapped_column(Text, default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class DealSnapshot(Base):
+    __tablename__ = "deal_snapshot"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    label: Mapped[str] = mapped_column(Text, default="")
+    data: Mapped[Any] = mapped_column(JSONB)
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)

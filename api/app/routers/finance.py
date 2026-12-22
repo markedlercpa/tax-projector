@@ -351,7 +351,7 @@ def add_task(
     ctx.require(Action.EDIT_PLAN_DATA)
     c = _open_close(ctx, close_id)
     pos = max((t.position for t in fin.close_tasks(ctx.db, c)), default=-1) + 1
-    t = CloseTask(tenant_id=ctx.tenant_id, close_id=c.id, position=pos, **body.model_dump())
+    t = CloseTask(tenant_id=c.tenant_id, close_id=c.id, position=pos, **body.model_dump())
     ctx.db.add(t)
     ctx.db.flush()
     ctx.audit("close.task_add", "close_task", t.id, after=body.model_dump())
@@ -529,7 +529,7 @@ def set_value(
         )
     ).first()
     if v is None:
-        v = FinMeasurableValue(tenant_id=ctx.tenant_id, measurable_id=m.id, period_end=period_end)
+        v = FinMeasurableValue(tenant_id=m.tenant_id, measurable_id=m.id, period_end=period_end)
         ctx.db.add(v)
     v.value = Decimal(body.value)
     v.note = body.note
@@ -677,7 +677,7 @@ def add_adjustment(
     ctx.require(Action.EDIT_PLAN_DATA)
     e = _entity(ctx, entity_id)
     a = QofeAdjustment(
-        tenant_id=ctx.tenant_id,
+        tenant_id=e.tenant_id,
         entity_id=e.id,
         period_end=body.period_end,
         category=body.category,

@@ -21,9 +21,10 @@ def test_connect_stores_encrypted_token(
     assert c["realm_id"] == "9130000000001" and c["connected_by"]
     from sqlalchemy import text
 
-    from app.db import DbScope, scoped_session
+    from app.db import scoped_session
+    from app.tenancy import system_scope
 
-    with scoped_session(DbScope(tenant_id=workspace["tenant"]["id"])) as db:
+    with scoped_session(system_scope(workspace["tenant"]["id"])) as db:
         blob = db.execute(text("select refresh_token_enc from qbo_connection")).scalar()
     assert blob and b"rt-0" not in blob
     assert "refresh" not in str(c).lower() or "last_refresh_at" in str(c)
@@ -160,8 +161,9 @@ def test_disconnect_revokes_and_deletes(
     from sqlalchemy import text
 
     from app.db import DbScope, scoped_session
+    from app.tenancy import system_scope
 
-    with scoped_session(DbScope(tenant_id=workspace["tenant"]["id"])) as db:
+    with scoped_session(system_scope(workspace["tenant"]["id"])) as db:
         assert db.execute(text("select refresh_token_enc from qbo_connection")).scalar() is None
     with scoped_session(DbScope()) as db:
         assert (
