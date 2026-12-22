@@ -1,19 +1,22 @@
 import { cx } from "@/components/ui";
 
-/** Edler Zain wordmark, a hairline divider, then the Atlas name. */
+/** Edler Zain compact logo, a hairline divider, then the Atlas name. */
 export default function AtlasLogo({ size = "md" }: { size?: "md" | "lg" }) {
   const lg = size === "lg";
   return (
     <span className="flex items-center gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/edler-zain-wordmark.png"
+        src="/edler-zain-logo.svg"
         alt="Edler Zain"
-        width={lg ? 131 : 107}
-        height={lg ? 22 : 18}
-        className={cx("block w-auto", lg ? "h-[22px]" : "h-[18px]")}
+        width={lg ? 105 : 82}
+        height={lg ? 36 : 28}
+        className={cx("block w-auto", lg ? "h-9" : "h-7")}
       />
-      <span aria-hidden className="h-5 w-px bg-slate-300" />
+      <span
+        aria-hidden
+        className={cx("w-px bg-slate-300", lg ? "h-8" : "h-6")}
+      />
       <span
         className={cx(
           "font-semibold tracking-[-0.02em] text-brand-600",

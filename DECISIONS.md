@@ -245,5 +245,5 @@ picks the simplest option that keeps the rules in CLAUDE.md.
 
 ## Atlas brand (12/22/26, at Mark's request)
 
-118. **The app is named Atlas.** The header and sign-in screen show the Edler Zain wordmark (from the Edler Zain Design System, sized down to 600 px wide), a hairline divider and "Atlas" in Geist. No separate Atlas logo exists yet; replace `web/public/edler-zain-wordmark.png` and `web/components/AtlasLogo.tsx` when one is made.
+118. **The app is named Atlas.** The header and sign-in screen show the Edler Zain compact logo (mark and stacked name, SVG supplied by Mark, `web/public/edler-zain-logo.svg`), a hairline divider and "Atlas" in Geist (`web/components/AtlasLogo.tsx`).
 119. **Type is Geist with Geist Mono for figures** (option D of the Atlas font preview, chosen by Mark). This departs from the firm's web standard of Archia headings and Plus Jakarta Sans body, by Mark's decision for this app. Numbers marked `tabular-nums` or `.num` use Geist Mono so columns line up. The background stays white; the primary color is the firm's teal (#014751) with the firm green (#37A18B) as the focus accent, replacing the earlier indigo.
