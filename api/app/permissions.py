@@ -13,6 +13,7 @@ class Action(StrEnum):
     EDIT_RATE_TABLES = "edit_rate_tables"
     VIEW = "view"
     MANAGE_CONNECTIONS = "manage_connections"
+    CLOSE_BOOKS = "close_books"  # lock and reopen a month-end close
 
 
 MATRIX: dict[Action, frozenset[str]] = {
@@ -22,6 +23,7 @@ MATRIX: dict[Action, frozenset[str]] = {
     Action.EDIT_RATE_TABLES: frozenset({"Admin", "Partner"}),
     Action.VIEW: frozenset(ROLES),
     Action.MANAGE_CONNECTIONS: frozenset({"Admin"}),
+    Action.CLOSE_BOOKS: frozenset({"Partner", "Manager"}),
 }
 
 # Within a tenant, a Preparer may edit only with the preparer plan role (assigned plans).

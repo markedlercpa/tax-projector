@@ -1,0 +1,104 @@
+{% extends "_fin_base.html" %}
+{% block title %}{{ d.entity }} Month-End Financial Report {{ d.period_end }}{% endblock %}
+{% macro pl_rows(cols) %}
+  {% set keys = [("revenue","Revenue"),("cogs","Cost of revenue"),("gross_profit","Gross profit"),
+     ("opex","Operating expenses"),("other_income","Other income"),("other_expense","Other expense"),
+     ("ebitda","EBITDA"),("depreciation","Depreciation and amortization"),("interest","Interest expense"),
+     ("income_tax","Income taxes"),("net_income","Net income")] %}
+  {% for k, label in keys %}
+  <tr class="{{ 'total' if k in ('gross_profit','ebitda','net_income') else '' }}"><td>{{ label }}</td>
+    {% for c in cols %}<td class="num">{% if c %}{{ c[k] | money }}{% else %}n/a{% endif %}</td>{% endfor %}</tr>
+  {% endfor %}
+{% endmacro %}
+{% block body %}
+<div class="page cover"><div class="content">
+  <p class="muted">DRAFT FOR REVIEW</p>
+  <h1>{{ d.entity }}</h1>
+  <h2>Month-End Financial Report</h2>
+  <p>Month ended {{ d.period_end }}</p>
+  <p>Prepared {{ prepared }}</p>
+  <p style="margin-top: 2in;"><strong>{{ firm_name }}</strong><br>{{ firm_address }}</p>
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Highlights</h2>
+  <div class="grid">
+  {% for k in d.kpis %}
+    <div class="tile"><div class="k">{{ k.label }}</div><div class="v">{{ k.value | num(k.unit) }}</div>
+      <div class="muted">Prior month {{ k.prior | num(k.unit) }}</div></div>
+  {% endfor %}
+  </div>
+  {% if d.commentary %}<h3>Commentary</h3><div class="commentary">{{ d.commentary }}</div>{% endif %}
+  {% if d.flags %}<div class="banner">{% for f in d.flags %}{{ f }}<br>{% endfor %}</div>{% endif %}
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Income Statement</h2>
+  <table>
+    <tr><th></th><th class="num">This month</th><th class="num">Prior month</th><th class="num">Same month last year</th>
+        <th class="num">Year to date</th><th class="num">Prior year to date</th></tr>
+    {{ pl_rows([d.month.summary, d.prior_month.summary if d.prior_month else None,
+                d.prior_year_month.summary if d.prior_year_month else None, d.ytd, d.prior_ytd]) }}
+  </table>
+  <h3>Detail for the month</h3>
+  <table>
+    {% for g in ["revenue","cogs","opex","depreciation","other_income","other_expense","interest","income_tax"] %}
+      {% if d.month.pl_lines[g] %}
+      <tr class="total"><td>{{ d.groups[g] }}</td><td class="num">{{ d.month.pl[g] | money }}</td></tr>
+      {% for l in d.month.pl_lines[g] %}<tr class="sub"><td>{{ l.name }}</td><td class="num">{{ l.amount | money }}</td></tr>{% endfor %}
+      {% endif %}
+    {% endfor %}
+  </table>
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Balance Sheet</h2>
+  <table>
+    <tr><th></th><th class="num">{{ d.period_end }}</th><th class="num">Prior month</th></tr>
+    {% set a = d.month.bs %}{% set p = d.prior_month.bs if d.prior_month else None %}
+    {% for g in ["cash","ar","inventory","other_current_assets","fixed_assets","other_assets"] %}
+    <tr><td>{{ d.groups[g] }}</td><td class="num">{{ a[g] | money }}</td><td class="num">{% if p %}{{ p[g] | money }}{% endif %}</td></tr>
+    {% endfor %}
+    <tr class="total"><td>Total assets</td><td class="num">{{ d.month.summary.total_assets | money }}</td>
+      <td class="num">{% if p %}{{ d.prior_month.summary.total_assets | money }}{% endif %}</td></tr>
+    {% for g in ["ap","credit_cards","accrued_liabilities","deferred_revenue","current_debt","long_term_debt"] %}
+    <tr><td>{{ d.groups[g] }}</td><td class="num">{{ a[g] | money }}</td><td class="num">{% if p %}{{ p[g] | money }}{% endif %}</td></tr>
+    {% endfor %}
+    <tr class="total"><td>Total liabilities</td><td class="num">{{ d.month.summary.total_liabilities | money }}</td>
+      <td class="num">{% if p %}{{ d.prior_month.summary.total_liabilities | money }}{% endif %}</td></tr>
+    <tr class="total"><td>Equity (including income to date)</td><td class="num">{{ d.month.summary.equity | money }}</td>
+      <td class="num">{% if p %}{{ d.prior_month.summary.equity | money }}{% endif %}</td></tr>
+  </table>
+  {% if d.cash_flow %}
+  <h3>Cash flow for the month</h3>
+  <table>
+    <tr><td>Net income</td><td class="num">{{ d.cash_flow.net_income | money }}</td></tr>
+    <tr><td>Depreciation and amortization</td><td class="num">{{ d.cash_flow.depreciation | money }}</td></tr>
+    {% for k, v in d.cash_flow.working_capital.items() %}
+    <tr class="sub"><td>Change in {{ d.groups[k] | lower }}</td><td class="num">{{ v | money }}</td></tr>{% endfor %}
+    <tr class="total"><td>Operating cash flow</td><td class="num">{{ d.cash_flow.operating | money }}</td></tr>
+    <tr><td>Investing</td><td class="num">{{ d.cash_flow.investing | money }}</td></tr>
+    <tr><td>Debt borrowed (repaid)</td><td class="num">{{ d.cash_flow.financing_debt | money }}</td></tr>
+    <tr><td>Owner contributions (distributions)</td><td class="num">{{ d.cash_flow.financing_equity | money }}</td></tr>
+    <tr class="total"><td>Net change in cash</td><td class="num">{{ d.cash_flow.net_change | money }}</td></tr>
+  </table>
+  {% endif %}
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Twelve-Month Trend</h2>
+  <table>
+    <tr><th>Month</th><th class="num">Revenue</th><th class="num">Gross profit</th><th class="num">EBITDA</th>
+        <th class="num">Net income</th><th class="num">Cash</th></tr>
+    {% for t in d.trend %}
+    <tr><td>{{ t.period_end }}</td><td class="num">{{ t.revenue | money }}</td><td class="num">{{ t.gross_profit | money }}</td>
+      <td class="num">{{ t.ebitda | money }}</td><td class="num">{{ t.net_income | money }}</td><td class="num">{{ t.cash | money }}</td></tr>
+    {% endfor %}
+  </table>
+  <h3>Close checks</h3>
+  <table>
+    {% for k, c in d.checks.items() %}<tr><td>{{ k | replace("_", " ") }}</td><td class="{{ c.status }}">{{ c.status }}</td><td>{{ c.detail }}</td></tr>{% endfor %}
+  </table>
+  <p class="muted">{{ d.note }} Prepared from the client's books without audit or review procedures.</p>
+</div></div>
+{% endblock %}

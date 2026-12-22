@@ -1,0 +1,116 @@
+{% extends "_fin_base.html" %}
+{% block title %}{{ d.entity }} Quarterly Board Pack {{ d.quarter_end }}{% endblock %}
+{% macro pl_rows(cols) %}
+  {% set keys = [("revenue","Revenue"),("gross_profit","Gross profit"),("opex","Operating expenses"),
+     ("ebitda","EBITDA"),("net_income","Net income")] %}
+  {% for k, label in keys %}
+  <tr class="{{ 'total' if k in ('ebitda','net_income') else '' }}"><td>{{ label }}</td>
+    {% for c in cols %}<td class="num">{% if c %}{{ c[k] | money }}{% else %}n/a{% endif %}</td>{% endfor %}</tr>
+  {% endfor %}
+{% endmacro %}
+{% block body %}
+<div class="page cover"><div class="content">
+  <p class="muted">DRAFT FOR REVIEW</p>
+  <h1>{{ d.entity }}</h1>
+  <h2>Quarterly Board Pack</h2>
+  <p>Quarter ended {{ d.quarter_end }}</p>
+  <p>Prepared {{ prepared }}</p>
+  <p style="margin-top: 2in;"><strong>{{ firm_name }}</strong><br>{{ firm_address }}</p>
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Quarter at a Glance</h2>
+  <div class="grid">
+    <div class="tile"><div class="k">Revenue</div><div class="v">${{ d.quarter.revenue | money }}</div></div>
+    <div class="tile"><div class="k">EBITDA</div><div class="v">${{ d.quarter.ebitda | money }}</div></div>
+    <div class="tile"><div class="k">Net income</div><div class="v">${{ d.quarter.net_income | money }}</div></div>
+    <div class="tile"><div class="k">Cash at quarter end</div><div class="v">${{ d.balance_sheet.bs.cash | money }}</div></div>
+    {% if d.qofe.ttm_adjusted_ebitda %}<div class="tile"><div class="k">TTM adjusted EBITDA</div><div class="v">${{ d.qofe.ttm_adjusted_ebitda | money }}</div></div>{% endif %}
+    {% if d.cash_outlook %}<div class="tile"><div class="k">13-week low point</div><div class="v">${{ d.cash_outlook.low | money }}</div>
+      <div class="muted">Week {{ d.cash_outlook.low_week }}</div></div>{% endif %}
+  </div>
+  {% if d.commentary %}<h3>Management commentary</h3><div class="commentary">{{ d.commentary }}</div>{% endif %}
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Results</h2>
+  <table>
+    <tr><th></th><th class="num">This quarter</th><th class="num">Prior quarter</th><th class="num">Same quarter last year</th><th class="num">Year to date</th></tr>
+    {{ pl_rows([d.quarter, d.prior_quarter, d.prior_year_quarter, d.ytd]) }}
+  </table>
+  <h3>Five-quarter trend</h3>
+  <table>
+    <tr><th>Quarter ended</th><th class="num">Revenue</th><th class="num">Gross profit</th><th class="num">EBITDA</th><th class="num">Net income</th></tr>
+    {% for q in d.quarters %}<tr><td>{{ q.quarter_end }}</td><td class="num">{{ q.revenue | money }}</td><td class="num">{{ q.gross_profit | money }}</td>
+      <td class="num">{{ q.ebitda | money }}</td><td class="num">{{ q.net_income | money }}</td></tr>{% endfor %}
+  </table>
+  {% if d.cash_flow %}
+  <h3>Cash flow for the quarter</h3>
+  <table>
+    <tr><td>Beginning cash</td><td class="num">{{ d.cash_flow.beginning_cash | money }}</td></tr>
+    <tr><td>Operating</td><td class="num">{{ d.cash_flow.operating | money }}</td></tr>
+    <tr><td>Investing</td><td class="num">{{ d.cash_flow.investing | money }}</td></tr>
+    <tr><td>Debt borrowed (repaid)</td><td class="num">{{ d.cash_flow.financing_debt | money }}</td></tr>
+    <tr><td>Owner contributions (distributions)</td><td class="num">{{ d.cash_flow.financing_equity | money }}</td></tr>
+    <tr class="total"><td>Ending cash</td><td class="num">{{ d.cash_flow.ending_cash | money }}</td></tr>
+  </table>
+  {% endif %}
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Financial Position</h2>
+  <table>
+    {% set a = d.balance_sheet.bs %}
+    {% for g in ["cash","ar","inventory","other_current_assets","fixed_assets","other_assets"] %}
+    <tr><td>{{ d.groups[g] }}</td><td class="num">{{ a[g] | money }}</td></tr>{% endfor %}
+    <tr class="total"><td>Total assets</td><td class="num">{{ d.balance_sheet.summary.total_assets | money }}</td></tr>
+    {% for g in ["ap","credit_cards","accrued_liabilities","deferred_revenue","current_debt","long_term_debt"] %}
+    <tr><td>{{ d.groups[g] }}</td><td class="num">{{ a[g] | money }}</td></tr>{% endfor %}
+    <tr class="total"><td>Total liabilities</td><td class="num">{{ d.balance_sheet.summary.total_liabilities | money }}</td></tr>
+    <tr class="total"><td>Equity</td><td class="num">{{ d.balance_sheet.summary.equity | money }}</td></tr>
+  </table>
+  {% if d.scorecard.rows %}
+  <h3>Scorecard</h3>
+  <table>
+    <tr><th>Measurable</th><th>Owner</th><th class="num">Goal</th>{% for c in d.scorecard.columns %}<th class="num">{{ c }}</th>{% endfor %}</tr>
+    {% for r in d.scorecard.rows %}<tr><td>{{ r.title }}</td><td>{{ r.owner }}</td><td class="num">{{ r.op }} {{ r.goal | num(r.unit) if r.goal else "" }}</td>
+      {% for c in r.cells %}<td class="num {{ c.status }}">{{ c.value | num(r.unit) if c.value else "" }}</td>{% endfor %}</tr>{% endfor %}
+  </table>
+  {% endif %}
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Earnings Quality, Value and Debt Capacity</h2>
+  {% if d.qofe.valuation %}
+  <table>
+    <tr><td>TTM revenue</td><td class="num">{{ d.qofe.ttm_revenue | money }}</td></tr>
+    <tr><td>TTM reported EBITDA</td><td class="num">{{ d.qofe.ttm_reported_ebitda | money }}</td></tr>
+    <tr class="total"><td>TTM adjusted EBITDA</td><td class="num">{{ d.qofe.ttm_adjusted_ebitda | money }}</td></tr>
+  </table>
+  <h3>Indicative value range (calculator, not an opinion)</h3>
+  <table>
+    <tr><th>Case</th><th class="num">Multiple</th><th class="num">Enterprise value</th><th class="num">Equity value</th></tr>
+    {% for k, c in d.qofe.valuation.cases.items() %}<tr><td>{{ k | capitalize }}</td><td class="num">{{ c.multiple }}x</td>
+      <td class="num">{{ c.enterprise_value | money }}</td><td class="num">{{ c.equity_value | money }}</td></tr>{% endfor %}
+  </table>
+  <h3>Debt service coverage</h3>
+  <table>
+    <tr><td>Cash available for debt service</td><td class="num">{{ d.qofe.dscr.cash_available | money }}</td></tr>
+    <tr><td>Annual debt service</td><td class="num">{{ d.qofe.dscr.total_debt_service | money }}</td></tr>
+    <tr class="total"><td>DSCR</td><td class="num">{{ d.qofe.dscr.dscr ~ "x" if d.qofe.dscr.dscr else "n/a" }}</td></tr>
+    <tr><td>Lender minimum</td><td class="num">{{ d.qofe.dscr.threshold }}x</td></tr>
+  </table>
+  {% else %}<p class="muted">Load monthly books to see earnings quality, value and DSCR.</p>{% endif %}
+  {% if d.cash_outlook %}
+  <h3>13-week cash outlook</h3>
+  <table>
+    <tr><td>Beginning cash</td><td class="num">{{ d.cash_outlook.beginning_cash | money }}</td></tr>
+    <tr><td>Week 13 ending cash</td><td class="num">{{ d.cash_outlook.week13_end | money }}</td></tr>
+    <tr><td>Low point (week {{ d.cash_outlook.low_week }})</td><td class="num">{{ d.cash_outlook.low | money }}</td></tr>
+    <tr><td>First week below the minimum</td><td class="num">{{ d.cash_outlook.first_breach_week or "None" }}</td></tr>
+  </table>
+  {% endif %}
+  <p class="muted">{{ d.note }} Value and DSCR figures are planning estimates, not a valuation
+     opinion or a lender's credit decision.</p>
+</div></div>
+{% endblock %}

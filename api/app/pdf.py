@@ -61,3 +61,33 @@ def html_to_pdf(html: str) -> bytes:
             return pdf
         finally:
             browser.close()
+
+
+def _num(v: str | Decimal | None, unit: str = "usd") -> str:
+    if v is None or str(v) == "":
+        return "n/a"
+    d = Decimal(str(v))
+    if unit == "pct":
+        return f"{d:,.1f}%"
+    if unit in ("ratio",):
+        return f"{d:,.2f}x"
+    if unit in ("days", "months"):
+        return f"{d:,.1f}"
+    return _money(d)
+
+
+_env.filters["num"] = _num
+
+
+def render_finance_html(template: str, data: dict[str, object], client_name: str) -> str:
+    """Month-end report or quarterly board pack. Draft watermark; the reviewer signs off."""
+    html = _env.get_template(template).render(
+        firm_name=FIRM_NAME,
+        firm_address=FIRM_ADDRESS,
+        client_name=client_name,
+        prepared=datetime.now(UTC).strftime("%B %-d, %Y"),
+        d=data,
+    )
+    if "\u2014" in html:
+        raise ValueError("em dash found in report output")
+    return html

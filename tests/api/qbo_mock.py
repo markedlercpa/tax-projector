@@ -52,6 +52,47 @@ def tb_report(sales: int, meals: int, rent: int, balanced: bool = True) -> dict[
     }
 
 
+def aging_report(ar: bool) -> dict[str, Any]:
+    name_key = "cust_name" if ar else "vend_name"
+    cols = ["tx_date", "txn_type", "doc_num", name_key, "due_date", "subt_open_bal"]
+    rows = (
+        [("2025-12-01", "Invoice", "1001", "Cust A", "2025-12-31", "7000.00"),
+         ("2025-10-15", "Invoice", "1002", "Cust B", "2025-11-14", "3000.00")]
+        if ar
+        else [("2025-12-10", "Bill", "B-7", "Vendor A", "2026-01-09", "1500.00")]
+    )  # fmt: skip
+    return {
+        "Header": {"ReportName": "AgedReceivableDetail" if ar else "AgedPayableDetail"},
+        "Columns": {
+            "Column": [{"ColTitle": c, "MetaData": [{"Name": "ColKey", "Value": c}]} for c in cols]
+        },
+        "Rows": {
+            "Row": [
+                {
+                    "type": "Section",
+                    "Header": {"ColData": [{"value": "Current"}]},
+                    "Rows": {
+                        "Row": [
+                            {
+                                "type": "Data",
+                                "ColData": [
+                                    {"value": r[0]},
+                                    {"value": r[1], "id": str(100 + i)},
+                                    {"value": r[2]},
+                                    {"value": r[3]},
+                                    {"value": r[4]},
+                                    {"value": r[5]},
+                                ],
+                            }
+                            for i, r in enumerate(rows)
+                        ]
+                    },
+                }
+            ]
+        },
+    }
+
+
 class Intuit:
     def __init__(self) -> None:
         self.refresh_counter = 0
@@ -89,6 +130,9 @@ class Intuit:
             )
         if "/query" in url:
             return httpx.Response(200, json={"QueryResponse": {"Account": ACCOUNTS}})
+        if "/reports/AgedReceivableDetail" in url or "/reports/AgedPayableDetail" in url:
+            ar = "Receivable" in url
+            return httpx.Response(200, json=aging_report(ar))
         if "/reports/TrialBalance" in url:
             end = req.url.params["end_date"]
             if end.startswith("2025-12"):

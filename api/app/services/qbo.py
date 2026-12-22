@@ -64,6 +64,32 @@ def refresh_connection(db: Session, conn: QboConnection, actor: str) -> bool:
     return ok
 
 
+def sync_accounts(db: Session, entity: Entity, api: client.QboApi) -> dict[str, Account]:
+    """Upsert the entity's chart of accounts from QBO; returns accounts by QBO id."""
+    by_source: dict[str, Account] = {
+        a.source_account_id: a
+        for a in db.scalars(select(Account).where(Account.entity_id == entity.id))
+    }
+    for qa in api.accounts():
+        sid = str(qa["Id"])
+        acct = by_source.get(sid)
+        acct_type = str(qa.get("AccountType", ""))
+        name = str(qa.get("FullyQualifiedName") or qa.get("Name", ""))
+        if acct is None:
+            acct = Account(
+                tenant_id=entity.tenant_id, entity_id=entity.id, source_account_id=sid, name=name
+            )
+            db.add(acct)
+            by_source[sid] = acct
+        acct.name = name
+        acct.acct_type = acct_type
+        acct.active = bool(qa.get("Active", True))
+        if acct.tax_category_code is None:
+            acct.suggested_category_code = suggest_category(acct_type, name)
+    db.flush()
+    return by_source
+
+
 def pull_books(db: Session, batch: ImportBatch, actor: str) -> None:
     entity = db.get(Entity, batch.entity_id)
     plan = db.get(Plan, batch.plan_id)
@@ -76,28 +102,7 @@ def pull_books(db: Session, batch: ImportBatch, actor: str) -> None:
         raise ValueError("QuickBooks is not connected for this entity")
     periods = plan_periods(plan.tax_year, entity.fye_month, plan.ytd_period_end)
     api = client.QboApi(conn.realm_id, access_token(db, conn))
-
-    by_source: dict[str, Account] = {
-        a.source_account_id: a
-        for a in db.scalars(select(Account).where(Account.entity_id == entity.id))
-    }
-    for qa in api.accounts():
-        sid = str(qa["Id"])
-        acct = by_source.get(sid)
-        acct_type = str(qa.get("AccountType", ""))
-        name = str(qa.get("FullyQualifiedName") or qa.get("Name", ""))
-        if acct is None:
-            acct = Account(
-                tenant_id=batch.tenant_id, entity_id=entity.id, source_account_id=sid, name=name
-            )
-            db.add(acct)
-            by_source[sid] = acct
-        acct.name = name
-        acct.acct_type = acct_type
-        acct.active = bool(qa.get("Active", True))
-        if acct.tax_category_code is None:
-            acct.suggested_category_code = suggest_category(acct_type, name)
-    db.flush()
+    by_source = sync_accounts(db, entity, api)
 
     pulls = [
         (periods.py_start, periods.py_end),

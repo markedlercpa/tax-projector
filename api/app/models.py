@@ -218,6 +218,7 @@ class Account(Base):
     active: Mapped[bool] = mapped_column(default=True)
     tax_category_code: Mapped[str | None] = mapped_column(ForeignKey("tax_category.code"))
     suggested_category_code: Mapped[str | None] = mapped_column(ForeignKey("tax_category.code"))
+    fin_group: Mapped[str | None] = mapped_column(Text)
 
 
 class TbLine(Base):
@@ -435,6 +436,117 @@ class MultiYearProjection(Base):
     computed_at: Mapped[datetime | None]
     computed_by: Mapped[str] = mapped_column(Text, default="")
     updated_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class FinPeriod(Base):
+    __tablename__ = "fin_period"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
+    period_end: Mapped[date]
+    source: Mapped[str] = mapped_column(Text)
+    row_count: Mapped[int] = mapped_column(default=0)
+    loaded_at: Mapped[datetime] = mapped_column(default=_now)
+    loaded_by: Mapped[str] = mapped_column(Text, default="")
+
+
+class FinBalance(Base):
+    __tablename__ = "fin_balance"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
+    period_end: Mapped[date]
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("account.id", ondelete="CASCADE"))
+    balance: Mapped[Decimal] = mapped_column(Money)
+
+
+class ClosePeriod(Base):
+    __tablename__ = "close_period"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
+    period_end: Mapped[date]
+    status: Mapped[str] = mapped_column(Text, default="open")
+    closed_by: Mapped[str] = mapped_column(Text, default="")
+    closed_at: Mapped[datetime | None]
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class CloseTask(Base):
+    __tablename__ = "close_task"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    close_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("close_period.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(default=0)
+    section: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text, default="")
+    due_day: Mapped[int] = mapped_column(default=5)
+    assignee: Mapped[str] = mapped_column(Text, default="")
+    reviewer: Mapped[str] = mapped_column(Text, default="")
+    check_key: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(Text, default="open")
+    prepared_by: Mapped[str] = mapped_column(Text, default="")
+    prepared_at: Mapped[datetime | None]
+    reviewed_by: Mapped[str] = mapped_column(Text, default="")
+    reviewed_at: Mapped[datetime | None]
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+
+class FinMeasurable(Base):
+    __tablename__ = "fin_measurable"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(Text)
+    owner: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(Text)
+    metric_key: Mapped[str] = mapped_column(Text, default="")
+    unit: Mapped[str] = mapped_column(Text, default="number")
+    goal: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
+    op: Mapped[str] = mapped_column(Text, default=">=")
+    grain: Mapped[str] = mapped_column(Text, default="weekly")
+    position: Mapped[int] = mapped_column(default=0)
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class FinMeasurableValue(Base):
+    __tablename__ = "fin_measurable_value"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    measurable_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("fin_measurable.id", ondelete="CASCADE")
+    )
+    period_end: Mapped[date]
+    value: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
+class FinSettings(Base):
+    __tablename__ = "fin_settings"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    data: Mapped[Any] = mapped_column(JSONB, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(default=_now)
+    updated_by: Mapped[str] = mapped_column(Text, default="")
+
+
+class QofeAdjustment(Base):
+    __tablename__ = "qofe_adjustment"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
+    period_end: Mapped[date]
+    category: Mapped[str] = mapped_column(Text)
+    label: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(Money)
+    support: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
 def owner_kind(o: Ownership) -> str:

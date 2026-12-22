@@ -48,6 +48,42 @@ def pull_books(tenant_id: str, batch_id: str, actor: str) -> None:
                 )
 
 
+def pull_finance(
+    tenant_id: str, entity_id: str, through: str, months: int, basis: str, actor: str
+) -> None:
+    """Monthly trial balances and A/R and A/P aging for the finance section."""
+    from datetime import date
+
+    from app.models import Entity
+    from app.services import finance as fin
+
+    scope = DbScope(tenant_id=tenant_id)
+    try:
+        with scoped_session(scope) as db:
+            e = db.get(Entity, uuid.UUID(entity_id))
+            if e is None:
+                return
+            fin.pull_qbo(db, e, date.fromisoformat(through), months, basis, actor)
+    except Exception as ex:  # record failure without secrets
+        log.warning("pull_finance failed for entity %s: %s", entity_id, type(ex).__name__)
+        with scoped_session(scope) as db:
+            e = db.get(Entity, uuid.UUID(entity_id))
+            if e is not None:
+                b = fin.settings(db, e, "books")
+                msg = str(ex)[:300] if not isinstance(ex, KeyError) else "Unexpected QBO data"
+                b["last_pull"] = {"at": fin.now().isoformat(), "status": "failed", "error": msg}
+                fin.save_settings(db, e, "books", b, actor)
+                audit.record(
+                    db,
+                    tenant_id=e.tenant_id,
+                    user_oid=actor,
+                    action="finance.pull_failed",
+                    object_type="entity",
+                    object_id=e.id,
+                    after={"error": msg},
+                )
+
+
 def refresh_connection(tenant_id: str, entity_id: str, actor: str = JOB_ACTOR) -> bool:
     with scoped_session(DbScope(tenant_id=tenant_id)) as db:
         conn = db.scalars(

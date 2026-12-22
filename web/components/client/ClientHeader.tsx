@@ -11,6 +11,7 @@ export default function ClientHeader({ tenantId, name }: { tenantId: string; nam
   const tabs = [
     { href: base, label: "Plans", active: path === base },
     { href: `${base}/structure`, label: "Structure", active: path.startsWith(`${base}/structure`) },
+    { href: `${base}/finance`, label: "Accounting and finance", active: path.startsWith(`${base}/finance`) },
     { href: `${base}/team`, label: "Team", active: path.startsWith(`${base}/team`) },
   ];
   return (

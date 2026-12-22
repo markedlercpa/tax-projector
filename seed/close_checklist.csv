@@ -1,0 +1,22 @@
+section,title,description,due_day,check_key
+Pre-close,Confirm the books are current through month end,Bank and card feeds reviewed; no transactions waiting in For Review dated in the month.,1,
+Pre-close,Lock the prior period,Set the closing date in QuickBooks to the prior month end so closed months cannot change.,1,
+Cash,Reconcile every bank account,Reconcile each operating and savings account to the month-end statement; attach the statement and reconciliation report.,3,
+Cash,Reconcile every credit card,Reconcile each card to the statement closing date and true up to month end.,3,
+Cash,Clear undeposited funds,Undeposited funds should be zero or tie to deposits in transit at month end.,3,undeposited
+Cash,Review cash for negative balances,A negative bank balance usually means an unrecorded deposit or a misposted payment.,3,negative_cash
+Revenue and A/R,Invoice all billable work for the month,Recurring invoices sent; time and materials billed; deferred revenue released per schedule.,2,
+Revenue and A/R,Review A/R aging,Investigate items over 60 days; apply unapplied payments and credits; propose bad debt write-offs.,4,
+Revenue and A/R,Tie A/R aging to the balance sheet,Aging report total equals the A/R balance at month end.,4,ar_ties
+Expenses and A/P,Enter all bills received for the month,Bills dated in the month are entered; accrue material invoices not yet received.,3,
+Expenses and A/P,Tie A/P aging to the balance sheet,Aging report total equals the A/P balance at month end.,4,ap_ties
+Expenses and A/P,Clear uncategorized and Ask My Accountant,Uncategorized income and expense and suspense accounts should be zero.,4,uncategorized
+Payroll,Reconcile payroll to the payroll provider,Gross wages and employer taxes per the provider register tie to the P&L; accrue wages earned but unpaid.,4,
+Balance sheet,Record depreciation and amortization,Book depreciation from the fixed asset register.,4,
+Balance sheet,Amortize prepaid expenses,Release prepaids per the amortization schedule.,4,
+Balance sheet,Reconcile loans and lines of credit,Loan balances tie to lender statements; split principal and interest.,4,
+Balance sheet,Review accrued liabilities,Accruals are supported and reversed when paid.,5,
+Balance sheet,Confirm the balance sheet balances,Total assets equal total liabilities and equity.,5,bs_balanced
+Review and reporting,Flux review of the P&L,Compare the month to the prior month and the same month last year; explain large swings.,6,
+Review and reporting,Reviewer sign-off,A second person reviews the reconciliations and flux analysis.,7,
+Review and reporting,Issue month-end financial reports,Send the monthly reporting package to the client.,8,

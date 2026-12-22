@@ -101,3 +101,9 @@ export async function upload<T>(path: string, file: File): Promise<T> {
   }
   return (await r.json()) as T;
 }
+
+/** GET a text response (for example a printable HTML report). */
+export async function getText(path: string): Promise<string> {
+  const r = await request("GET", path);
+  return r.text();
+}

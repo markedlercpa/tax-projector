@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}{% endblock %}</title>
+<style>
+  @page { size: Letter; margin: 0.6in; }
+  body { font-family: "Plus Jakarta Sans", "Helvetica Neue", Arial, sans-serif; color: #1f2937;
+         font-size: 10pt; margin: 0; }
+  h1, h2, h3 { font-family: "Archia", "Helvetica Neue", Arial, sans-serif; color: #111827;
+               margin: 0 0 8pt 0; }
+  h1 { font-size: 24pt; } h2 { font-size: 15pt; border-bottom: 1px solid #d1d5db;
+       padding-bottom: 4pt; margin-top: 4pt; } h3 { font-size: 11.5pt; margin-top: 12pt; }
+  .page { page-break-after: always; position: relative; padding: 0.2in 0; }
+  .page:last-child { page-break-after: auto; }
+  .watermark { position: fixed; top: 40%; left: 0; right: 0; text-align: center;
+               font-size: 110pt; color: rgba(185, 28, 28, 0.08); transform: rotate(-30deg);
+               font-family: Arial, sans-serif; font-weight: 700; z-index: 0; }
+  .content { position: relative; z-index: 1; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt 0; }
+  td, th { padding: 3pt 6pt; border-bottom: 1px solid #e5e7eb; text-align: left; }
+  th { font-size: 8.5pt; text-transform: uppercase; letter-spacing: .03em; color: #6b7280; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.total td { font-weight: 700; border-top: 1px solid #111827; }
+  tr.sub td { padding-left: 16pt; color: #374151; }
+  .muted { color: #6b7280; font-size: 8.5pt; }
+  .banner { background: #fef3c7; border: 1px solid #f59e0b; padding: 6pt 8pt; margin: 8pt 0;
+            font-size: 9pt; }
+  .cover { padding-top: 2in; }
+  .grid { display: flex; flex-wrap: wrap; gap: 8pt; margin: 8pt 0; }
+  .tile { border: 1px solid #e5e7eb; border-radius: 6pt; padding: 8pt 10pt; width: 30%; }
+  .tile .k { font-size: 8.5pt; color: #6b7280; } .tile .v { font-size: 15pt; font-weight: 700; }
+  .on { color: #047857; font-weight: 700; } .off { color: #b91c1c; font-weight: 700; }
+  .pass { color: #047857; } .fail { color: #b91c1c; } .na { color: #6b7280; }
+  .commentary { white-space: pre-wrap; font-size: 10pt; line-height: 1.45; }
+</style>
+</head>
+<body>
+<div class="watermark">DRAFT</div>
+{% block body %}{% endblock %}
+</body>
+</html>

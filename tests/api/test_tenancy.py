@@ -190,10 +190,18 @@ def test_app_role_cannot_bypass_rls(database: str) -> None:
                     "calc_run",
                     "deliverable",
                     "audit_event",
+                    "fin_balance",
+                    "fin_period",
+                    "close_period",
+                    "close_task",
+                    "fin_measurable",
+                    "fin_measurable_value",
+                    "fin_settings",
+                    "qofe_adjustment",
                 ]
             },
         ).scalar()
-        assert forced == 16
+        assert forced == 24
 
 
 def test_audit_is_append_only(database: str, sample: dict[str, Any]) -> None:

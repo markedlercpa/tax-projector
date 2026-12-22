@@ -185,3 +185,9 @@ class QboApi:
                 "accounting_method": basis,
             },
         )
+
+    def report(self, name: str, params: dict[str, str]) -> dict[str, Any]:
+        """Any read-only QBO report (AgedReceivableDetail, AgedPayableDetail, ...)."""
+        if not name.isalnum():
+            raise ValueError("invalid report name")
+        return self._get(f"reports/{name}", params)
