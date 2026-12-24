@@ -1,7 +1,7 @@
 key,category,name,fields,precalc
 prior_return,Prior year,Prior-year federal and state returns,prior_year_agi:Prior-year AGI|prior_year_total_tax:Prior-year total tax,yes
 engagement,Prior year,Signed engagement letter and organizer,,no
-w2,Wages,Form W-2,w2_wages:Wages (box 1)|federal_withholding:Federal tax withheld (box 2)|state_withholding:State tax withheld (box 17)|elective_deferrals:Elective deferrals (box 12 D/E),yes
+w2,Wages,Form W-2,w2_wages:Wages (box 1)|federal_withholding:Federal tax withheld (box 2)|state_code:State (box 15):text|state_employer_id:Employer state ID number (box 15):text|state_wages:State wages (box 16)|state_withholding:State tax withheld (box 17)|elective_deferrals:Elective deferrals (box 12 D/E),yes
 int,Investment income,Form 1099-INT,interest_income:Taxable interest (box 1)|federal_withholding:Federal tax withheld (box 4),yes
 div,Investment income,Form 1099-DIV,ordinary_dividends:Ordinary dividends (box 1a)|qualified_dividends:Qualified dividends (box 1b)|lt_capital_gain:Capital gain distributions (box 2a)|federal_withholding:Federal tax withheld (box 4),yes
 brokerage,Investment income,Consolidated brokerage statement (Form 1099-B),st_capital_gain:Short-term gain (loss)|lt_capital_gain:Long-term gain (loss)|interest_income:Interest|ordinary_dividends:Ordinary dividends|qualified_dividends:Qualified dividends|federal_withholding:Federal tax withheld,yes

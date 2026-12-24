@@ -40,7 +40,7 @@ from app.schemas import (
     TaxpayerUpdate,
     TenantUpdate,
 )
-from app.services import deletion, records
+from app.services import deletion, records, sharepoint
 from app.services.periods import plan_periods
 from app.tenancy import TenantContext, tenant_context
 
@@ -103,10 +103,35 @@ def update_workspace(
         ctx.tenant.name = body.name.strip()
     if body.ignition_link is not None:
         ctx.tenant.ignition_link = body.ignition_link.strip()
+    if body.sharepoint_folder is not None:
+        folder = sharepoint.clean_folder(body.sharepoint_folder)
+        if ".." in folder.split("/"):
+            raise HTTPException(422, "Enter the folder path from the library root")
+        ctx.tenant.sharepoint_folder = folder
     if body.status is not None:
         ctx.tenant.status = body.status
     ctx.audit("tenant.update", "tenant", ctx.tenant.id, before, tenant_out(ctx.tenant))
     return tenant_out(ctx.tenant)
+
+
+@router.get("/sharepoint")
+def sharepoint_check(ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    """Check that this client's SharePoint folder exists (no files are read)."""
+    out: dict[str, Any] = {
+        "configured": sharepoint.configured(),
+        "folder": ctx.tenant.sharepoint_folder,
+        "tax_subfolder": f"{{year}}/Tax/{sharepoint.TAX_SUBFOLDER}",
+        "found": None,
+        "web_url": "",
+        "error": "",
+    }
+    if out["configured"] and ctx.tenant.sharepoint_folder:
+        try:
+            r = sharepoint.check_folder(ctx.tenant.sharepoint_folder)
+            out["found"], out["web_url"] = True, r["web_url"]
+        except sharepoint.SharePointError as e:
+            out["found"], out["error"] = False, str(e)
+    return out
 
 
 @router.get("/members")

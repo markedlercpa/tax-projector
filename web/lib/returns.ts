@@ -252,6 +252,14 @@ export type DocFile = {
   size: number;
   uploaded_by: string;
   created_at: string;
+  sharepoint: SharePointCopy;
+};
+
+export type SharePointCopy = {
+  status: "" | "queued" | "synced" | "failed";
+  url: string;
+  error: string;
+  synced_at: string | null;
 };
 
 export type DocItem = {
@@ -263,7 +271,7 @@ export type DocItem = {
   payer: string;
   status: "requested" | "received" | "reviewed" | "na";
   data: Record<string, string>;
-  fields: { key: string; label: string }[];
+  fields: { key: string; label: string; kind: "amount" | "text" }[];
   in_precalc: boolean;
   linked_entity_id: string | null;
   note: string;
@@ -276,7 +284,7 @@ export type DocTemplate = {
   key: string;
   category: string;
   name: string;
-  fields: { key: string; label: string }[];
+  fields: { key: string; label: string; kind: "amount" | "text" }[];
   precalc: boolean;
 };
 
@@ -316,4 +324,41 @@ export type Binder = {
   error: string;
   created_by: string;
   created_at: string;
+  sharepoint: SharePointCopy;
+};
+
+export type CchLine = {
+  document: string;
+  payer: string;
+  field: string;
+  form: string;
+  cch_field: string;
+  value: string;
+  source: string;
+  instance: number;
+};
+
+export type CchReport = {
+  prior_year: {
+    year: string;
+    return_type: string;
+    client_id: string;
+    name: string;
+    uploaded_at: string | null;
+  } | null;
+  ready: boolean;
+  lines: CchLine[];
+  not_mapped: {
+    document: string;
+    payer: string;
+    field: string;
+    value: string;
+  }[];
+  flags: string[];
+  alerts: {
+    level: "MISSING" | "CHANGED" | "NEW";
+    form: string;
+    detail: string;
+  }[];
+  map_rows: number;
 };

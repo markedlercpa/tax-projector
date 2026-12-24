@@ -62,7 +62,11 @@ export default function ClientPage() {
     basis: "Accrual",
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [clientForm, setClientForm] = useState({ name: "", ignition_link: "" });
+  const [clientForm, setClientForm] = useState({
+    name: "",
+    ignition_link: "",
+    sharepoint_folder: "",
+  });
 
   const load = useCallback(async () => {
     try {
@@ -132,6 +136,8 @@ export default function ClientPage() {
     }
   }
 
+  const [spCheck, setSpCheck] = useState("");
+
   async function saveClient(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -145,6 +151,26 @@ export default function ClientPage() {
       setFormError(friendly(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function checkSharePoint() {
+    setSpCheck("Checking...");
+    try {
+      const r = await get<{
+        configured: boolean;
+        found: boolean | null;
+        error: string;
+      }>(`${base}/sharepoint`);
+      setSpCheck(
+        !r.configured
+          ? "SharePoint is not set up for Atlas yet."
+          : r.found
+            ? "Folder found in SharePoint."
+            : r.error || "Save a folder first.",
+      );
+    } catch (err) {
+      setSpCheck(friendly(err));
     }
   }
 
@@ -197,7 +223,9 @@ export default function ClientPage() {
                     setClientForm({
                       name: ws.name,
                       ignition_link: ws.ignition_link,
+                      sharepoint_folder: ws.sharepoint_folder ?? "",
                     });
+                    setSpCheck("");
                     setFormError("");
                     setSettingsOpen(true);
                   }}
@@ -439,6 +467,33 @@ export default function ClientPage() {
               }
             />
           </Field>
+          <Field
+            label="SharePoint client folder"
+            htmlFor="csp"
+            hint="Path from the client files library root, for example Clients/Sample Family. Tax documents and prep binders are copied to {year}/Tax/Source Docs & Workpapers inside it."
+          >
+            <div className="flex gap-2">
+              <Input
+                id="csp"
+                value={clientForm.sharepoint_folder}
+                onChange={(e) =>
+                  setClientForm({
+                    ...clientForm,
+                    sharepoint_folder: e.target.value,
+                  })
+                }
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={checkSharePoint}
+                disabled={!ws?.sharepoint_folder}
+              >
+                Check
+              </Button>
+            </div>
+          </Field>
+          {spCheck && <p className="text-xs text-slate-600">{spCheck}</p>}
           <p className="text-xs text-slate-500">
             Archiving hides the client from the list. Nothing is deleted, and
             you can restore it at any time.

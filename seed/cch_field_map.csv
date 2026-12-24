@@ -1,0 +1,5 @@
+return_type,item_key,atlas_field,form_id,form_name,cch_field,exact_cents,source,verified
+I,w2,state_code,180,IRS-W2,85,no,"cch-tax-prep skill, W-2 (form 180) state 1 block: .85 code",false
+I,w2,state_employer_id,180,IRS-W2,86,no,"cch-tax-prep skill, W-2 (form 180) state 1 block: .86 employer ID",false
+I,w2,state_wages,180,IRS-W2,87,no,"cch-tax-prep skill, W-2 (form 180) state 1 block: .87 wages",false
+I,w2,state_withholding,180,IRS-W2,88,yes,"cch-tax-prep skill, W-2 (form 180) state 1 block: .88 tax withheld (exact cents)",false

@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from typing import Any
 
 from sqlalchemy import select
 
@@ -153,11 +154,12 @@ def render_pdf(tenant_id: str, deliverable_id: str) -> None:
 
 
 def render_binder(tenant_id: str, binder_id: str, actor: str) -> None:
-    from app.models import TaxReturn
+    from app.models import TaxReturn, Tenant
     from app.pdf import html_to_pdf
-    from app.services import binder
+    from app.services import binder, sharepoint
 
     scope = system_scope(tenant_id)
+    copy = False
     try:
         with scoped_session(scope) as db:
             b = db.get(WpBinder, uuid.UUID(binder_id))
@@ -169,6 +171,10 @@ def render_binder(tenant_id: str, binder_id: str, actor: str) -> None:
             b.pdf = pdf
             b.pages = pages
             b.status = "ready"
+            t = db.get(Tenant, b.tenant_id)
+            if sharepoint.configured() and t is not None and t.sharepoint_folder:
+                b.sp_status = "queued"
+                copy = True
             audit.record(
                 db,
                 tenant_id=b.tenant_id,
@@ -185,3 +191,67 @@ def render_binder(tenant_id: str, binder_id: str, actor: str) -> None:
             if b is not None:
                 b.status = "failed"
                 b.error = f"{type(e).__name__}: {str(e)[:300]}"
+        return
+    if copy:
+        from app.jobs.queue import enqueue
+
+        enqueue(
+            "sync_sharepoint", tenant_id=tenant_id, kind="binder", obj_id=binder_id, actor=actor
+        )
+
+
+def sync_sharepoint(tenant_id: str, kind: str, obj_id: str, actor: str) -> None:
+    """Copy one document or binder to the client's SharePoint tax folder."""
+    from datetime import UTC, datetime
+
+    from app.models import TaxReturn, Tenant, WpDocument
+    from app.services import compliance, sharepoint
+
+    model: Any = WpDocument if kind == "document" else WpBinder
+    scope = system_scope(tenant_id)
+    with scoped_session(scope) as db:
+        o = db.get(model, uuid.UUID(obj_id))
+        if o is None or o.sp_status != "queued":
+            return
+        r = db.get(TaxReturn, o.return_id)
+        t = db.get(Tenant, uuid.UUID(tenant_id))
+        assert r is not None and t is not None
+        if isinstance(o, WpDocument):
+            name, data = o.name, o.data
+        else:
+            if o.pdf is None:
+                return
+            name = f"{compliance.subject_name(db, r)} {r.tax_year} Prep Binder v{o.version}.pdf"
+            data = o.pdf
+        folder, year = t.sharepoint_folder, r.tax_year
+    try:
+        if not folder:
+            raise sharepoint.SharePointError("No SharePoint folder is set for this client")
+        up = sharepoint.upload_file(folder, year, name, data)
+    except Exception as e:
+        msg = str(e) if isinstance(e, sharepoint.SharePointError) else type(e).__name__
+        log.warning("sync_sharepoint failed: %s", type(e).__name__)
+        with scoped_session(scope) as db:
+            o = db.get(model, uuid.UUID(obj_id))
+            if o is not None:
+                o.sp_status = "failed"
+                o.sp_error = msg[:300]
+        return
+    with scoped_session(scope) as db:
+        o = db.get(model, uuid.UUID(obj_id))
+        if o is None:
+            return
+        o.sp_status = "synced"
+        o.sp_item_id = up.item_id
+        o.sp_url = up.web_url
+        o.sp_error = ""
+        o.sp_synced_at = datetime.now(UTC)
+        audit.record(
+            db,
+            tenant_id=o.tenant_id,
+            user_oid=actor,
+            action="return.sharepoint_copy",
+            object_type=model.__tablename__,
+            object_id=o.id,
+            after={"name": up.name, "folder": f"{folder}/{year}/Tax/{sharepoint.TAX_SUBFOLDER}"},
+        )

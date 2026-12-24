@@ -86,6 +86,7 @@ class Tenant(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     name: Mapped[str] = mapped_column(Text)
     ignition_link: Mapped[str] = mapped_column(Text, default="")
+    sharepoint_folder: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(Text, default="active")
     kind: Mapped[str] = mapped_column(Text, default="family")
     parent_deal_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
@@ -669,6 +670,9 @@ class TaxReturn(Base):
     preparer: Mapped[str] = mapped_column(Text, default="")
     reviewer: Mapped[str] = mapped_column(Text, default="")
     due_date: Mapped[date | None]
+    prior_dat: Mapped[bytes | None] = mapped_column(LargeBinary)
+    prior_dat_name: Mapped[str] = mapped_column(Text, default="")
+    prior_dat_at: Mapped[datetime | None] = mapped_column()
     settings: Mapped[Any] = mapped_column(JSONB, default=dict)
     signoffs: Mapped[Any] = mapped_column(JSONB, default=dict)
     created_by: Mapped[str] = mapped_column(Text, default="")
@@ -738,6 +742,11 @@ class WpDocument(Base):
     size: Mapped[int]
     data: Mapped[bytes] = mapped_column(LargeBinary)
     uploaded_by: Mapped[str] = mapped_column(Text, default="")
+    sp_status: Mapped[str] = mapped_column(Text, default="")
+    sp_item_id: Mapped[str] = mapped_column(Text, default="")
+    sp_url: Mapped[str] = mapped_column(Text, default="")
+    sp_error: Mapped[str] = mapped_column(Text, default="")
+    sp_synced_at: Mapped[datetime | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
@@ -752,4 +761,9 @@ class WpBinder(Base):
     pages: Mapped[int] = mapped_column(default=0)
     error: Mapped[str] = mapped_column(Text, default="")
     created_by: Mapped[str] = mapped_column(Text, default="")
+    sp_status: Mapped[str] = mapped_column(Text, default="")
+    sp_item_id: Mapped[str] = mapped_column(Text, default="")
+    sp_url: Mapped[str] = mapped_column(Text, default="")
+    sp_error: Mapped[str] = mapped_column(Text, default="")
+    sp_synced_at: Mapped[datetime | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(default=_now)

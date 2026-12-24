@@ -69,6 +69,12 @@ services:
         generateValue: true
       - key: ANTHROPIC_API_KEY
         sync: false
+      - key: GRAPH_CLIENT_ID
+        sync: false
+      - key: GRAPH_CLIENT_SECRET
+        sync: false
+      - key: SHAREPOINT_DRIVE_ID
+        sync: false
 
   - type: worker
     name: ez-taxplan-worker
@@ -105,6 +111,14 @@ services:
           type: web
           name: ez-taxplan-api
           envVarKey: TOKEN_ENC_KEY
+      - key: ENTRA_TENANT_ID
+        sync: false
+      - key: GRAPH_CLIENT_ID
+        sync: false
+      - key: GRAPH_CLIENT_SECRET
+        sync: false
+      - key: SHAREPOINT_DRIVE_ID
+        sync: false
 
   - type: keyvalue
     name: ez-taxplan-queue

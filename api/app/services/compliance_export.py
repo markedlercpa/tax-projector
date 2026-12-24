@@ -321,14 +321,32 @@ def _individual(wb: Workbook, wp: dict[str, Any], title: str, sub: str) -> None:
     _table(ws, 4, ["Category", "Item", "Payer or issuer", "Status", "Files", "Note"], rows, set())
 
     ws = _sheet(wb, "Input Listing", "Amounts keyed from source documents (for CCH input)", sub)
+    from app.services import cch
+
+    fmap = {(m.item_key, m.atlas_field): m for m in cch.field_map("I")}
     rows = []
     for it in wp["items"]:
         if it["status"] == "na":
             continue
         labels = {f["key"]: f["label"] for f in it["fields"]}
         for k, v in (it["data"] or {}).items():
-            rows.append([it["name"], it["payer"], labels.get(k, k), k, v])
-    _table(ws, 4, ["Document", "Payer or issuer", "Box or field", "Atlas key", "Amount"], rows, {4})
+            m = fmap.get((it["item_key"], k))
+            where = f"{m.form_id} {m.form_name} .{m.cch_field}" if m else "Key by hand"
+            rows.append([it["name"], it["payer"], labels.get(k, k), k, where, v])
+    _table(
+        ws,
+        4,
+        [
+            "Document",
+            "Payer or issuer",
+            "Box or field",
+            "Atlas key",
+            "CCH form and field",
+            "Amount",
+        ],
+        rows,
+        {5},
+    )
 
     pre = wp.get("precalc") or {}
     ws = _sheet(wb, "Pre-Calculation", "Form 1040 pre-calculation", sub)

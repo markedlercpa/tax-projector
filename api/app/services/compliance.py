@@ -137,7 +137,10 @@ def doc_templates() -> tuple[dict[str, Any], ...]:
             fields = []
             for part in filter(None, r["fields"].split("|")):
                 k, _, label = part.partition(":")
-                fields.append({"key": k, "label": label})
+                kind = "amount"
+                if label.endswith(":text"):
+                    label, kind = label[: -len(":text")], "text"
+                fields.append({"key": k, "label": label, "kind": kind})
             out.append(
                 {
                     "key": r["key"],
@@ -1216,6 +1219,17 @@ def document_out(d: WpDocument) -> dict[str, Any]:
         "size": d.size,
         "uploaded_by": d.uploaded_by,
         "created_at": d.created_at.isoformat(),
+    } | sp_out(d)
+
+
+def sp_out(o: Any) -> dict[str, Any]:
+    return {
+        "sharepoint": {
+            "status": o.sp_status or "",
+            "url": o.sp_url,
+            "error": o.sp_error,
+            "synced_at": o.sp_synced_at.isoformat() if o.sp_synced_at else None,
+        }
     }
 
 
@@ -1437,7 +1451,7 @@ def individual_workpaper(db: Session, r: TaxReturn) -> dict[str, Any]:
             continue
         for fdef in t["fields"]:
             v = data.get(fdef["key"])
-            if v in (None, ""):
+            if v in (None, "") or fdef["kind"] == "text":
                 continue
             try:
                 value = amt(v)
@@ -1462,6 +1476,7 @@ def individual_workpaper(db: Session, r: TaxReturn) -> dict[str, Any]:
         and not any(
             (it.data or {}).get(f["key"]) not in (None, "")
             for f in (template(it.item_key) or {"fields": []})["fields"]
+            if f["kind"] == "amount"
         )
     ]
     rates = load_rate_table(db, r.tax_year)

@@ -1,6 +1,14 @@
 "use client";
 
-import { Download, FileUp, Paperclip, Plus, Trash2 } from "lucide-react";
+import {
+  Cloud,
+  CloudOff,
+  Download,
+  FileUp,
+  Paperclip,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -17,10 +25,16 @@ import {
 } from "@/components/ui";
 import { del, download, get, patch, post, upload } from "@/lib/api";
 import { dateTime, friendly, money } from "@/lib/format";
-import type { Binder, DocItem, IndividualWorkpaper } from "@/lib/returns";
+import type {
+  Binder,
+  CchReport,
+  DocItem,
+  IndividualWorkpaper,
+  SharePointCopy,
+} from "@/lib/returns";
 import { Flags, Num, SectionCard, td, tdr, th, thr } from "./shared";
 
-type Tab = "documents" | "precalc" | "binder";
+type Tab = "documents" | "precalc" | "binder" | "cch";
 
 const STATUS = {
   requested: { label: "Requested", tone: "warn" },
@@ -53,6 +67,7 @@ export default function IndividualWorkpapers({
           },
           { value: "precalc", label: "Pre-calculation" },
           { value: "binder", label: "Prep binder" },
+          { value: "cch", label: "CCH import" },
         ]}
       />
       {tab === "documents" && (
@@ -62,6 +77,7 @@ export default function IndividualWorkpapers({
       {tab === "binder" && (
         <BinderTab path={path} wp={wp} onChange={onChange} />
       )}
+      {tab === "cch" && <CchTab path={path} wp={wp} onChange={onChange} />}
     </div>
   );
 }
@@ -122,6 +138,19 @@ function Documents({ path, wp, onChange }: P) {
     if (fileRef.current) fileRef.current.value = "";
     onChange();
   }
+  async function copyAll() {
+    try {
+      const r = await post<{ queued: number }>(`${path}/sharepoint-sync`);
+      toast.success(
+        r.queued
+          ? `Copying ${r.queued} files to SharePoint`
+          : "Everything is already in SharePoint",
+      );
+      onChange();
+    } catch (e) {
+      toast.error(friendly(e));
+    }
+  }
   function pick(itemId: string | null) {
     setTarget(itemId);
     fileRef.current?.click();
@@ -141,6 +170,13 @@ function Documents({ path, wp, onChange }: P) {
       description="Customize the list for this client, attach each document to its item and key the amounts the pre-calculation uses. Files stay in Atlas for the binder."
       actions={
         <>
+          <Button
+            variant="ghost"
+            icon={<Cloud className="h-4 w-4" />}
+            onClick={copyAll}
+          >
+            Copy to SharePoint
+          </Button>
           <Button
             variant="secondary"
             icon={<FileUp className="h-4 w-4" />}
@@ -210,6 +246,7 @@ function Documents({ path, wp, onChange }: P) {
                       >
                         <Paperclip className="h-3 w-3" />
                         {d.name}
+                        <SpMark sp={d.sharepoint} />
                       </button>
                     ))}
                   </td>
@@ -406,7 +443,7 @@ function ItemModal({
             <Field key={f.key} label={f.label} htmlFor={`f-${f.key}`}>
               <Input
                 id={`f-${f.key}`}
-                className="text-right"
+                className={f.kind === "text" ? "" : "text-right"}
                 value={data[f.key] ?? ""}
                 onChange={(e) => setData({ ...data, [f.key]: e.target.value })}
               />
@@ -673,6 +710,20 @@ function BinderTab({ path, wp, onChange }: P) {
                 </td>
                 <td className={tdr}>{b.pages || ""}</td>
                 <td className={td}>
+                  {b.sharepoint.url ? (
+                    <a
+                      href={b.sharepoint.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs text-brand-700 hover:underline"
+                    >
+                      Open in SharePoint
+                    </a>
+                  ) : (
+                    <SpMark sp={b.sharepoint} />
+                  )}
+                </td>
+                <td className={td}>
                   {b.status === "ready" && (
                     <Button
                       size="sm"
@@ -693,6 +744,215 @@ function BinderTab({ path, wp, onChange }: P) {
             ))}
           </tbody>
         </table>
+      )}
+    </SectionCard>
+  );
+}
+
+function SpMark({ sp }: { sp: SharePointCopy }) {
+  if (!sp || !sp.status) return null;
+  if (sp.status === "synced")
+    return (
+      <span title="Copied to SharePoint">
+        <Cloud
+          className="h-3 w-3 text-emerald-600"
+          aria-label="In SharePoint"
+        />
+      </span>
+    );
+  if (sp.status === "failed")
+    return (
+      <span title={sp.error}>
+        <CloudOff
+          className="h-3 w-3 text-rose-600"
+          aria-label={`SharePoint copy failed: ${sp.error}`}
+        />
+      </span>
+    );
+  return (
+    <span title="Copying to SharePoint">
+      <Cloud
+        className="h-3 w-3 text-slate-400"
+        aria-label="Copying to SharePoint"
+      />
+    </span>
+  );
+}
+
+function CchTab({ path, wp, onChange }: P) {
+  const [rep, setRep] = useState<CchReport | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const load = useCallback(() => {
+    get<CchReport>(`${path}/cch`)
+      .then(setRep)
+      .catch((e: unknown) => toast.error(friendly(e)));
+  }, [path]);
+  useEffect(load, [load, wp]);
+  async function onFile(files: FileList | null) {
+    const f = files?.[0];
+    if (!f) return;
+    try {
+      setRep(await upload<CchReport>(`${path}/prior-year-dat`, f, "PUT"));
+      toast.success("Prior-year export loaded");
+    } catch (e) {
+      toast.error(friendly(e));
+    }
+    if (fileRef.current) fileRef.current.value = "";
+  }
+  async function removePrior() {
+    try {
+      await del(`${path}/prior-year-dat`);
+      load();
+    } catch (e) {
+      toast.error(friendly(e));
+    }
+  }
+  const tone = { MISSING: "bad", CHANGED: "warn", NEW: "good" } as const;
+  return (
+    <SectionCard
+      path={path}
+      ret={wp.return}
+      sectionKey="cch"
+      onChange={onChange}
+      title="CCH Axcess import file"
+      description="Builds a .dat file (UTF-16, CRLF) from the amounts keyed on the document list. The header comes from last year's CCH export so it matches the client in CCH. Import in CCH, then tie the return to the pre-calculation."
+      actions={
+        <>
+          <Button
+            variant="secondary"
+            icon={<FileUp className="h-4 w-4" />}
+            onClick={() => fileRef.current?.click()}
+          >
+            {rep?.prior_year
+              ? "Replace prior-year export"
+              : "Upload prior-year export"}
+          </Button>
+          <Button
+            icon={<Download className="h-4 w-4" />}
+            disabled={!rep?.ready}
+            onClick={() =>
+              download(`${path}/cch.dat`, "CCH Import.dat").catch((e) =>
+                toast.error(friendly(e)),
+              )
+            }
+          >
+            Download .dat
+          </Button>
+        </>
+      }
+    >
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".dat"
+        className="hidden"
+        onChange={(e) => onFile(e.target.files)}
+      />
+      {!rep ? null : (
+        <>
+          {rep.prior_year ? (
+            <p className="text-sm text-slate-600">
+              Prior year: {rep.prior_year.name} ({rep.prior_year.year}, client
+              ID {rep.prior_year.client_id || "blank"}).{" "}
+              <button
+                className="text-brand-700 hover:underline"
+                onClick={removePrior}
+              >
+                Remove
+              </button>
+            </p>
+          ) : (
+            <p className="text-sm text-slate-600">
+              Export last year&apos;s return from CCH (Return Manager &gt;
+              Utilities &gt; Tax Data &gt; Export) and upload it here.
+            </p>
+          )}
+          <Flags flags={rep.flags} />
+          {rep.alerts.length > 0 && (
+            <div>
+              <h3 className="mb-1 text-sm font-semibold">
+                Prior-year comparison
+              </h3>
+              <table className="w-full text-sm">
+                <tbody className="divide-y divide-slate-100">
+                  {rep.alerts.map((a, i) => (
+                    <tr key={i}>
+                      <td className={td + " w-28"}>
+                        <Badge tone={tone[a.level]}>{a.level}</Badge>
+                      </td>
+                      <td className={td}>{a.form}</td>
+                      <td className={td}>{a.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div>
+            <h3 className="mb-1 text-sm font-semibold">In the import file</h3>
+            {rep.lines.length === 0 ? (
+              <p className="text-sm text-slate-500">Nothing yet.</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50">
+                  <tr>
+                    <th className={th}>Document</th>
+                    <th className={th}>Box or field</th>
+                    <th className={th}>CCH form</th>
+                    <th className={th}>Field</th>
+                    <th className={thr}>Value</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rep.lines.map((l, i) => (
+                    <tr key={i}>
+                      <td className={td}>
+                        {l.document}
+                        {l.payer && (
+                          <span className="ml-1 text-slate-500">{l.payer}</span>
+                        )}
+                      </td>
+                      <td className={td}>{l.field}</td>
+                      <td className={td}>
+                        {l.form} #{l.instance}
+                      </td>
+                      <td className={td + " tabular-nums"}>{l.cch_field}</td>
+                      <td className={tdr + " tabular-nums"}>{l.value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          {rep.not_mapped.length > 0 && (
+            <div>
+              <h3 className="mb-1 text-sm font-semibold">Key by hand in CCH</h3>
+              <table className="w-full text-sm">
+                <tbody className="divide-y divide-slate-100">
+                  {rep.not_mapped.map((n, i) => (
+                    <tr key={i}>
+                      <td className={td}>
+                        {n.document}
+                        {n.payer && (
+                          <span className="ml-1 text-slate-500">{n.payer}</span>
+                        )}
+                      </td>
+                      <td className={td}>{n.field}</td>
+                      <td className={tdr}>
+                        <Num v={n.value} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="text-xs text-slate-500">
+            {rep.map_rows} CCH field mappings loaded. Each mapping cites its
+            source and stays marked unverified until confirmed with Field Tag in
+            CCH.
+          </p>
+        </>
       )}
     </SectionCard>
   );

@@ -17,6 +17,7 @@ from app.models import (
     TaxCategory,
     Taxpayer,
     TaxReturn,
+    Tenant,
     WpAje,
     WpBinder,
     WpBookTax,
@@ -27,6 +28,7 @@ from app.permissions import Action
 from app.routers.common import get_or_404, parse_id
 from app.schemas import Strict
 from app.services import assistant_files as files
+from app.services import cch, sharepoint
 from app.services import compliance as svc
 from app.tenancy import NOT_FOUND, TenantContext, tenant_context
 
@@ -611,7 +613,10 @@ def update_item(
         if v is not None:
             setattr(it, f, v.strip() if isinstance(v, str) else v)
     if body.data is not None:
-        allowed = {f["key"] for f in (svc.template(it.item_key) or {"fields": []})["fields"]}
+        kinds = {
+            f["key"]: f["kind"] for f in (svc.template(it.item_key) or {"fields": []})["fields"]
+        }
+        allowed = set(kinds)
         if it.item_key == "k1":
             allowed.add("form")
         clean: dict[str, str] = {}
@@ -624,6 +629,12 @@ def update_item(
                 if v not in svc.BUSINESS_FORMS:
                     raise HTTPException(422, "form must be 1120-S, 1065 or 1120")
                 clean[k] = v
+                continue
+            if kinds.get(k) == "text":
+                text = " ".join(str(v).split())
+                if len(text) > 100:
+                    raise HTTPException(422, f"{k}: 100 characters at most")
+                clean[k] = text
                 continue
             try:
                 clean[k] = str(svc.amt(v))
@@ -699,6 +710,9 @@ async def upload_document(
     if it is not None and it.status == "requested":
         it.status = "received"
         it.updated_at = svc.now()
+    queue = sp_ready(ctx, r)
+    if queue:
+        d.sp_status = "queued"
     _touch(r)
     ctx.db.flush()
     ctx.audit(
@@ -707,7 +721,55 @@ async def upload_document(
         d.id,
         after={"name": d.name, "size": d.size, "item_id": item_id},
     )
-    return svc.document_out(d)
+    out = svc.document_out(d)
+    if queue:
+        ctx.db.commit()
+        _sync(r, "document", d.id, ctx.principal.oid)
+    return out
+
+
+def sp_ready(ctx: TenantContext, r: TaxReturn) -> bool:
+    t = ctx.db.get(Tenant, r.tenant_id)
+    return sharepoint.configured() and t is not None and bool(t.sharepoint_folder)
+
+
+def _sync(r: TaxReturn, kind: str, obj_id: uuid.UUID, actor: str) -> None:
+    enqueue(
+        "sync_sharepoint", tenant_id=str(r.tenant_id), kind=kind, obj_id=str(obj_id), actor=actor
+    )
+
+
+@router.post("/returns/{return_id}/sharepoint-sync", status_code=202)
+def sharepoint_sync(return_id: str, ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    """Queue every document and ready binder not yet copied (or that failed)."""
+    r = _ret(ctx, return_id)
+    _editable(ctx, r)
+    if not sharepoint.configured():
+        raise HTTPException(409, "SharePoint is not set up for Atlas yet")
+    if not sp_ready(ctx, r):
+        raise HTTPException(409, "Set this client's SharePoint folder first")
+    todo: list[tuple[str, uuid.UUID]] = []
+    for d in ctx.db.scalars(
+        select(WpDocument).where(
+            WpDocument.return_id == r.id, WpDocument.sp_status.in_(["", "failed"])
+        )
+    ):
+        d.sp_status = "queued"
+        todo.append(("document", d.id))
+    for b in ctx.db.scalars(
+        select(WpBinder).where(
+            WpBinder.return_id == r.id,
+            WpBinder.status == "ready",
+            WpBinder.sp_status.in_(["", "failed"]),
+        )
+    ):
+        b.sp_status = "queued"
+        todo.append(("binder", b.id))
+    ctx.audit("return.sharepoint_queue", "tax_return", r.id, after={"count": len(todo)})
+    ctx.db.commit()
+    for kind, oid in todo:
+        _sync(r, kind, oid, ctx.principal.oid)
+    return {"queued": len(todo)}
 
 
 def _doc(ctx: TenantContext, r: TaxReturn, doc_id: str) -> WpDocument:
@@ -769,7 +831,7 @@ def binder_out(b: WpBinder) -> dict[str, Any]:
         "error": b.error,
         "created_by": b.created_by,
         "created_at": b.created_at.isoformat(),
-    }
+    } | svc.sp_out(b)
 
 
 @router.get("/returns/{return_id}/binders")
@@ -847,3 +909,87 @@ def export_workpapers(return_id: str, ctx: TenantContext = Depends(tenant_contex
 
 
 _ = uuid  # keep the import for parse_id users
+
+
+# CCH import file -------------------------------------------------------------------------------
+
+
+@router.put("/returns/{return_id}/prior-year-dat")
+async def upload_prior_dat(
+    return_id: str,
+    request: Request,
+    name: str = Query(min_length=1, max_length=300),
+    ctx: TenantContext = Depends(tenant_context),
+) -> dict[str, Any]:
+    """Store last year's CCH export (recall file) for the header and the year-over-year check."""
+    r = _ret(ctx, return_id)
+    _individual(r)
+    _editable(ctx, r)
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf.extend(chunk)
+        if len(buf) > cch.MAX_RECALL:
+            raise HTTPException(413, "CCH exports can be up to 10 MB")
+    try:
+        text = cch.decode(bytes(buf))
+    except cch.DatError as e:
+        raise HTTPException(422, str(e)) from e
+    info = cch.header_info(text)
+    if info["return_type"] != "I":
+        raise HTTPException(422, "This CCH export is not an individual (1040) return")
+    r.prior_dat = bytes(buf)
+    r.prior_dat_name = files.clean_name(name)
+    r.prior_dat_at = svc.now()
+    _touch(r)
+    # The header holds the SSN: the audit trail keeps only the year and client ID.
+    ctx.audit(
+        "return.cch_prior_upload",
+        "tax_return",
+        r.id,
+        after={"name": r.prior_dat_name, "year": info["year"], "client_id": info["client_id"]},
+    )
+    return cch.report(ctx.db, r)
+
+
+@router.delete("/returns/{return_id}/prior-year-dat", status_code=204)
+def delete_prior_dat(return_id: str, ctx: TenantContext = Depends(tenant_context)) -> None:
+    r = _ret(ctx, return_id)
+    _individual(r)
+    _editable(ctx, r)
+    r.prior_dat, r.prior_dat_name, r.prior_dat_at = None, "", None
+    _touch(r)
+    ctx.audit("return.cch_prior_delete", "tax_return", r.id)
+
+
+@router.get("/returns/{return_id}/cch")
+def cch_report(return_id: str, ctx: TenantContext = Depends(tenant_context)) -> dict[str, Any]:
+    r = _ret(ctx, return_id)
+    _individual(r)
+    return cch.report(ctx.db, r)
+
+
+@router.get("/returns/{return_id}/cch.dat")
+def cch_file(return_id: str, ctx: TenantContext = Depends(tenant_context)) -> Response:
+    r = _ret(ctx, return_id)
+    _individual(r)
+    try:
+        header = cch.header_for(r)
+    except cch.DatError as e:
+        raise HTTPException(409, str(e)) from e
+    built = cch.build(ctx.db, r)
+    if not built.forms:
+        raise HTTPException(409, "No keyed amount has a CCH field yet, so the file would be empty")
+    data = cch.render(header, built.forms)
+    ctx.audit(
+        "return.cch_export",
+        "tax_return",
+        r.id,
+        after={"forms": [f for f, _n, _i in built.forms], "lines": len(built.lines)},
+    )
+    ctx.db.commit()
+    fname = f"{svc.subject_name(ctx.db, r)} {r.tax_year} CCH Import.dat".replace('"', "")
+    return Response(
+        data,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )

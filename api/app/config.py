@@ -23,6 +23,9 @@ class Settings:
     web_origin: str = field(default_factory=lambda: _env("WEB_ORIGIN", "").rstrip("/"))
     anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))
     assistant_model: str = field(default_factory=lambda: _env("ASSISTANT_MODEL", "claude-opus-5-5"))
+    graph_client_id: str = field(default_factory=lambda: _env("GRAPH_CLIENT_ID"))
+    graph_client_secret: str = field(default_factory=lambda: _env("GRAPH_CLIENT_SECRET"))
+    sharepoint_drive_id: str = field(default_factory=lambda: _env("SHAREPOINT_DRIVE_ID"))
     job_mode: str = field(default_factory=lambda: _env("JOB_MODE", "rq"))  # rq or inline
 
     @property

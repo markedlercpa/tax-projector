@@ -25,6 +25,7 @@ def tenant_out(t: Tenant) -> dict[str, Any]:
         "id": str(t.id),
         "name": t.name,
         "ignition_link": t.ignition_link,
+        "sharepoint_folder": t.sharepoint_folder,
         "status": t.status,
         "kind": t.kind,
         "created_at": t.created_at.isoformat(),

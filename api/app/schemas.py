@@ -33,6 +33,7 @@ class TenantCreate(Strict):
 class TenantUpdate(Strict):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     ignition_link: str | None = Field(default=None, max_length=500)
+    sharepoint_folder: str | None = Field(default=None, max_length=400)
     status: Literal["active", "archived"] | None = None
 
 

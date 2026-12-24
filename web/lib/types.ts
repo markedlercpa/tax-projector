@@ -9,6 +9,7 @@ export type Tenant = {
   id: string;
   name: string;
   ignition_link: string;
+  sharepoint_folder: string;
   status: string;
   kind: "family" | "company" | "deal";
   created_at: string;

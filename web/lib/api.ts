@@ -96,12 +96,16 @@ export async function download(
 }
 
 /** Send a file as the raw request body (no multipart); the name goes in the query string. */
-export async function upload<T>(path: string, file: File): Promise<T> {
+export async function upload<T>(
+  path: string,
+  file: File,
+  method: "POST" | "PUT" = "POST",
+): Promise<T> {
   const sep = path.includes("?") ? "&" : "?";
   const r = await fetch(
     `/api${path}${sep}name=${encodeURIComponent(file.name)}`,
     {
-      method: "POST",
+      method,
       headers: {
         Authorization: `Bearer ${await token()}`,
         "Content-Type": file.type || "application/octet-stream",
