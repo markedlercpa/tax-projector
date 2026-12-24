@@ -1488,7 +1488,10 @@ def individual_workpaper(db: Session, r: TaxReturn) -> dict[str, Any]:
                 taxpayer_name=tp.display_name,
                 tax_year=r.tax_year,
                 filing_status=tp.filing_status,
-                w2_wages=cents(w2),
+                # W-2 box 1 already excludes elective deferrals (box 12 D/E); the engine
+                # starts from gross pay and subtracts deferrals within the Sec. 402(g)
+                # limit, so gross box 1 back up here to avoid subtracting them twice.
+                w2_wages=cents(w2 + inputs.get("elective_deferrals", ZERO)),
                 flows=tuple(flows),
                 state=tp.state,
                 inputs=dict(inputs),

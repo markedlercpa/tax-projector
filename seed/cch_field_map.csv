@@ -1,5 +1,37 @@
-return_type,item_key,atlas_field,form_id,form_name,cch_field,exact_cents,source,verified
-I,w2,state_code,180,IRS-W2,85,no,"cch-tax-prep skill, W-2 (form 180) state 1 block: .85 code",false
-I,w2,state_employer_id,180,IRS-W2,86,no,"cch-tax-prep skill, W-2 (form 180) state 1 block: .86 employer ID",false
-I,w2,state_wages,180,IRS-W2,87,no,"cch-tax-prep skill, W-2 (form 180) state 1 block: .87 wages",false
-I,w2,state_withholding,180,IRS-W2,88,yes,"cch-tax-prep skill, W-2 (form 180) state 1 block: .88 tax withheld (exact cents)",false
+return_type,item_key,atlas_field,form_id,form_name,cch_field,exact_cents,combine,source,verified
+I,w2,payer,180,IRS-W2,41,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 180 W-2: .41 employer name (box c)",false
+I,w2,w2_wages,180,IRS-W2,54,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 180 W-2: .54 wages (box 1), rounded",false
+I,w2,federal_withholding,180,IRS-W2,55,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 180 W-2: .55 federal tax withheld (box 2), rounded",false
+I,w2,state_code,180,IRS-W2,85,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 180 W-2: .85 state (box 15); also cch-tax-prep skill",false
+I,w2,state_employer_id,180,IRS-W2,86,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 180 W-2: .86 state employer ID (box 15); also cch-tax-prep skill",false
+I,w2,state_wages,180,IRS-W2,87,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 180 W-2: .87 state wages (box 16), rounded; also cch-tax-prep skill",false
+I,w2,state_withholding,180,IRS-W2,88,yes,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 180 W-2: .88 state tax withheld (box 17), exact; also cch-tax-prep skill",false
+I,int,payer,181,IRS-1099INT,40,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 181 1099-INT: .40 payer name",false
+I,int,interest_income,181,IRS-1099INT,71,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 181 1099-INT: .71 interest income (box 1), rounded. The cch-tax-prep skill says do not round box 1",false
+I,int,federal_withholding,181,IRS-1099INT,74,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 181 1099-INT: .74 federal tax withheld (box 4), rounded",false
+I,div,payer,182,IRS-1099DIV,40,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 182 1099-DIV: .40 payer name",false
+I,div,ordinary_dividends,182,IRS-1099DIV,70,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 182 1099-DIV: .70 total ordinary dividends (box 1a), rounded",false
+I,div,qualified_dividends,182,IRS-1099DIV,71,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 182 1099-DIV: .71 qualified dividends (box 1b), rounded",false
+I,div,lt_capital_gain,182,IRS-1099DIV,72,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 182 1099-DIV: .72 total capital gain distributions (box 2a), rounded",false
+I,div,federal_withholding,182,IRS-1099DIV,79,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 182 1099-DIV: .79 federal tax withheld (box 4), rounded",false
+I,mortgage,payer,206,IRS-1098MIS,34,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 206 1098: .34 lender name",false
+I,mortgage,mortgage_interest,206,IRS-1098MIS,41,yes,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 206 1098: .41 mortgage interest (box 1), exact",false
+I,mortgage,real_estate_taxes,206,IRS-1098MIS,59,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 206 1098: .59 real estate taxes paid (box 10), rounded",false
+I,property_tax,real_estate_taxes,132,A-2,46,no,yes,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 132 A-2 Schedule A taxes: .46 real estate taxes, rounded",false
+I,charity,charitable_cash,135,A-5,30,no,yes,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 135 A-5 contributions: .30 total cash contributions, whole dollars",false
+I,medical,medical_expenses,131,A-1,30,no,yes,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 131 A-1 medical: .30 total medical expenses, whole dollars",false
+I,k1@1120-S,payer,120,IRS-K1 1120S,45,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 120 K-1 1120-S: .45 corporation name (item B)",false
+I,k1@1120-S,ordinary_income,120,IRS-K1 1120S,68,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 120 K-1 1120-S: .68 ordinary business income (box 1)",false
+I,k1@1120-S,interest,120,IRS-K1 1120S,74,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 120 K-1 1120-S: .74 interest income (box 4)",false
+I,k1@1120-S,ordinary_dividends,120,IRS-K1 1120S,77,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 120 K-1 1120-S: .77 ordinary dividends (box 5a)",false
+I,k1@1120-S,qualified_dividends,120,IRS-K1 1120S,79,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 120 K-1 1120-S: .79 qualified dividends (box 5b)",false
+I,k1@1120-S,st_capital_gain,120,IRS-K1 1120S,83,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 120 K-1 1120-S: .83 net short-term capital gain (box 7)",false
+I,k1@1120-S,lt_capital_gain,120,IRS-K1 1120S,85,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 120 K-1 1120-S: .85 net long-term capital gain (box 8a)",false
+I,k1@1065,payer,185,IRS-K1 1065,46,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 185 K-1 1065: .46 partnership name (item B)",false
+I,k1@1065,ordinary_income,185,IRS-K1 1065,93,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 185 K-1 1065: .93 ordinary business income (box 1)",false
+I,k1@1065,guaranteed_payments,185,IRS-K1 1065,99,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 185 K-1 1065: .99 total guaranteed payments (box 4)",false
+I,k1@1065,interest,185,IRS-K1 1065,101,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 185 K-1 1065: .101 interest income (box 5)",false
+I,k1@1065,ordinary_dividends,185,IRS-K1 1065,104,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 185 K-1 1065: .104 ordinary dividends (box 6a)",false
+I,k1@1065,qualified_dividends,185,IRS-K1 1065,106,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 185 K-1 1065: .106 qualified dividends (box 6b)",false
+I,k1@1065,st_capital_gain,185,IRS-K1 1065,110,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 185 K-1 1065: .110 net short-term capital gain (box 8)",false
+I,k1@1065,lt_capital_gain,185,IRS-K1 1065,112,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 185 K-1 1065: .112 net long-term capital gain (box 9a)",false

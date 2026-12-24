@@ -62,6 +62,7 @@ def test_dat_file_from_document_list(ret: dict[str, Any]) -> None:
                 "state_code": " MD ",
                 "state_wages": "120000.50",
                 "state_withholding": "5,123.45",
+                "elective_deferrals": "23000",
             },
         },
     )
@@ -85,8 +86,8 @@ def test_dat_file_from_document_list(ret: dict[str, Any]) -> None:
     assert rep["prior_year"]["year"] == "2025" and rep["prior_year"]["client_id"] == "SAMPLE01"
     assert FAKE_SSN not in up.text  # the SSN never comes back
     assert rep["ready"] is True
-    # Box 1 wages has no sourced CCH field yet: listed to key by hand.
-    assert [n["field"] for n in rep["not_mapped"]] == ["Wages (box 1)"]
+    # Box 12 needs a code letter Atlas does not capture: listed to key by hand.
+    assert [n["field"] for n in rep["not_mapped"]] == ["Elective deferrals (box 12 D/E)"]
     levels = {(a["level"], a["detail"].split(":")[0]) for a in rep["alerts"]}
     assert ("MISSING", "2 last year, 1 this year") in levels
     assert ("CHANGED", "#1 .87") in levels  # 100,000 to 120,001 is over 10%
@@ -103,6 +104,8 @@ def test_dat_file_from_document_list(ret: dict[str, Any]) -> None:
         "\\@180 \\ IRS-W2",
         "\\:1",
         "\\&1",
+        ".41 Sample Employer",
+        ".54 120000",
         ".85 MD",
         ".87 120001",  # whole dollars, half up
         ".88 5123.45",  # exact cents
@@ -120,7 +123,8 @@ def test_dat_file_from_document_list(ret: dict[str, Any]) -> None:
     ws = load_workbook(io.BytesIO(x.content))["Input Listing"]
     vals = {(row[2], row[4]) for row in ws.iter_rows(min_row=5, values_only=True) if row[0]}
     assert ("State wages (box 16)", "180 IRS-W2 .87") in vals
-    assert ("Wages (box 1)", "Key by hand") in vals
+    assert ("Wages (box 1)", "180 IRS-W2 .54") in vals
+    assert ("Elective deferrals (box 12 D/E)", "Key by hand") in vals
 
     assert m.delete(f"{path}/prior-year-dat").status_code == 204
     assert m.get(f"{path}/cch").json()["prior_year"] is None
@@ -153,4 +157,55 @@ def test_field_map_rows_cite_a_source() -> None:
 
     rows = cch.field_map("I")
     assert rows and all(r.source for r in rows)
-    assert {r.cch_field for r in rows if r.exact_cents} == {"88"}
+    assert {(r.form_id, r.cch_field) for r in rows if r.exact_cents} == {
+        ("180", "88"),
+        ("206", "41"),
+    }
+    assert all("CCH Field Mappings" in r.source for r in rows)
+
+
+def test_more_forms_k1_and_combined_totals(ret: dict[str, Any]) -> None:
+    m, path = ret["m"], ret["path"]
+    items = {i["item_key"]: i for i in m.get(path).json()["items"]}
+
+    def put(key: str, payer: str, data: dict[str, str]) -> None:
+        r = m.patch(f"{path}/items/{items[key]['id']}", {"payer": payer, "data": data})
+        assert r.status_code == 200, r.text
+
+    put(
+        "mortgage",
+        "Sample Lender",
+        {"mortgage_interest": "12,345.67", "real_estate_taxes": "8000.4"},
+    )
+    put("charity", "", {"charitable_cash": "1000.40"})
+    extra = m.post(f"{path}/items", {"item_key": "charity", "name": "Second gift", "payer": ""})
+    assert extra.status_code == 201, extra.text
+    r = m.patch(f"{path}/items/{extra.json()['id']}", {"data": {"charitable_cash": "500.30"}})
+    assert r.status_code == 200
+    k1 = m.post(f"{path}/items", {"item_key": "k1", "name": "Schedule K-1", "payer": "Sample LP"})
+    kid = k1.json()["id"]
+    m.patch(
+        f"{path}/items/{kid}", {"data": {"ordinary_income": "10000", "guaranteed_payments": "5000"}}
+    )
+
+    _put(m, path, _recall(2025, body=["\\*"]))
+    rep = m.get(f"{path}/cch").json()
+    assert any("choose the K-1 form" in f for f in rep["flags"])
+    m.patch(
+        f"{path}/items/{kid}",
+        {"data": {"form": "1065", "ordinary_income": "10000", "guaranteed_payments": "5000"}},
+    )
+
+    text = m.get(f"{path}/cch.dat").content.decode("utf-16-le")
+    blocks = text.split("\\@")[1:]
+    by_form = {b.split(" ", 1)[0]: b for b in blocks}
+    assert ".41 12345.67" in by_form["206"] and ".59 8000" in by_form["206"]
+    assert ".34 Sample Lender" in by_form["206"]
+    # Schedule A contributions are one total entry.
+    assert by_form["135"].count("\\:") == 1 and ".30 1501" in by_form["135"]
+    assert ".46 Sample LP" in by_form["185"] and ".93 10000" in by_form["185"]
+    assert ".99 5000" in by_form["185"]
+    order = [b.split(" ", 1)[0] for b in blocks]
+    assert order == sorted(order, key=int)
+    rep = m.get(f"{path}/cch").json()
+    assert any("holds totals" in f for f in rep["flags"])

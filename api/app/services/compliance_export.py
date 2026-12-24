@@ -329,8 +329,11 @@ def _individual(wb: Workbook, wp: dict[str, Any], title: str, sub: str) -> None:
         if it["status"] == "na":
             continue
         labels = {f["key"]: f["label"] for f in it["fields"]}
+        key = it["item_key"]
+        if key == "k1":
+            key = f"k1@{(it['data'] or {}).get('form', '')}"
         for k, v in (it["data"] or {}).items():
-            m = fmap.get((it["item_key"], k))
+            m = fmap.get((key, k))
             where = f"{m.form_id} {m.form_name} .{m.cch_field}" if m else "Key by hand"
             rows.append([it["name"], it["payer"], labels.get(k, k), k, where, v])
     _table(

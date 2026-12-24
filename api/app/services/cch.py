@@ -49,6 +49,7 @@ class MapRow:
     form_name: str
     cch_field: str
     exact_cents: bool
+    combine: bool
     source: str
 
 
@@ -69,6 +70,7 @@ def field_map(return_type: str = "I") -> tuple[MapRow, ...]:
                     r["form_name"],
                     r["cch_field"],
                     r["exact_cents"] == "yes",
+                    r.get("combine") == "yes",
                     r["source"],
                 )
             )
@@ -144,45 +146,103 @@ class Built:
     flags: list[str] = field(default_factory=list)
 
 
+K1_LINKED = (
+    "ordinary_income",
+    "guaranteed_payments",
+    "interest",
+    "ordinary_dividends",
+    "qualified_dividends",
+    "st_capital_gain",
+    "lt_capital_gain",
+)
+
+
+def _item_values(
+    db: Session, r: TaxReturn, it: Any, out: Built
+) -> tuple[str, dict[str, tuple[Any, str, str]]] | None:
+    """(map key, {atlas field: (value, label, kind)}) for one document item."""
+    t = svc.template(it.item_key) or {"fields": []}
+    labels = {f["key"]: f["label"] for f in t["fields"]}
+    kinds = {f["key"]: f["kind"] for f in t["fields"]}
+    data = {k: v for k, v in (it.data or {}).items() if v not in (None, "") and k != "form"}
+    vals = {k: (v, labels.get(k, k), kinds.get(k, "amount")) for k, v in data.items()}
+    if it.item_key != "k1":
+        return it.item_key, vals
+    form = str((it.data or {}).get("form") or "")
+    linked = None
+    if it.linked_entity_id and r.taxpayer_id:
+        linked = svc.linked_k1(db, it.linked_entity_id, r.tax_year, str(r.taxpayer_id))
+    if linked is not None:
+        form = form or linked.source_form
+        if not any(k in svc.K1_FIELDS for k in data):
+            vals = {
+                k: (str(getattr(linked, k)), f"{labels.get(k, k)} (Atlas return)", "amount")
+                for k in K1_LINKED
+                if getattr(linked, k)
+            }
+    if not vals:
+        return None
+    if form not in ("1120-S", "1065"):
+        out.flags.append(
+            f"{it.payer or it.name}: choose the K-1 form (1120-S or 1065) "
+            "to place it in the import."
+        )
+        return None
+    return f"k1@{form}", vals
+
+
 def build(db: Session, r: TaxReturn) -> Built:
-    rows = field_map("I")
-    by_item: dict[str, list[MapRow]] = {}
-    for m in rows:
-        by_item.setdefault(m.item_key, []).append(m)
+    by_item: dict[str, dict[str, MapRow]] = {}
+    for m in field_map("I"):
+        by_item.setdefault(m.item_key, {})[m.atlas_field] = m
     out = Built()
     forms: dict[str, tuple[str, list[dict[str, str]]]] = {}
-    items = svc.doc_items(db, r)
-    for it in items:
+    combined: dict[str, tuple[str, dict[str, Decimal], dict[str, MapRow]]] = {}
+    combined_lines: list[dict[str, Any]] = []
+    for it in svc.doc_items(db, r):
         if it.status == "na":
             continue
-        t = svc.template(it.item_key) or {"fields": []}
-        labels = {f["key"]: f["label"] for f in t["fields"]}
-        kinds = {f["key"]: f["kind"] for f in t["fields"]}
-        mapped = {m.atlas_field: m for m in by_item.get(it.item_key, [])}
+        got = _item_values(db, r, it, out)
+        if got is None:
+            continue
+        key, vals = got
+        mapped = by_item.get(key, {})
         inst: dict[str, str] = {}
         form_id = form_name = ""
         start = len(out.lines)
-        for key, raw in (it.data or {}).items():
-            if raw in (None, "") or key == "form":
-                continue
-            fm = mapped.get(key)
+        for field_key, (raw, label, kind) in vals.items():
+            fm = mapped.get(field_key)
             if fm is None:
                 out.not_mapped.append(
-                    {
-                        "document": it.name,
-                        "payer": it.payer,
-                        "field": labels.get(key, key),
-                        "value": str(raw),
-                    }
+                    {"document": it.name, "payer": it.payer, "field": label, "value": str(raw)}
                 )
                 continue
-            if kinds.get(key) == "text":
+            if kind == "text":
                 value = _text(str(raw))
             else:
                 try:
-                    value = _round(Decimal(str(raw)), fm.exact_cents)
+                    amount = Decimal(str(raw))
                 except InvalidOperation:
-                    out.flags.append(f"{it.name}: {labels.get(key, key)} is not an amount.")
+                    out.flags.append(f"{it.name}: {label} is not an amount.")
+                    continue
+                value = _round(amount, fm.exact_cents)
+                if fm.combine:
+                    entry = combined.setdefault(fm.form_id, (fm.form_name, {}, {}))
+                    entry[1][fm.cch_field] = entry[1].get(fm.cch_field, Decimal(0)) + amount
+                    entry[2][fm.cch_field] = fm
+                    combined_lines.append(
+                        {
+                            "document": it.name,
+                            "payer": it.payer,
+                            "field": label,
+                            "form": f"{fm.form_id} {fm.form_name}",
+                            "cch_field": f".{fm.cch_field}",
+                            "value": value,
+                            "source": fm.source,
+                            "instance": 1,
+                            "combined": True,
+                        }
+                    )
                     continue
             inst[fm.cch_field] = value
             form_id, form_name = fm.form_id, fm.form_name
@@ -190,7 +250,7 @@ def build(db: Session, r: TaxReturn) -> Built:
                 {
                     "document": it.name,
                     "payer": it.payer,
-                    "field": labels.get(key, key),
+                    "field": label,
                     "form": f"{fm.form_id} {fm.form_name}",
                     "cch_field": f".{fm.cch_field}",
                     "value": value,
@@ -198,11 +258,26 @@ def build(db: Session, r: TaxReturn) -> Built:
                 }
             )
         if inst:
+            name_row = mapped.get("payer")
+            if name_row is not None and it.payer.strip():
+                inst[name_row.cch_field] = _text(it.payer)
             ordered = dict(sorted(inst.items(), key=lambda kv: int(kv[0])))
             forms.setdefault(form_id, (form_name, []))[1].append(ordered)
             for ln in out.lines[start:]:
                 ln["instance"] = len(forms[form_id][1])
-    out.forms = [(fid, name, inst_list) for fid, (name, inst_list) in sorted(forms.items())]
+    for fid, (name, sums, rows) in combined.items():
+        fields = {k: _round(v, rows[k].exact_cents) for k, v in sums.items()}
+        forms[fid] = (name, [dict(sorted(fields.items(), key=lambda kv: int(kv[0])))])
+        if sum(1 for ln in combined_lines if ln["form"].startswith(f"{fid} ")) > 1:
+            out.flags.append(
+                f"Form {fid} {name} holds totals: Atlas added the amounts from "
+                "several documents into one entry."
+            )
+    out.lines.extend(combined_lines)
+    out.forms = [
+        (fid, name, inst_list)
+        for fid, (name, inst_list) in sorted(forms.items(), key=lambda kv: int(kv[0]))
+    ]
     if out.not_mapped:
         out.flags.append(
             f"{len(out.not_mapped)} keyed amounts have no CCH field in the field map; "
