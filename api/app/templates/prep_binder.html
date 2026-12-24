@@ -1,0 +1,42 @@
+{% extends "_fin_base.html" %}
+{% block title %}{{ name }} {{ year }} Prep Binder{% endblock %}
+{% block body %}
+<div class="page cover"><div class="content">
+  <p class="muted">{{ firm_name }} | {{ firm_address }}</p>
+  <h1>{{ name }}</h1>
+  <h2>{{ year }} Form 1040 Prep Binder</h2>
+  <p>Version {{ version }} | Built {{ built }} | Status: {{ status }}</p>
+  <p>Preparer: {{ preparer or "Not set" }} | Reviewer: {{ reviewer or "Not set" }}</p>
+  <div class="banner">{{ notice }}</div>
+  {% if not rates_verified %}<div class="banner">The {{ year }} rate table is not yet verified by a Partner. Pre-calculation figures are provisional.</div>{% endif %}
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Index of documents</h2>
+  <table>
+    <tr><th>Tab</th><th>Item</th><th>Payer or issuer</th><th>Status</th><th>Files</th><th class="num">Page</th></tr>
+    {% for row in index %}
+    <tr><td>{{ row.tab }}</td><td>{{ row.name }}</td><td>{{ row.payer }}</td><td>{{ row.status }}</td>
+        <td>{{ row.files }}</td><td class="num">{{ row.page or "" }}</td></tr>
+    {% endfor %}
+  </table>
+  {% if outstanding %}<h3>Outstanding</h3><ul>{% for o in outstanding %}<li>{{ o }}</li>{% endfor %}</ul>{% endif %}
+  {% if skipped %}<h3>Not merged (not PDF or image)</h3><ul>{% for s in skipped %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+</div></div>
+
+<div class="page"><div class="content">
+  <h2>Pre-calculation</h2>
+  {% if precalc %}
+  <table>
+    {% for label, key in lines %}
+    <tr><td>{{ label }}</td><td class="num">{{ precalc.lines[key] | money }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>The pre-calculation could not be computed.</p>{% endif %}
+  {% if k1s %}<h3>K-1s</h3>
+  <table><tr><th>Entity</th><th>Source</th><th class="num">Ordinary</th><th class="num">GP</th><th class="num">Interest</th><th class="num">Dividends</th><th class="num">Capital gain</th></tr>
+  {% for k in k1s %}<tr><td>{{ k.name }}</td><td>{{ k.source }}</td><td class="num">{{ k.ordinary_income | money }}</td><td class="num">{{ k.guaranteed_payments | money }}</td><td class="num">{{ k.interest | money }}</td><td class="num">{{ k.dividends | money }}</td><td class="num">{{ k.capital_gain | money }}</td></tr>{% endfor %}
+  </table>{% endif %}
+  {% if flags %}<h3>Review points</h3><ul>{% for f in flags %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+</div></div>
+{% endblock %}

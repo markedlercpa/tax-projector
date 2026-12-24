@@ -436,6 +436,8 @@ export type FixedAsset = {
   disposed_on: string | null;
   sale_price: string;
   note: string;
+  book_method: "tax" | "sl" | "none";
+  book_life_months: number | null;
 };
 export type AssetYearRow = {
   asset_id: string;

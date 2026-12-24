@@ -405,6 +405,17 @@ def _compute_entity(inp: EntityInput, rates: RateTable) -> EntityResult:
             amount=r_and_e,
         )
 
+    other_bt = _in(inp.inputs, "other_book_tax_adjustments")
+    if other_bt:
+        t.add(
+            "other_book_tax_adjustments",
+            "Other book-to-tax adjustments (compliance workpaper)",
+            other_bt,
+            "Sum of the preparer's Schedule M-1 rows that change ordinary income",
+            "Sec. 61(a); Sec. 162(a); support and authority on each workpaper row",
+            amount=other_bt,
+        )
+        own_ordinary = cents(own_ordinary + other_bt)
     ordinary_pre_interest = cents(own_ordinary - dep_adj - r_and_e + in_ord + in_gp)
     if is_c:
         ordinary_pre_interest = cents(

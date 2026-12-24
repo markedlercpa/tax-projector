@@ -353,6 +353,8 @@ class AssetCreate(Strict):
     disposed_on: date | None = None
     sale_price: MoneyStr = "0"
     note: str = Field(default="", max_length=500)
+    book_method: Literal["tax", "sl", "none"] = "tax"
+    book_life_months: int | None = Field(default=None, ge=1, le=1200)
 
     _m = field_validator("cost", "sec179", "sale_price")(_nonneg_money)
     _b = field_validator("bonus_pct")(_pct_0_100)
@@ -371,6 +373,8 @@ class AssetUpdate(Strict):
     clear_disposal: bool = False
     sale_price: MoneyStr | None = None
     note: str | None = Field(default=None, max_length=500)
+    book_method: Literal["tax", "sl", "none"] | None = None
+    book_life_months: int | None = Field(default=None, ge=1, le=1200)
 
     _m = field_validator("cost", "sec179", "sale_price")(_nonneg_money)
     _b = field_validator("bonus_pct")(_pct_0_100)

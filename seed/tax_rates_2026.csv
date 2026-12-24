@@ -227,3 +227,14 @@ tax_year,jurisdiction,rate_key,filing_status,seq,threshold,rate,amount,authority
 2026,federal,qsbs_exclusion_pct,,2,3,0.50,,"Sec. 1202(a)(1) as amended by P.L. 119-21 (holding period in years at threshold)",false
 2026,federal,qsbs_exclusion_pct,,3,4,0.75,,"Sec. 1202(a)(1) as amended by P.L. 119-21 (holding period in years at threshold)",false
 2026,federal,qsbs_exclusion_pct,,4,5,1.00,,"Sec. 1202(a)(1) as amended by P.L. 119-21 (holding period in years at threshold)",false
+2026,federal,m3_total_assets_threshold,,1,,,10000000,"Schedule M-3 (Form 1120), (Form 1120-S) and (Form 1065) (Rev. December 2019): total assets at end of year of $10 million or more",false
+2026,federal,m3_receipts_threshold_1065,,1,,,35000000,"Schedule M-3 (Form 1065) (Rev. December 2019), Part I box C: total receipts of $35 million or more",false
+2026,MD,apportion_sales_weight,,1,,1.0,,"Md. Code, Tax-Gen. § 10-402(d)(2)(v): single sales factor for taxable years beginning after December 31, 2021",false
+2026,MD,apportion_payroll_weight,,1,,0.0,,"Md. Code, Tax-Gen. § 10-402(d)(2)(v)",false
+2026,MD,apportion_property_weight,,1,,0.0,,"Md. Code, Tax-Gen. § 10-402(d)(2)(v)",false
+2026,VA,apportion_sales_weight,,1,,2.0,,"Va. Code § 58.1-408(A): property factor plus payroll factor plus twice the sales factor, over four",false
+2026,VA,apportion_payroll_weight,,1,,1.0,,Va. Code § 58.1-408(A),false
+2026,VA,apportion_property_weight,,1,,1.0,,Va. Code § 58.1-408(A),false
+2026,DC,apportion_sales_weight,,1,,1.0,,D.C. Code § 47-1810.02(d-1): single sales factor (not yet checked against the current code text),false
+2026,DC,apportion_payroll_weight,,1,,0.0,,D.C. Code § 47-1810.02(d-1),false
+2026,DC,apportion_property_weight,,1,,0.0,,D.C. Code § 47-1810.02(d-1),false

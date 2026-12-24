@@ -33,6 +33,8 @@ type Draft = {
   disposed_on: string;
   sale_price: string;
   note: string;
+  book_method: "tax" | "sl" | "none";
+  book_life_months: string;
 };
 
 const clean = (v: string) => v.replace(/[$,\s]/g, "");
@@ -49,6 +51,8 @@ function emptyDraft(year: number, cls: string): Draft {
     disposed_on: "",
     sale_price: "0",
     note: "",
+    book_method: "tax",
+    book_life_months: "",
   };
 }
 
@@ -64,6 +68,8 @@ function toDraft(a: FixedAsset): Draft {
     disposed_on: a.disposed_on ?? "",
     sale_price: a.sale_price,
     note: a.note,
+    book_method: a.book_method ?? "tax",
+    book_life_months: a.book_life_months ? String(a.book_life_months) : "",
   };
 }
 
@@ -537,6 +543,11 @@ function AssetModal({
       sec179: clean(d.sec179) || "0",
       bonus_elect_out: d.bonus_elect_out,
       note: d.note,
+      book_method: d.book_method,
+      book_life_months:
+        d.book_method === "sl" && d.book_life_months
+          ? Number(d.book_life_months)
+          : null,
     };
     if (id) {
       if (d.bonus_pct === "") body.clear_bonus_pct = true;
@@ -695,6 +706,32 @@ function AssetModal({
             value={d.sale_price}
             disabled={!d.disposed_on}
             onChange={(e) => set("sale_price", e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Book depreciation"
+          htmlFor="a-book"
+          hint="For the compliance fixed asset ledger and Schedule M-1."
+        >
+          <Select
+            id="a-book"
+            value={d.book_method}
+            onChange={(e) =>
+              set("book_method", e.target.value as Draft["book_method"])
+            }
+          >
+            <option value="tax">Same as tax</option>
+            <option value="sl">Straight-line</option>
+            <option value="none">None (not depreciated on the books)</option>
+          </Select>
+        </Field>
+        <Field label="Book life in months" htmlFor="a-life">
+          <Input
+            id="a-life"
+            inputMode="numeric"
+            value={d.book_life_months}
+            disabled={d.book_method !== "sl"}
+            onChange={(e) => set("book_life_months", e.target.value)}
           />
         </Field>
         <div className="sm:col-span-2">

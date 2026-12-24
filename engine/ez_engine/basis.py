@@ -111,7 +111,10 @@ def compute_basis(
     ]
     increases = cents(sum((x for x in items if x > 0), ZERO))
     losses = cents(sum((-x for x in items if x < 0), ZERO) + flow.charitable)
-    nondeductible = cents((entity.meals_nondeductible + entity.entertainment_nondeductible) * s)
+    nondeductible = cents(
+        (entity.meals_nondeductible + entity.entertainment_nondeductible) * s
+        + _d(owner_inputs, "other_nondeductible")  # the owner's share, e.g. penalties
+    )
 
     # Liabilities: an increase is a deemed contribution, a decrease a deemed distribution.
     stock = stock + contrib + max(liab, ZERO) + increases

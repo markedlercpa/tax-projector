@@ -103,6 +103,11 @@ export default function ClientHeader({
               active: path === base || on(`${base}/plans`),
             },
             {
+              href: `${base}/returns`,
+              label: "Tax returns",
+              active: on(`${base}/returns`),
+            },
+            {
               href: `${base}/owners`,
               label: "Owners",
               active: on(`${base}/owners`),
@@ -119,6 +124,11 @@ export default function ClientHeader({
               href: `${base}/structure`,
               label: "Structure",
               active: on(`${base}/structure`),
+            },
+            {
+              href: `${base}/returns`,
+              label: "Tax returns",
+              active: on(`${base}/returns`),
             },
             {
               href: `${base}/companies`,

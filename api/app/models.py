@@ -439,6 +439,8 @@ class FixedAsset(Base):
     disposed_on: Mapped[date | None]
     sale_price: Mapped[Decimal] = mapped_column(Money, default=Decimal(0))
     note: Mapped[str] = mapped_column(Text, default="")
+    book_method: Mapped[str] = mapped_column(Text, default="tax")
+    book_life_months: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
@@ -645,5 +647,109 @@ class DealSnapshot(Base):
     tenant_id: Mapped[uuid.UUID] = _tenant_fk()
     label: Mapped[str] = mapped_column(Text, default="")
     data: Mapped[Any] = mapped_column(JSONB)
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class TaxReturn(Base):
+    """A compliance engagement: one entity return or one individual return for a tax year."""
+
+    __tablename__ = "tax_return"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    tax_year: Mapped[int]
+    kind: Mapped[str] = mapped_column(Text)
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
+    taxpayer_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("taxpayer.id", ondelete="CASCADE")
+    )
+    return_form: Mapped[str] = mapped_column(Text)
+    period_end: Mapped[date]
+    status: Mapped[str] = mapped_column(Text, default="in_prep")
+    preparer: Mapped[str] = mapped_column(Text, default="")
+    reviewer: Mapped[str] = mapped_column(Text, default="")
+    due_date: Mapped[date | None]
+    settings: Mapped[Any] = mapped_column(JSONB, default=dict)
+    signoffs: Mapped[Any] = mapped_column(JSONB, default=dict)
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    updated_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class WpAje(Base):
+    __tablename__ = "wp_aje"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    return_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tax_return.id", ondelete="CASCADE"))
+    number: Mapped[int]
+    description: Mapped[str] = mapped_column(Text)
+    lines: Mapped[Any] = mapped_column(JSONB)
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class WpBookTax(Base):
+    __tablename__ = "wp_book_tax"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    return_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tax_return.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(default=0)
+    description: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    m1_line: Mapped[str] = mapped_column(Text)
+    m3_line: Mapped[str] = mapped_column(Text, default="")
+    amount: Mapped[Decimal] = mapped_column(Money)
+    beginning_cumulative: Mapped[Decimal] = mapped_column(Money, default=Decimal(0))
+    book_amount: Mapped[Decimal | None] = mapped_column(Money)
+    authority: Mapped[str] = mapped_column(Text)
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class WpDocItem(Base):
+    __tablename__ = "wp_doc_item"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    return_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tax_return.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(default=0)
+    item_key: Mapped[str] = mapped_column(Text, default="custom")
+    category: Mapped[str] = mapped_column(Text, default="Other")
+    name: Mapped[str] = mapped_column(Text)
+    payer: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(Text, default="requested")
+    data: Mapped[Any] = mapped_column(JSONB, default=dict)
+    linked_entity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    note: Mapped[str] = mapped_column(Text, default="")
+    updated_by: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class WpDocument(Base):
+    __tablename__ = "wp_document"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    return_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tax_return.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("wp_doc_item.id", ondelete="SET NULL")
+    )
+    name: Mapped[str] = mapped_column(Text)
+    media_type: Mapped[str] = mapped_column(Text)
+    size: Mapped[int]
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    uploaded_by: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class WpBinder(Base):
+    __tablename__ = "wp_binder"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    return_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tax_return.id", ondelete="CASCADE"))
+    version: Mapped[int]
+    status: Mapped[str] = mapped_column(Text, default="queued")
+    pdf: Mapped[bytes | None] = mapped_column(LargeBinary)
+    pages: Mapped[int] = mapped_column(default=0)
+    error: Mapped[str] = mapped_column(Text, default="")
     created_by: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(default=_now)

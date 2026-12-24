@@ -1,0 +1,22 @@
+key,category,name,fields,precalc
+prior_return,Prior year,Prior-year federal and state returns,prior_year_agi:Prior-year AGI|prior_year_total_tax:Prior-year total tax,yes
+engagement,Prior year,Signed engagement letter and organizer,,no
+w2,Wages,Form W-2,w2_wages:Wages (box 1)|federal_withholding:Federal tax withheld (box 2)|state_withholding:State tax withheld (box 17)|elective_deferrals:Elective deferrals (box 12 D/E),yes
+int,Investment income,Form 1099-INT,interest_income:Taxable interest (box 1)|federal_withholding:Federal tax withheld (box 4),yes
+div,Investment income,Form 1099-DIV,ordinary_dividends:Ordinary dividends (box 1a)|qualified_dividends:Qualified dividends (box 1b)|lt_capital_gain:Capital gain distributions (box 2a)|federal_withholding:Federal tax withheld (box 4),yes
+brokerage,Investment income,Consolidated brokerage statement (Form 1099-B),st_capital_gain:Short-term gain (loss)|lt_capital_gain:Long-term gain (loss)|interest_income:Interest|ordinary_dividends:Ordinary dividends|qualified_dividends:Qualified dividends|federal_withholding:Federal tax withheld,yes
+k1,Pass-through income,Schedule K-1,ordinary_income:Ordinary business income|guaranteed_payments:Guaranteed payments|interest:Interest|ordinary_dividends:Ordinary dividends|qualified_dividends:Qualified dividends|st_capital_gain:Short-term gain|lt_capital_gain:Long-term gain|rental_income:Net rental income|charitable:Charitable contributions,yes
+rental,Other income,Rental property income and expenses,rental_income:Net rental income,yes
+misc,Other income,"Form 1099-MISC, 1099-NEC or 1099-K",other_income:Other income,yes
+ret,Other income,Form 1099-R,,no
+ssa,Other income,Form SSA-1099,,no
+mortgage,Deductions,Form 1098 mortgage interest,mortgage_interest:Mortgage interest (box 1)|real_estate_taxes:Real estate taxes paid,yes
+property_tax,Deductions,Real estate and personal property tax bills,real_estate_taxes:Real estate taxes|personal_property_taxes:Personal property taxes,yes
+charity,Deductions,Charitable contribution receipts,charitable_cash:Cash contributions,yes
+medical,Deductions,Medical expense summary,medical_expenses:Medical expenses,yes
+hsa,Retirement and health,"Forms 5498-SA and 1099-SA",hsa_contribution:HSA contributions,yes
+estimates,Payments,Federal and state estimated payments,federal_estimates_paid:Federal estimates paid|state_estimates_paid:State estimates paid,yes
+childcare,Credits,Dependent care provider statements,,no
+education,Credits,Form 1098-T,,no
+id,Identity,Government ID for each taxpayer,,no
+bank,Refund,Bank account for direct deposit or debit,,no

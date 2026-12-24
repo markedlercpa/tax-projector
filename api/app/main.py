@@ -14,6 +14,7 @@ from app.routers import (
     plan,
     qbo,
     records,
+    returns,
     workspace,
 )
 
@@ -21,9 +22,7 @@ logging.basicConfig(level=logging.INFO)
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(
-        title="Edler Zain Atlas API", docs_url=None, redoc_url=None, openapi_url=None
-    )
+    app = FastAPI(title="Edler Zain Atlas API", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
@@ -40,6 +39,7 @@ def create_app() -> FastAPI:
     app.include_router(finance.router)
     app.include_router(records.router)
     app.include_router(deals.router)
+    app.include_router(returns.router)
     return app
 
 

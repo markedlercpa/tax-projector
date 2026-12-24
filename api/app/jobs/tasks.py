@@ -15,6 +15,7 @@ from app.models import (
     QboConnection,
     QboRealmRegistry,
     Tenant,
+    WpBinder,
 )
 from app.services import qbo as qbo_service
 from app.tenancy import system_scope
@@ -149,3 +150,38 @@ def render_pdf(tenant_id: str, deliverable_id: str) -> None:
             if d is not None:
                 d.status = "failed"
                 d.error = f"{type(e).__name__}: {str(e)[:300]}"
+
+
+def render_binder(tenant_id: str, binder_id: str, actor: str) -> None:
+    from app.models import TaxReturn
+    from app.pdf import html_to_pdf
+    from app.services import binder
+
+    scope = system_scope(tenant_id)
+    try:
+        with scoped_session(scope) as db:
+            b = db.get(WpBinder, uuid.UUID(binder_id))
+            if b is None or b.status != "queued":
+                return
+            r = db.get(TaxReturn, b.return_id)
+            assert r is not None
+            pdf, pages = binder.build(db, r, b.version, html_to_pdf)
+            b.pdf = pdf
+            b.pages = pages
+            b.status = "ready"
+            audit.record(
+                db,
+                tenant_id=b.tenant_id,
+                user_oid=actor,
+                action="return.binder_rendered",
+                object_type="wp_binder",
+                object_id=b.id,
+                after={"version": b.version, "pages": pages, "bytes": len(pdf)},
+            )
+    except Exception as e:
+        log.warning("render_binder failed: %s", type(e).__name__)
+        with scoped_session(scope) as db:
+            b = db.get(WpBinder, uuid.UUID(binder_id))
+            if b is not None:
+                b.status = "failed"
+                b.error = f"{type(e).__name__}: {str(e)[:300]}"

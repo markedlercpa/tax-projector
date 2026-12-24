@@ -72,7 +72,7 @@ def _cap(text: str) -> str:
 
 
 def _xlsx_text(data: bytes) -> str:
-    from openpyxl import load_workbook  # type: ignore[import-untyped]
+    from openpyxl import load_workbook
 
     try:
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)

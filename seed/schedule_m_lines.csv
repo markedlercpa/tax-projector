@@ -1,0 +1,95 @@
+form,schedule,line,label,side,auto_key,authority
+1120,M1,2,Federal income tax per books,add,,Form 1120 Schedule M-1 line 2
+1120,M1,3,Excess of capital losses over capital gains,add,,Form 1120 Schedule M-1 line 3
+1120,M1,4,Income subject to tax not recorded on books this year,add,other_add_income,Form 1120 Schedule M-1 line 4
+1120,M1,5a,Expenses on books not deducted: depreciation,add,depreciation_add,Form 1120 Schedule M-1 line 5a
+1120,M1,5b,Expenses on books not deducted: charitable contributions,add,,Form 1120 Schedule M-1 line 5b
+1120,M1,5c,Expenses on books not deducted: travel and entertainment,add,meals,Form 1120 Schedule M-1 line 5c
+1120,M1,5,Expenses on books not deducted: other,add,other_add,Form 1120 Schedule M-1 line 5
+1120,M1,7,Income on books not included on return (tax-exempt interest and other),subtract,other_subtract_income,Form 1120 Schedule M-1 line 7
+1120,M1,8a,Deductions on return not charged against book income: depreciation,subtract,depreciation_subtract,Form 1120 Schedule M-1 line 8a
+1120,M1,8b,Deductions on return not charged against book income: charitable contributions,subtract,,Form 1120 Schedule M-1 line 8b
+1120,M1,8,Deductions on return not charged against book income: other,subtract,other_subtract,Form 1120 Schedule M-1 line 8
+1120-S,M1,2,Income on Schedule K not recorded on books,add,other_add_income,Form 1120-S Schedule M-1 line 2
+1120-S,M1,3a,Expenses on books not on Schedule K: depreciation,add,depreciation_add,Form 1120-S Schedule M-1 line 3a
+1120-S,M1,3b,Expenses on books not on Schedule K: travel and entertainment,add,meals,Form 1120-S Schedule M-1 line 3b
+1120-S,M1,3,Expenses on books not on Schedule K: other,add,other_add,Form 1120-S Schedule M-1 line 3
+1120-S,M1,5a,Income on books not on Schedule K: tax-exempt interest,subtract,,Form 1120-S Schedule M-1 line 5a
+1120-S,M1,5,Income on books not on Schedule K: other,subtract,other_subtract_income,Form 1120-S Schedule M-1 line 5
+1120-S,M1,6a,Deductions on Schedule K not charged against book income: depreciation,subtract,depreciation_subtract,Form 1120-S Schedule M-1 line 6a
+1120-S,M1,6,Deductions on Schedule K not charged against book income: other,subtract,other_subtract,Form 1120-S Schedule M-1 line 6
+1065,M1,2,Income on Schedule K not recorded on books,add,other_add_income,Form 1065 Schedule M-1 line 2
+1065,M1,3,Guaranteed payments (other than health insurance),add,guaranteed_payments,Form 1065 Schedule M-1 line 3
+1065,M1,4a,Expenses on books not on Schedule K: depreciation,add,depreciation_add,Form 1065 Schedule M-1 line 4a
+1065,M1,4b,Expenses on books not on Schedule K: travel and entertainment,add,meals,Form 1065 Schedule M-1 line 4b
+1065,M1,4,Expenses on books not on Schedule K: other,add,other_add,Form 1065 Schedule M-1 line 4
+1065,M1,6a,Income on books not on Schedule K: tax-exempt interest,subtract,,Form 1065 Schedule M-1 line 6a
+1065,M1,6,Income on books not on Schedule K: other,subtract,other_subtract_income,Form 1065 Schedule M-1 line 6
+1065,M1,7a,Deductions on Schedule K not charged against book income: depreciation,subtract,depreciation_subtract,Form 1065 Schedule M-1 line 7a
+1065,M1,7,Deductions on Schedule K not charged against book income: other,subtract,other_subtract,Form 1065 Schedule M-1 line 7
+1120,M3,II-13,Interest income,income,,Schedule M-3 (Form 1120) Part II line 13
+1120,M3,II-17,Cost of goods sold,income,,Schedule M-3 (Form 1120) Part II line 17
+1120,M3,II-19,Section 481(a) adjustments,income,,Schedule M-3 (Form 1120) Part II line 19
+1120,M3,II-20,Unearned/deferred revenue,income,,Schedule M-3 (Form 1120) Part II line 20
+1120,M3,II-23,Gain or loss on sale or disposition of assets,income,disposals,Schedule M-3 (Form 1120) Part II line 23
+1120,M3,II-25,Other income (loss) items with differences,income,other_income,Schedule M-3 (Form 1120) Part II line 25
+1120,M3,III-1,U.S. current income tax expense,expense,,Schedule M-3 (Form 1120) Part III line 1
+1120,M3,III-2,U.S. deferred income tax expense,expense,,Schedule M-3 (Form 1120) Part III line 2
+1120,M3,III-3,State and local current income tax expense,expense,,Schedule M-3 (Form 1120) Part III line 3
+1120,M3,III-8,Interest expense,expense,,Schedule M-3 (Form 1120) Part III line 8
+1120,M3,III-9,Stock option expense,expense,,Schedule M-3 (Form 1120) Part III line 9
+1120,M3,III-11,Meals and entertainment,expense,meals,Schedule M-3 (Form 1120) Part III line 11
+1120,M3,III-12,Fines and penalties,expense,,Schedule M-3 (Form 1120) Part III line 12
+1120,M3,III-16,Pension and profit-sharing,expense,,Schedule M-3 (Form 1120) Part III line 16
+1120,M3,III-18,Deferred compensation,expense,,Schedule M-3 (Form 1120) Part III line 18
+1120,M3,III-19,Charitable contribution of cash and tangible property,expense,,Schedule M-3 (Form 1120) Part III line 19
+1120,M3,III-26,Amortization/impairment of goodwill,expense,,Schedule M-3 (Form 1120) Part III line 26
+1120,M3,III-28,Other amortization or impairment write-offs,expense,,Schedule M-3 (Form 1120) Part III line 28
+1120,M3,III-31,Depreciation,expense,depreciation,Schedule M-3 (Form 1120) Part III line 31
+1120,M3,III-32,Bad debt expense,expense,,Schedule M-3 (Form 1120) Part III line 32
+1120,M3,III-33,Corporate owned life insurance premiums,expense,,Schedule M-3 (Form 1120) Part III line 33
+1120,M3,III-35,Research and development costs,expense,,Schedule M-3 (Form 1120) Part III line 35
+1120,M3,III-38,Other expense/deduction items with differences,expense,other_expense,Schedule M-3 (Form 1120) Part III line 38
+1120-S,M3,II-11,Interest income,income,,Schedule M-3 (Form 1120-S) Part II line 11
+1120-S,M3,II-15,Cost of goods sold,income,,Schedule M-3 (Form 1120-S) Part II line 15
+1120-S,M3,II-17,Section 481(a) adjustments,income,,Schedule M-3 (Form 1120-S) Part II line 17
+1120-S,M3,II-18,Unearned/deferred revenue,income,,Schedule M-3 (Form 1120-S) Part II line 18
+1120-S,M3,II-21,Gain or loss on sale or disposition of assets,income,disposals,Schedule M-3 (Form 1120-S) Part II line 21
+1120-S,M3,II-22,Other income (loss) items with differences,income,other_income,Schedule M-3 (Form 1120-S) Part II line 22
+1120-S,M3,III-3,State and local current income tax expense,expense,,Schedule M-3 (Form 1120-S) Part III line 3
+1120-S,M3,III-7,Equity-based compensation,expense,,Schedule M-3 (Form 1120-S) Part III line 7
+1120-S,M3,III-8,Meals and entertainment,expense,meals,Schedule M-3 (Form 1120-S) Part III line 8
+1120-S,M3,III-9,Fines and penalties,expense,,Schedule M-3 (Form 1120-S) Part III line 9
+1120-S,M3,III-11,Pension and profit-sharing,expense,,Schedule M-3 (Form 1120-S) Part III line 11
+1120-S,M3,III-13,Deferred compensation,expense,,Schedule M-3 (Form 1120-S) Part III line 13
+1120-S,M3,III-14,Charitable contribution of cash and tangible property,expense,,Schedule M-3 (Form 1120-S) Part III line 14
+1120-S,M3,III-19,Amortization/impairment of goodwill,expense,,Schedule M-3 (Form 1120-S) Part III line 19
+1120-S,M3,III-21,Other amortization or impairment write-offs,expense,,Schedule M-3 (Form 1120-S) Part III line 21
+1120-S,M3,III-24,Depreciation,expense,depreciation,Schedule M-3 (Form 1120-S) Part III line 24
+1120-S,M3,III-25,Bad debt expense,expense,,Schedule M-3 (Form 1120-S) Part III line 25
+1120-S,M3,III-26,Interest expense,expense,,Schedule M-3 (Form 1120-S) Part III line 26
+1120-S,M3,III-27,Corporate-owned life insurance premiums,expense,,Schedule M-3 (Form 1120-S) Part III line 27
+1120-S,M3,III-29,Research and development costs,expense,,Schedule M-3 (Form 1120-S) Part III line 29
+1120-S,M3,III-31,Other expense/deduction items with differences,expense,other_expense,Schedule M-3 (Form 1120-S) Part III line 31
+1065,M3,II-11,Interest income,income,,Schedule M-3 (Form 1065) Part II line 11
+1065,M3,II-15,Cost of goods sold,income,,Schedule M-3 (Form 1065) Part II line 15
+1065,M3,II-17,Section 481(a) adjustments,income,,Schedule M-3 (Form 1065) Part II line 17
+1065,M3,II-18,Unearned/deferred revenue,income,,Schedule M-3 (Form 1065) Part II line 18
+1065,M3,II-21a,Gain or loss on sale or disposition of assets,income,disposals,Schedule M-3 (Form 1065) Part II line 21a
+1065,M3,II-22,Other income (loss) items with differences,income,other_income,Schedule M-3 (Form 1065) Part II line 22
+1065,M3,III-1,State and local current income tax expense,expense,,Schedule M-3 (Form 1065) Part III line 1
+1065,M3,III-5,Equity-based compensation,expense,,Schedule M-3 (Form 1065) Part III line 5
+1065,M3,III-6,Meals and entertainment,expense,meals,Schedule M-3 (Form 1065) Part III line 6
+1065,M3,III-7,Fines and penalties,expense,,Schedule M-3 (Form 1065) Part III line 7
+1065,M3,III-9,Guaranteed payments,expense,guaranteed_payments,Schedule M-3 (Form 1065) Part III line 9
+1065,M3,III-10,Pension and profit-sharing plans,expense,,Schedule M-3 (Form 1065) Part III line 10
+1065,M3,III-12,Deferred compensation,expense,,Schedule M-3 (Form 1065) Part III line 12
+1065,M3,III-13,Charitable contribution of cash and tangible property,expense,,Schedule M-3 (Form 1065) Part III line 13
+1065,M3,III-15,Organizational expenses,expense,,Schedule M-3 (Form 1065) Part III line 15
+1065,M3,III-19,Amortization/impairment of goodwill,expense,,Schedule M-3 (Form 1065) Part III line 19
+1065,M3,III-21,Other amortization or impairment write-offs,expense,,Schedule M-3 (Form 1065) Part III line 21
+1065,M3,III-25,Depreciation,expense,depreciation,Schedule M-3 (Form 1065) Part III line 25
+1065,M3,III-26,Bad debt expense,expense,,Schedule M-3 (Form 1065) Part III line 26
+1065,M3,III-27,Interest expense,expense,,Schedule M-3 (Form 1065) Part III line 27
+1065,M3,III-29,Research and development costs,expense,,Schedule M-3 (Form 1065) Part III line 29
+1065,M3,III-30,Other expense/deduction items with differences,expense,other_expense,Schedule M-3 (Form 1065) Part III line 30

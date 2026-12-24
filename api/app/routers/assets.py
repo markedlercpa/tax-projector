@@ -71,6 +71,8 @@ def add_asset(
         disposed_on=body.disposed_on,
         sale_price=Decimal(body.sale_price),
         note=body.note,
+        book_method=body.book_method,
+        book_life_months=body.book_life_months,
     )
     _check(ctx, a)
     ctx.db.add(a)
@@ -112,6 +114,10 @@ def update_asset(
             a.sale_price = Decimal(body.sale_price)
     if body.note is not None:
         a.note = body.note
+    if body.book_method is not None:
+        a.book_method = body.book_method
+    if body.book_life_months is not None:
+        a.book_life_months = body.book_life_months
     _check(ctx, a)
     ctx.db.flush()
     ctx.audit("asset.update", "fixed_asset", a.id, before, svc.asset_out(a))

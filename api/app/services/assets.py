@@ -61,6 +61,8 @@ def asset_out(a: FixedAsset) -> dict[str, Any]:
         "disposed_on": a.disposed_on.isoformat() if a.disposed_on else None,
         "sale_price": str(a.sale_price),
         "note": a.note,
+        "book_method": a.book_method,
+        "book_life_months": a.book_life_months,
     }
 
 
@@ -68,6 +70,8 @@ def snapshot_asset(a: FixedAsset) -> dict[str, Any]:
     d = asset_out(a)
     d.pop("note")
     d.pop("entity_id")
+    d.pop("book_method")  # book depreciation is a compliance workpaper field, not a plan input
+    d.pop("book_life_months")
     return d
 
 
