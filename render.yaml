@@ -75,6 +75,8 @@ services:
         sync: false
       - key: SHAREPOINT_DRIVE_ID
         sync: false
+      - key: MCP_OAUTH_SCOPE
+        sync: false
 
   - type: worker
     name: ez-taxplan-worker

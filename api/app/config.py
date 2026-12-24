@@ -26,6 +26,8 @@ class Settings:
     graph_client_id: str = field(default_factory=lambda: _env("GRAPH_CLIENT_ID"))
     graph_client_secret: str = field(default_factory=lambda: _env("GRAPH_CLIENT_SECRET"))
     sharepoint_drive_id: str = field(default_factory=lambda: _env("SHAREPOINT_DRIVE_ID"))
+    public_api_url: str = field(default_factory=lambda: _env("PUBLIC_API_URL", "").rstrip("/"))
+    mcp_oauth_scope: str = field(default_factory=lambda: _env("MCP_OAUTH_SCOPE"))
     job_mode: str = field(default_factory=lambda: _env("JOB_MODE", "rq"))  # rq or inline
 
     @property
