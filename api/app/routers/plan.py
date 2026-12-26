@@ -294,6 +294,7 @@ def deliv_out(d: Deliverable) -> dict[str, Any]:
         "error": d.error,
         "calc_run_id": str(d.calc_run_id),
         "created_at": d.created_at.isoformat(),
+        "shared_at": d.shared_at.isoformat() if d.shared_at else None,
     }
 
 

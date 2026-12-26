@@ -13,6 +13,7 @@ from app.routers import (
     firm,
     mcp,
     plan,
+    portal,
     qbo,
     records,
     returns,
@@ -42,6 +43,8 @@ def create_app() -> FastAPI:
     app.include_router(deals.router)
     app.include_router(returns.router)
     app.include_router(mcp.router)
+    app.include_router(portal.router)
+    app.include_router(portal.firm_router)
     return app
 
 

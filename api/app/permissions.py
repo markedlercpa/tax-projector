@@ -39,6 +39,8 @@ RECORD_TO_FIRM = {
     "preparer": "Preparer",
     "viewer": "Viewer",
 }
+# A client member sees the record through the client portal only; it opens no staff route.
+CLIENT_ROLE = "client"
 # Firm-level actions are decided by the firm role alone.
 FIRM_ONLY_ACTIONS = frozenset({Action.EDIT_RATE_TABLES, Action.MANAGE_CONNECTIONS})
 

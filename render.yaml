@@ -77,6 +77,8 @@ services:
         sync: false
       - key: MCP_OAUTH_SCOPE
         sync: false
+      - key: CLIENT_ACCESS_GRANTS
+        sync: false
 
   - type: worker
     name: ez-taxplan-worker

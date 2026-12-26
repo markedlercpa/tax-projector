@@ -50,7 +50,7 @@ export default function TeamPage() {
         get<Member[]>(`${base}/members`),
       ]);
       setWs(w);
-      setRows(m);
+      setRows(m.filter((x) => x.plan_role !== "client"));
     } catch (e) {
       setError(friendly(e));
     }

@@ -30,7 +30,7 @@ function Gate({ children }: { children: React.ReactNode }) {
     <Splash>
       <h1 className="text-lg font-semibold">Sign in</h1>
       <p className="mt-1 text-sm text-slate-500">
-        Use your Edler Zain Microsoft account.
+        Edler Zain team and clients: sign in with the email your team invited.
       </p>
       <Button
         className="mt-6 w-full"

@@ -89,6 +89,11 @@ export default function ClientHeader({
             label: "Deal team",
             active: on(`${base}/team`),
           },
+          {
+            href: `${base}/client`,
+            label: "Client portal",
+            active: on(`${base}/client`),
+          },
         ]
       : kind === "company"
         ? [
@@ -113,6 +118,11 @@ export default function ClientHeader({
               active: on(`${base}/owners`),
             },
             { href: `${base}/team`, label: "Team", active: on(`${base}/team`) },
+            {
+              href: `${base}/client`,
+              label: "Client portal",
+              active: on(`${base}/client`),
+            },
           ]
         : [
             {
@@ -136,6 +146,11 @@ export default function ClientHeader({
               active: on(`${base}/companies`),
             },
             { href: `${base}/team`, label: "Team", active: on(`${base}/team`) },
+            {
+              href: `${base}/client`,
+              label: "Client portal",
+              active: on(`${base}/client`),
+            },
           ];
   const mod = MODULE[kind ?? "family"];
   return (

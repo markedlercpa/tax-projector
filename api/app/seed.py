@@ -277,6 +277,9 @@ def main() -> None:
         with scoped_session(DbScope(tenant_id=str(tid), read_tenants=ids, write_tenants=ids)) as db:
             seed_sample(db, tid, cid)
     print("seed complete")
+    from app import client_access
+
+    client_access.main()
 
 
 if __name__ == "__main__":

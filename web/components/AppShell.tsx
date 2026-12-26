@@ -3,7 +3,7 @@
 import { useMsal } from "@azure/msal-react";
 import { Briefcase, Building2, Home, LogOut, Users } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import AtlasLogo from "@/components/AtlasLogo";
 import { Alert, Button, cx } from "@/components/ui";
@@ -93,6 +93,8 @@ function MobileNav() {
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { instance, accounts } = useMsal();
+  const path = usePathname();
+  const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -100,7 +102,44 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       .then(setMe)
       .catch((e: unknown) => setError(friendly(e)));
   }, []);
+  // People with no firm role are clients: they get the client portal and nothing else.
+  const client = me !== null && me.roles.length === 0;
+  useEffect(() => {
+    if (client && !path.startsWith("/portal")) router.replace("/portal");
+  }, [client, path, router]);
   const name = me?.name || accounts[0]?.name || "";
+  if (client)
+    return (
+      <div className="flex min-h-screen flex-col bg-slate-50">
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
+          <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+            <Link href="/portal" aria-label="Your Edler Zain portal">
+              <AtlasLogo />
+            </Link>
+            <div className="flex items-center gap-3">
+              <span className="hidden text-sm font-medium sm:block">
+                {name}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<LogOut className="h-4 w-4" />}
+                onClick={() => instance.logoutRedirect()}
+              >
+                Sign out
+              </Button>
+            </div>
+          </div>
+        </header>
+        <div className="flex-1">
+          {path.startsWith("/portal") ? children : null}
+        </div>
+        <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
+          Edler Zain, 11200 Rockville Pike, Suite 250, North Bethesda, MD 20852
+          · 301-652-8590
+        </footer>
+      </div>
+    );
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen flex-col">
@@ -143,18 +182,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex flex-1">
           <Sidebar />
           <div className="min-w-0 flex-1">
-            {(error || (me && me.roles.length === 0)) && (
+            {error && (
               <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
-                {error && <Alert tone="bad">{error}</Alert>}
-                {me && me.roles.length === 0 && (
-                  <Alert tone="warn" title="No Atlas role">
-                    Ask an Admin to assign you a role in Entra ID, then sign in
-                    again.
-                  </Alert>
-                )}
+                <Alert tone="bad">{error}</Alert>
               </div>
             )}
-            {children}
+            {me || error ? children : null}
           </div>
         </div>
       </div>

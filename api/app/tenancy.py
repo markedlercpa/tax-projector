@@ -15,6 +15,7 @@ from app.db import DbScope, new_session
 from app.models import Tenant, TenantLink, TenantMember
 from app.permissions import (
     ALL_TENANT_ROLES,
+    CLIENT_ROLE,
     FIRM_ONLY_ACTIONS,
     Action,
     best_role,
@@ -111,7 +112,7 @@ def record_role(s: Session, p: Principal, tid: uuid.UUID) -> tuple[bool, str | N
         .join(TenantLink, TenantLink.from_tenant_id == TenantMember.tenant_id)
         .where(TenantLink.to_tenant_id == tid, TenantLink.inherit.is_(True), _mine(p))
     ).all()
-    roles = [*direct, *inherited]
+    roles = [r for r in (*direct, *inherited) if r != CLIENT_ROLE]  # client access is the portal
     return bool(roles), best_role(roles)
 
 

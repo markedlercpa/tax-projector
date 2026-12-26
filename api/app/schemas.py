@@ -40,7 +40,7 @@ class TenantUpdate(Strict):
 class MemberCreate(Strict):
     email: str = Field(min_length=3, max_length=320)
     display_name: str = Field(default="", max_length=200)
-    plan_role: Literal["partner", "manager", "preparer", "viewer"]
+    plan_role: Literal["partner", "manager", "preparer", "viewer", "client"]
 
     @field_validator("email")
     @classmethod
@@ -76,7 +76,7 @@ class EntityUpdate(Strict):
 
 class MemberUpdate(Strict):
     display_name: str | None = Field(default=None, max_length=200)
-    plan_role: Literal["partner", "manager", "preparer", "viewer"] | None = None
+    plan_role: Literal["partner", "manager", "preparer", "viewer", "client"] | None = None
 
 
 class TaxpayerUpdate(Strict):

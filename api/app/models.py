@@ -318,6 +318,8 @@ class Deliverable(Base):
     error: Mapped[str] = mapped_column(Text, default="")
     created_by: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(default=_now)
+    shared_at: Mapped[datetime | None]
+    shared_by: Mapped[str] = mapped_column(Text, default="")
 
 
 class AuditEvent(Base):
@@ -766,4 +768,21 @@ class WpBinder(Base):
     sp_url: Mapped[str] = mapped_column(Text, default="")
     sp_error: Mapped[str] = mapped_column(Text, default="")
     sp_synced_at: Mapped[datetime | None] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class PortalComment(Base):
+    """A comment or input on one section of the client portal, from the client or the firm."""
+
+    __tablename__ = "portal_comment"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    section: Mapped[str] = mapped_column(Text)
+    section_label: Mapped[str] = mapped_column(Text, default="")
+    body: Mapped[str] = mapped_column(Text)
+    author_oid: Mapped[str] = mapped_column(Text)
+    author_name: Mapped[str] = mapped_column(Text, default="")
+    author_kind: Mapped[str] = mapped_column(Text)
+    resolved_at: Mapped[datetime | None]
+    resolved_by: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(default=_now)
