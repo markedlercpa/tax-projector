@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import AppLogo from "@/components/AppLogo";
+import PortalShell from "@/components/portal/PortalShell";
 import { Alert, Button, cx } from "@/components/ui";
 import { get } from "@/lib/api";
 import { friendly } from "@/lib/format";
@@ -110,35 +111,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const name = me?.name || accounts[0]?.name || "";
   if (client)
     return (
-      <div className="flex min-h-screen flex-col bg-slate-50">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-          <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-            <Link href="/portal" aria-label="Your Edler Zain portal">
-              <AppLogo />
-            </Link>
-            <div className="flex items-center gap-3">
-              <span className="hidden text-sm font-medium sm:block">
-                {name}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<LogOut className="h-4 w-4" />}
-                onClick={() => instance.logoutRedirect()}
-              >
-                Sign out
-              </Button>
-            </div>
-          </div>
-        </header>
-        <div className="flex-1">
-          {path.startsWith("/portal") ? children : null}
-        </div>
-        <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
-          Edler Zain, 11200 Rockville Pike, Suite 250, North Bethesda, MD 20852
-          · 301-652-8590
-        </footer>
-      </div>
+      <PortalShell name={name} onSignOut={() => instance.logoutRedirect()}>
+        {path.startsWith("/portal") ? children : null}
+      </PortalShell>
     );
   return (
     <MeContext.Provider value={me}>

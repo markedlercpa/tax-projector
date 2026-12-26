@@ -28,6 +28,11 @@ class Settings:
     sharepoint_drive_id: str = field(default_factory=lambda: _env("SHAREPOINT_DRIVE_ID"))
     public_api_url: str = field(default_factory=lambda: _env("PUBLIC_API_URL", "").rstrip("/"))
     mcp_oauth_scope: str = field(default_factory=lambda: _env("MCP_OAUTH_SCOPE"))
+    google_client_id: str = field(default_factory=lambda: _env("GOOGLE_CLIENT_ID"))
+    google_client_secret: str = field(default_factory=lambda: _env("GOOGLE_CLIENT_SECRET"))
+    portal_ms_client_id: str = field(default_factory=lambda: _env("PORTAL_MS_CLIENT_ID"))
+    portal_ms_client_secret: str = field(default_factory=lambda: _env("PORTAL_MS_CLIENT_SECRET"))
+    portal_mail_sender: str = field(default_factory=lambda: _env("PORTAL_MAIL_SENDER"))
     job_mode: str = field(default_factory=lambda: _env("JOB_MODE", "rq"))  # rq or inline
 
     @property

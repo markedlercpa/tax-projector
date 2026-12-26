@@ -11,10 +11,18 @@ export class ApiError extends Error {
   }
 }
 
-async function token(): Promise<string> {
+/** Staff (and Entra guests) send a Microsoft bearer token. Clients signed in on the client
+ * page have no Microsoft account here: their session is an HttpOnly cookie, and every request
+ * carries the X-Gameplan-Client header the API requires for cookie sessions. */
+async function authHeaders(): Promise<Record<string, string>> {
+  const t = await token();
+  return t ? { Authorization: `Bearer ${t}` } : { "X-Gameplan-Client": "1" };
+}
+
+async function token(): Promise<string | null> {
   const msal = getMsal();
   const account = msal.getActiveAccount() ?? msal.getAllAccounts()[0];
-  if (!account) throw new ApiError(401, "Sign in required");
+  if (!account) return null;
   try {
     const r = await msal.acquireTokenSilent({ scopes: [apiScope], account });
     return r.accessToken;
@@ -31,9 +39,7 @@ async function request(
   path: string,
   body?: unknown,
 ): Promise<Response> {
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${await token()}`,
-  };
+  const headers: Record<string, string> = await authHeaders();
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const r = await fetch(`/api${path}`, {
     method,
@@ -107,7 +113,7 @@ export async function upload<T>(
     {
       method,
       headers: {
-        Authorization: `Bearer ${await token()}`,
+        ...(await authHeaders()),
         "Content-Type": file.type || "application/octet-stream",
       },
       body: file,

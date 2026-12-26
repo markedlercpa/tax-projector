@@ -2,11 +2,20 @@
 
 import { EventType, type AuthenticationResult } from "@azure/msal-browser";
 import { MsalProvider, useIsAuthenticated, useMsal } from "@azure/msal-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import AppShell from "@/components/AppShell";
 import { Alert, Button, Spinner } from "@/components/ui";
 import AppLogo from "@/components/AppLogo";
+import AuthCard from "@/components/AuthCard";
+import PortalShell from "@/components/portal/PortalShell";
+import {
+  clientSession,
+  signOutClient,
+  type ClientSession,
+} from "@/lib/clientAuth";
 import { apiScope, getMsal, msalConfigured } from "@/lib/msal";
 
 function Splash({ children }: { children: React.ReactNode }) {
@@ -22,15 +31,25 @@ function Splash({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Gate({ children }: { children: React.ReactNode }) {
-  const authed = useIsAuthenticated();
+function FirmSignIn() {
   const { instance, inProgress } = useMsal();
-  if (authed) return <AppShell>{children}</AppShell>;
   return (
-    <Splash>
-      <h1 className="text-lg font-semibold">Sign in</h1>
+    <AuthCard
+      footer={
+        <>
+          Are you a client?{" "}
+          <Link
+            href="/portal/login"
+            className="font-medium text-brand-700 hover:underline"
+          >
+            Client sign in
+          </Link>
+        </>
+      }
+    >
+      <h1 className="text-lg font-semibold">Edler Zain team sign in</h1>
       <p className="mt-1 text-sm text-slate-500">
-        Edler Zain team and clients: sign in with the email your team invited.
+        Sign in with your Edler Zain Microsoft account.
       </p>
       <Button
         className="mt-6 w-full"
@@ -39,8 +58,47 @@ function Gate({ children }: { children: React.ReactNode }) {
       >
         Sign in with Microsoft
       </Button>
-    </Splash>
+    </AuthCard>
   );
+}
+
+/** A client signed in on the client page: a Gameplan session cookie, no Microsoft account. */
+function ClientCookieGate({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const [session, setSession] = useState<ClientSession | null>(null);
+  useEffect(() => {
+    clientSession()
+      .then(setSession)
+      .catch(() => router.replace("/portal/login"));
+  }, [router]);
+  if (!session)
+    return (
+      <AuthCard>
+        <Spinner />
+      </AuthCard>
+    );
+  return (
+    <PortalShell
+      name={session.name || session.email}
+      onSignOut={() =>
+        void signOutClient().finally(() => router.replace("/portal/login"))
+      }
+    >
+      {children}
+    </PortalShell>
+  );
+}
+
+const OPEN_PATHS = ["/portal/login", "/portal/auth"];
+
+function Gate({ children }: { children: React.ReactNode }) {
+  const authed = useIsAuthenticated();
+  const path = usePathname();
+  if (OPEN_PATHS.some((p) => path.startsWith(p))) return <>{children}</>;
+  if (authed) return <AppShell>{children}</AppShell>;
+  if (path.startsWith("/portal"))
+    return <ClientCookieGate>{children}</ClientCookieGate>;
+  return <FirmSignIn />;
 }
 
 export default function Providers({ children }: { children: React.ReactNode }) {

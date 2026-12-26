@@ -78,7 +78,7 @@ def current_principal(
     request: Request, creds: HTTPAuthorizationCredentials | None = Depends(_bearer)
 ) -> Principal:
     if creds is None or creds.scheme.lower() != "bearer":
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in required")
+        return _client_cookie(request)
     verifier: TokenVerifier | None = getattr(request.app.state, "token_verifier", None)
     if verifier is None:
         verifier = entra_verifier()
@@ -87,6 +87,24 @@ def current_principal(
         return verifier.verify(creds.credentials)
     except jwt.PyJWTError as e:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token") from e
+
+
+def _client_cookie(request: Request) -> Principal:
+    """A client portal session from its cookie. Unsafe methods must also send the
+    X-Gameplan-Client header, which a cross-site form cannot set (CSRF)."""
+    from app import client_session
+
+    token = request.cookies.get(client_session.COOKIE)
+    if not token:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in required")
+    if request.method not in ("GET", "HEAD", "OPTIONS") and (
+        request.headers.get(client_session.CSRF_HEADER) != "1"
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Missing client header")
+    try:
+        return client_session.verify(token)
+    except jwt.PyJWTError as e:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in again") from e
 
 
 def require(action: Action) -> Callable[[Principal], Principal]:
