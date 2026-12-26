@@ -4,10 +4,12 @@ Runs on deploy after the seed. CLIENT_ACCESS_GRANTS is a JSON list; each grant n
 email and the records it may see in the portal:
 
     [{"email": "client@example.com", "oid": "<optional Entra object id>",
-      "families": ["Sample*"], "owned_companies": true, "deals": ["*Test*"]}]
+      "families": ["Sample*"], "owned_companies": true, "deals": ["*Test*"],
+      "linked_deals": true}]
 
 Names match case-insensitively with * wildcards. "owned_companies" adds the companies each
-matched family owns. Idempotent: an existing membership is left as it is (a staff role is never
+matched family owns; "linked_deals" adds deals whose parties or target are among the matched
+records. Idempotent: an existing membership is left as it is (a staff role is never
 changed to client). Logs counts and record ids only, never names or emails.
 """
 
@@ -40,7 +42,7 @@ def targets_with_kind(grant: dict[str, Any]) -> list[tuple[uuid.UUID, str]]:
     deals = [str(x) for x in grant.get("deals", [])]
     with scoped_session(DbScope(all_tenants=True)) as db:
         rows = db.scalars(select(Tenant).where(Tenant.status != "deleted")).all()
-        links = db.scalars(select(TenantLink).where(TenantLink.relation == "owner")).all()
+        links = db.scalars(select(TenantLink)).all()
     kinds = {t.id: t.kind for t in rows}
     out: list[uuid.UUID] = []
     fam = [t.id for t in rows if t.kind == "family" and _match(t.name, families)]
@@ -48,7 +50,18 @@ def targets_with_kind(grant: dict[str, Any]) -> list[tuple[uuid.UUID, str]]:
     out += [t.id for t in rows if t.kind == "company" and _match(t.name, companies)]
     out += [t.id for t in rows if t.kind == "deal" and _match(t.name, deals)]
     if grant.get("owned_companies"):
-        out += [lk.to_tenant_id for lk in links if lk.from_tenant_id in fam]
+        out += [
+            lk.to_tenant_id for lk in links if lk.relation == "owner" and lk.from_tenant_id in fam
+        ]
+    if grant.get("linked_deals"):
+        mine = set(out)
+        out += [
+            lk.from_tenant_id
+            for lk in links
+            if lk.relation in ("party", "target")
+            and lk.to_tenant_id in mine
+            and kinds.get(lk.from_tenant_id) == "deal"
+        ]
     return [(t, kinds.get(t, "")) for t in dict.fromkeys(out) if t in kinds]
 
 

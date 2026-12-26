@@ -152,7 +152,8 @@ def test_grants_from_configuration(partner: Any, make_user: Any, workspace: dict
         "email": c.email,
         "families": [name[:6] + "*" + name[-3:]],
         "owned_companies": True,
-        "deals": ["project sample*"],
+        "deals": ["no such deal"],
+        "linked_deals": True,
     }
     first = client_access.apply([grant])
     assert {t.split()[1] for t, *_ in first} >= {tid, company, deal["id"]}
