@@ -267,9 +267,9 @@ def test_individual_documents_precalc_and_binder(
     items = {i["item_key"]: i for i in wp["items"]}
     assert "w2" in items and "k1" in items
     assert items["k1"]["payer"] == "Sample Ops Inc"
-    # K-1 comes from the Atlas business return.
+    # K-1 comes from the Gameplan business return.
     k1 = wp["k1s"][0]
-    assert k1["source"] == "Atlas business return"
+    assert k1["source"] == "Gameplan business return"
     assert k1["ordinary_income"] == "230857.14"  # no penalty row here
 
     w2 = items["w2"]

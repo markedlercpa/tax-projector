@@ -160,7 +160,7 @@ export default function ReturnsPage() {
         open={open}
         onOpenChange={setOpen}
         title="New return"
-        description="If last year's return is in Atlas, its closing balances carry forward."
+        description="If last year's return is in Gameplan, its closing balances carry forward."
         footer={
           <>
             <Button variant="secondary" onClick={() => setOpen(false)}>

@@ -1,4 +1,4 @@
-"""Atlas MCP connector: sign-in, tool list, reads and edits through the API, foreign 404s."""
+"""Gameplan MCP connector: sign-in, tool list, reads and edits through the API, foreign 404s."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def test_sign_in_required_and_metadata(client: Any) -> None:
 def test_initialize_and_tool_list(partner: Any) -> None:
     init = rpc(partner, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}})
     assert init["result"]["protocolVersion"] == "2025-06-18"
-    assert init["result"]["serverInfo"]["name"] == "atlas"
+    assert init["result"]["serverInfo"]["name"] == "gameplan"
     assert "draft" in init["result"]["instructions"]
     note = partner.post("/mcp", {"jsonrpc": "2.0", "method": "notifications/initialized"})
     assert note.status_code == 202
@@ -117,7 +117,7 @@ def test_reads_and_edits_go_through_the_api(partner: Any, ret: dict[str, Any]) -
         item_id=items["w2"]["id"],
         data={"w2_wages": "abc"},
     )
-    assert bad["isError"] is True and "Atlas returned 422" in bad["content"][0]["text"]
+    assert bad["isError"] is True and "Gameplan returned 422" in bad["content"][0]["text"]
 
     extra = call(partner, "get_return", client_id=tid, return_id=rid, delete=True)
     assert extra["isError"] is True and "unknown arguments: delete" in extra["content"][0]["text"]
@@ -162,7 +162,7 @@ def test_every_tool_404s_for_a_foreign_client(make_user: Any, ret: dict[str, Any
                 args[k] = "1"
         res = call(outsider, t["name"], **args)
         assert res["isError"] is True, t["name"]
-        assert "Atlas returned 404" in res["content"][0]["text"], (t["name"], res)
+        assert "Gameplan returned 404" in res["content"][0]["text"], (t["name"], res)
         assert "structuredContent" not in res
         checked += 1
     assert checked >= 13

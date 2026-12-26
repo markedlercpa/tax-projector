@@ -86,7 +86,7 @@ def test_dat_file_from_document_list(ret: dict[str, Any]) -> None:
     assert rep["prior_year"]["year"] == "2025" and rep["prior_year"]["client_id"] == "SAMPLE01"
     assert FAKE_SSN not in up.text  # the SSN never comes back
     assert rep["ready"] is True
-    # Box 12 needs a code letter Atlas does not capture: listed to key by hand.
+    # Box 12 needs a code letter Gameplan does not capture: listed to key by hand.
     assert [n["field"] for n in rep["not_mapped"]] == ["Elective deferrals (box 12 D/E)"]
     levels = {(a["level"], a["detail"].split(":")[0]) for a in rep["alerts"]}
     assert ("MISSING", "2 last year, 1 this year") in levels

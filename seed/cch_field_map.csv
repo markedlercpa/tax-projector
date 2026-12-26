@@ -1,4 +1,4 @@
-return_type,item_key,atlas_field,form_id,form_name,cch_field,exact_cents,combine,source,verified
+return_type,item_key,app_field,form_id,form_name,cch_field,exact_cents,combine,source,verified
 I,w2,payer,180,IRS-W2,41,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 180 W-2: .41 employer name (box c)",false
 I,w2,w2_wages,180,IRS-W2,54,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 180 W-2: .54 wages (box 1), rounded",false
 I,w2,federal_withholding,180,IRS-W2,55,no,no,"Vault, CCH Field Mappings - Detail (reverse-engineered from CCH Axcess .dat exports): Form 180 W-2: .55 federal tax withheld (box 2), rounded",false

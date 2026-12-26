@@ -198,7 +198,7 @@ def test_documents_and_binder_copy_to_client_tax_folder(
     b = m.get(f"{base}/returns/{rid}/binders").json()[0]
     assert b["sharepoint"]["status"] == "synced"
 
-    # Deleting in Atlas leaves the SharePoint copy (SharePoint is the system of record).
+    # Deleting in Gameplan leaves the SharePoint copy (SharePoint is the system of record).
     assert m.delete(f"{base}/returns/{rid}/documents/{docs[0]['id']}").status_code == 204
     assert len([i for i in drive.items.values() if "folder" not in i]) == 3
 

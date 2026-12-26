@@ -1,6 +1,6 @@
-"""Atlas MCP connector: Model Context Protocol over streamable HTTP (stateless, JSON replies).
+"""Gameplan MCP connector: Model Context Protocol over streamable HTTP (stateless, JSON replies).
 
-Claude signs in with the same Entra token the web app uses. Every tool calls an Atlas API route
+Claude signs in with the same Entra token the web app uses. Every tool calls an Gameplan API route
 in process with that token, so roles, row-level security, 404s for non-members and the audit log
 apply exactly as they do on screen. The tool list has reads plus a few edits: keying document
 amounts, adding documents, book-to-tax rows and building binders. No deletes, sign-offs or
@@ -25,16 +25,16 @@ from app.config import get_settings
 router = APIRouter()
 
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
-SERVER_INFO = {"name": "atlas", "title": "Edler Zain Atlas", "version": "1.0.0"}
+SERVER_INFO = {"name": "gameplan", "title": "Edler Zain Gameplan", "version": "1.0.0"}
 INSTRUCTIONS = (
-    "Atlas is Edler Zain's tax planning and compliance workspace. Start with list_clients, then "
+    "Gameplan is Edler Zain's tax planning and compliance workspace. Start with list_clients, then "
     "list_returns for a client, then get_return for the workpaper and pre-calculation. Amounts are "
     "decimal strings. Everything you write is a draft for a qualified team member to review; say "
     "so when you report numbers. Cite the Code section for any tax position."
 )
 
 S = {"type": "string"}
-ID = {"type": "string", "description": "Atlas id (UUID) from an earlier tool result"}
+ID = {"type": "string", "description": "Gameplan id (UUID) from an earlier tool result"}
 
 
 @dataclass(frozen=True)
@@ -93,7 +93,7 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         "whoami",
         "Who am I",
-        "The signed-in Atlas user and their firm roles.",
+        "The signed-in Gameplan user and their firm roles.",
         {},
         (),
         "GET",
@@ -312,7 +312,7 @@ def protected_resource(request: Request) -> dict[str, Any]:
         "authorization_servers": [f"https://login.microsoftonline.com/{s.entra_tenant_id}/v2.0"],
         "scopes_supported": [scope] if scope else [],
         "bearer_methods_supported": ["header"],
-        "resource_name": "Edler Zain Atlas",
+        "resource_name": "Edler Zain Gameplan",
     }
 
 
@@ -361,15 +361,15 @@ async def _call(request: Request, token: str, name: str, args: dict[str, Any]) -
         if k.endswith("_id") and not isinstance(v, str):
             return {"content": [{"type": "text", "text": f"{k} must be a string"}], "isError": True}
     transport = httpx.ASGITransport(app=request.app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://atlas.internal") as c:
+    async with httpx.AsyncClient(transport=transport, base_url="http://gameplan.internal") as c:
         r = await c.request(
             tool.method,
             tool.path(args),
             json=tool.body(args),
-            headers={"Authorization": f"Bearer {token}", "X-Atlas-Client": "mcp"},
+            headers={"Authorization": f"Bearer {token}", "X-Gameplan-Client": "mcp"},
         )
     if r.status_code >= 400:
-        text = f"Atlas returned {r.status_code}: {_detail(r)}"
+        text = f"Gameplan returned {r.status_code}: {_detail(r)}"
         return {"content": [{"type": "text", "text": text}], "isError": True}
     data: Any = r.json() if r.content else {"ok": True}
     out: dict[str, Any] = {"content": [{"type": "text", "text": json.dumps(data, default=str)}]}

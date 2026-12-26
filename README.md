@@ -1,4 +1,4 @@
-# Atlas by Edler Zain (prototype)
+# Gameplan by Edler Zain (prototype)
 
 Read `SPEC.md` (scope), `CLAUDE.md` (build rules), `KICKOFF.md` (current slice) and
 `DECISIONS.md` (judgment calls).

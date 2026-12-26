@@ -1,4 +1,4 @@
-/** Atlas: white ground, slate neutrals, Edler Zain teal primary, Geist type. */
+/** Gameplan: white ground, slate neutrals, Edler Zain teal primary, Geist type. */
 /** @type {import('tailwindcss').Config} */
 const config = {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],

@@ -745,7 +745,7 @@ def sharepoint_sync(return_id: str, ctx: TenantContext = Depends(tenant_context)
     r = _ret(ctx, return_id)
     _editable(ctx, r)
     if not sharepoint.configured():
-        raise HTTPException(409, "SharePoint is not set up for Atlas yet")
+        raise HTTPException(409, "SharePoint is not set up for Gameplan yet")
     if not sp_ready(ctx, r):
         raise HTTPException(409, "Set this client's SharePoint folder first")
     todo: list[tuple[str, uuid.UUID]] = []

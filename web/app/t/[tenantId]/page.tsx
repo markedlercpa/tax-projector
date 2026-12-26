@@ -164,7 +164,7 @@ export default function ClientPage() {
       }>(`${base}/sharepoint`);
       setSpCheck(
         !r.configured
-          ? "SharePoint is not set up for Atlas yet."
+          ? "SharePoint is not set up for Gameplan yet."
           : r.found
             ? "Folder found in SharePoint."
             : r.error || "Save a folder first.",

@@ -14,7 +14,7 @@ field (.{NUM}M). Form and field numbers come only from `seed/cch_field_map.csv`,
 row names its source; amounts with no row there are listed for keying by hand.
 
 The header line is copied from the client's prior-year CCH export (recall file) with the
-year changed, so the client ID, SSN, flags and office match the client in CCH. Atlas does
+year changed, so the client ID, SSN, flags and office match the client in CCH. Gameplan does
 not build a header on its own. The recall file holds the SSN: it is never logged and the
 API returns only the year, return type and client ID from it.
 """
@@ -44,7 +44,7 @@ class DatError(ValueError):
 @dataclass(frozen=True)
 class MapRow:
     item_key: str
-    atlas_field: str
+    app_field: str
     form_id: str
     form_name: str
     cch_field: str
@@ -65,7 +65,7 @@ def field_map(return_type: str = "I") -> tuple[MapRow, ...]:
             rows.append(
                 MapRow(
                     r["item_key"],
-                    r["atlas_field"],
+                    r["app_field"],
                     r["form_id"],
                     r["form_name"],
                     r["cch_field"],
@@ -160,7 +160,7 @@ K1_LINKED = (
 def _item_values(
     db: Session, r: TaxReturn, it: Any, out: Built
 ) -> tuple[str, dict[str, tuple[Any, str, str]]] | None:
-    """(map key, {atlas field: (value, label, kind)}) for one document item."""
+    """(map key, {app field: (value, label, kind)}) for one document item."""
     t = svc.template(it.item_key) or {"fields": []}
     labels = {f["key"]: f["label"] for f in t["fields"]}
     kinds = {f["key"]: f["kind"] for f in t["fields"]}
@@ -176,7 +176,7 @@ def _item_values(
         form = form or linked.source_form
         if not any(k in svc.K1_FIELDS for k in data):
             vals = {
-                k: (str(getattr(linked, k)), f"{labels.get(k, k)} (Atlas return)", "amount")
+                k: (str(getattr(linked, k)), f"{labels.get(k, k)} (Gameplan return)", "amount")
                 for k in K1_LINKED
                 if getattr(linked, k)
             }
@@ -194,7 +194,7 @@ def _item_values(
 def build(db: Session, r: TaxReturn) -> Built:
     by_item: dict[str, dict[str, MapRow]] = {}
     for m in field_map("I"):
-        by_item.setdefault(m.item_key, {})[m.atlas_field] = m
+        by_item.setdefault(m.item_key, {})[m.app_field] = m
     out = Built()
     forms: dict[str, tuple[str, list[dict[str, str]]]] = {}
     combined: dict[str, tuple[str, dict[str, Decimal], dict[str, MapRow]]] = {}
@@ -270,7 +270,7 @@ def build(db: Session, r: TaxReturn) -> Built:
         forms[fid] = (name, [dict(sorted(fields.items(), key=lambda kv: int(kv[0])))])
         if sum(1 for ln in combined_lines if ln["form"].startswith(f"{fid} ")) > 1:
             out.flags.append(
-                f"Form {fid} {name} holds totals: Atlas added the amounts from "
+                f"Form {fid} {name} holds totals: Gameplan added the amounts from "
                 "several documents into one entry."
             )
     out.lines.extend(combined_lines)
@@ -323,7 +323,7 @@ def _num(v: str | None) -> float | None:
 def compare(
     prior: dict[str, Any], forms: list[tuple[str, str, list[dict[str, str]]]]
 ) -> list[dict[str, Any]]:
-    """Year-over-year alerts on the forms Atlas maps (skill thresholds: 10% or $5,000)."""
+    """Year-over-year alerts on the forms Gameplan maps (skill thresholds: 10% or $5,000)."""
     mapped = {m.form_id: m.form_name for m in field_map("I")}
     fields = {(m.form_id, m.cch_field) for m in field_map("I")}
     current = {fid: inst for fid, _n, inst in forms}

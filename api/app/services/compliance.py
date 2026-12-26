@@ -9,7 +9,7 @@ planning on actual year-end amounts.
 
 Individual returns: a document item list per return, uploads, and a pre-calculation that runs
 the Form 1040 engine on the amounts keyed from the documents and on K-1s from business returns
-prepared in Atlas.
+prepared in Gameplan.
 
 Everything here is a draft for preparer and reviewer sign-off.
 """
@@ -1313,7 +1313,7 @@ def seed_items(db: Session, r: TaxReturn, tp: Taxpayer, actor: str) -> int:
 
 
 def linked_k1(db: Session, entity_id: uuid.UUID, year: int, taxpayer_id: str) -> Flow | None:
-    """The taxpayer's K-1 from the entity's business return prepared in Atlas, if any."""
+    """The taxpayer's K-1 from the entity's business return prepared in Gameplan, if any."""
     br = db.scalars(
         select(TaxReturn).where(TaxReturn.entity_id == entity_id, TaxReturn.tax_year == year)
     ).first()
@@ -1415,7 +1415,7 @@ def individual_workpaper(db: Session, r: TaxReturn) -> dict[str, Any]:
                 if linked is not None:
                     flags.append(
                         f"{it.payer or it.name}: K-1 amounts entered by hand replace the "
-                        "Atlas business return."
+                        "Gameplan business return."
                     )
                     f = replace(f, source_form=linked.source_form, qbi_items=linked.qbi_items)
                 else:
@@ -1424,11 +1424,11 @@ def individual_workpaper(db: Session, r: TaxReturn) -> dict[str, Any]:
                         "for it is not computed without the entity's QBI detail."
                     )
             elif linked is not None:
-                f, source = linked, "Atlas business return"
+                f, source = linked, "Gameplan business return"
             else:
                 if it.status in ("received", "reviewed") or it.linked_entity_id:
                     flags.append(
-                        f"{it.payer or it.name}: no K-1 amounts yet (no Atlas business return "
+                        f"{it.payer or it.name}: no K-1 amounts yet (no Gameplan business return "
                         "with a loaded trial balance, and nothing entered)."
                     )
                 continue

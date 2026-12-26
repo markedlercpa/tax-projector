@@ -8,7 +8,7 @@ tenant (ENTRA_TENANT_ID). Tokens and secrets are never logged.
 Files land in `{client folder}/{tax year}/Tax/Source Docs & Workpapers/`, the firm folder
 protocol's place for tax source documents and workpapers. The client folder must already
 exist; the year, Tax and Source Docs & Workpapers folders are created when missing.
-Atlas never deletes or overwrites a SharePoint file: a name already in use gets a new name.
+Gameplan never deletes or overwrites a SharePoint file: a name already in use gets a new name.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ class Graph:
     def __init__(self) -> None:
         s = get_settings()
         if not configured():
-            raise SharePointError("SharePoint is not set up for Atlas")
+            raise SharePointError("SharePoint is not set up for Gameplan")
         self.drive = s.sharepoint_drive_id
         self.http = httpx.Client(timeout=60, transport=transport)
 

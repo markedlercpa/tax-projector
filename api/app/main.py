@@ -24,7 +24,7 @@ logging.basicConfig(level=logging.INFO)
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Edler Zain Atlas API", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Edler Zain Gameplan API", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:

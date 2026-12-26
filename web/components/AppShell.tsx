@@ -5,7 +5,7 @@ import { Briefcase, Building2, Home, LogOut, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
-import AtlasLogo from "@/components/AtlasLogo";
+import AppLogo from "@/components/AppLogo";
 import { Alert, Button, cx } from "@/components/ui";
 import { get } from "@/lib/api";
 import { friendly } from "@/lib/format";
@@ -114,7 +114,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
           <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
             <Link href="/portal" aria-label="Your Edler Zain portal">
-              <AtlasLogo />
+              <AppLogo />
             </Link>
             <div className="flex items-center gap-3">
               <span className="hidden text-sm font-medium sm:block">
@@ -145,8 +145,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
           <div className="flex h-16 items-center justify-between px-4 sm:px-6">
-            <Link href="/" aria-label="Edler Zain Atlas home">
-              <AtlasLogo />
+            <Link href="/" aria-label="Edler Zain Gameplan home">
+              <AppLogo />
             </Link>
             <div className="flex items-center gap-3">
               <div className="hidden text-right sm:block">

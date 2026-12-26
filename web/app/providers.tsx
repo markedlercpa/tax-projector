@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import AppShell from "@/components/AppShell";
 import { Alert, Button, Spinner } from "@/components/ui";
-import AtlasLogo from "@/components/AtlasLogo";
+import AppLogo from "@/components/AppLogo";
 import { apiScope, getMsal, msalConfigured } from "@/lib/msal";
 
 function Splash({ children }: { children: React.ReactNode }) {
@@ -14,7 +14,7 @@ function Splash({ children }: { children: React.ReactNode }) {
     <main className="flex min-h-screen items-center justify-center bg-white px-4">
       <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-card">
         <div className="mb-6">
-          <AtlasLogo size="lg" />
+          <AppLogo size="lg" />
         </div>
         {children}
       </div>

@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = { title: "Atlas · Edler Zain" };
+export const metadata: Metadata = { title: "Gameplan · Edler Zain" };
 
 export default function RootLayout({
   children,

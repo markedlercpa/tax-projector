@@ -1,7 +1,7 @@
 import { cx } from "@/components/ui";
 
-/** Edler Zain compact logo, a hairline divider, then the Atlas name. */
-export default function AtlasLogo({ size = "md" }: { size?: "md" | "lg" }) {
+/** Edler Zain compact logo, a hairline divider, then the Gameplan name. */
+export default function AppLogo({ size = "md" }: { size?: "md" | "lg" }) {
   const lg = size === "lg";
   return (
     <span className="flex items-center gap-3">
@@ -23,7 +23,7 @@ export default function AtlasLogo({ size = "md" }: { size?: "md" | "lg" }) {
           lg ? "text-2xl" : "text-xl",
         )}
       >
-        Atlas
+        Gameplan
       </span>
     </span>
   );

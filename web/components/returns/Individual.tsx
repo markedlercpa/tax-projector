@@ -167,7 +167,7 @@ function Documents({ path, wp, onChange }: P) {
       sectionKey="documents"
       onChange={onChange}
       title="Document list"
-      description="Customize the list for this client, attach each document to its item and key the amounts the pre-calculation uses. Files stay in Atlas for the binder."
+      description="Customize the list for this client, attach each document to its item and key the amounts the pre-calculation uses. Files stay in Gameplan for the binder."
       actions={
         <>
           <Button
@@ -230,7 +230,7 @@ function Documents({ path, wp, onChange }: P) {
                       <span className="ml-2 text-slate-500">{it.payer}</span>
                     )}
                     {it.linked_entity_id && (
-                      <Badge tone="brand">From Atlas return</Badge>
+                      <Badge tone="brand">From Gameplan return</Badge>
                     )}
                   </td>
                   <td className={td}>
@@ -425,7 +425,7 @@ function ItemModal({
               onChange={(e) => setData({ ...data, form: e.target.value })}
             >
               <option value="">
-                {item.linked_entity_id ? "From the Atlas return" : "Choose"}
+                {item.linked_entity_id ? "From the Gameplan return" : "Choose"}
               </option>
               <option value="1120-S">1120-S</option>
               <option value="1065">1065</option>
@@ -434,7 +434,7 @@ function ItemModal({
         )}
         {item.linked_entity_id && (
           <p className="text-xs text-slate-500">
-            Leave amounts blank to use the K-1 from this company&apos;s Atlas
+            Leave amounts blank to use the K-1 from this company&apos;s Gameplan
             return. Amounts entered here replace it.
           </p>
         )}
@@ -510,7 +510,7 @@ function PreCalc({ path, wp, onChange }: P) {
       sectionKey="precalc"
       onChange={onChange}
       title="Pre-calculation"
-      description="Computed from the amounts keyed on the document list and K-1s from Atlas business returns. Compare to the tax software after data entry."
+      description="Computed from the amounts keyed on the document list and K-1s from Gameplan business returns. Compare to the tax software after data entry."
     >
       {!l ? (
         <EmptyState

@@ -323,7 +323,7 @@ def _individual(wb: Workbook, wp: dict[str, Any], title: str, sub: str) -> None:
     ws = _sheet(wb, "Input Listing", "Amounts keyed from source documents (for CCH input)", sub)
     from app.services import cch
 
-    fmap = {(m.item_key, m.atlas_field): m for m in cch.field_map("I")}
+    fmap = {(m.item_key, m.app_field): m for m in cch.field_map("I")}
     rows = []
     for it in wp["items"]:
         if it["status"] == "na":
@@ -343,7 +343,7 @@ def _individual(wb: Workbook, wp: dict[str, Any], title: str, sub: str) -> None:
             "Document",
             "Payer or issuer",
             "Box or field",
-            "Atlas key",
+            "Gameplan key",
             "CCH form and field",
             "Amount",
         ],
