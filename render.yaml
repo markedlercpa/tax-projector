@@ -66,7 +66,7 @@ services:
       - key: INTUIT_REDIRECT_URI
         sync: false
       - key: WEB_ORIGIN
-        value: https://ez-taxplan-web-4ea9.onrender.com
+        value: https://gameplan.edlerzain.com
       - key: TOKEN_ENC_KEY
         generateValue: true
       - key: STATE_SIGNING_KEY
